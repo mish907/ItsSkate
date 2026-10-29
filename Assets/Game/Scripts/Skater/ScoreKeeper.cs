@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+
+namespace FlickCity
+{
+    /// <summary>
+    /// Combo scoring: every trick, grind, manual and grab you link adds to the combo.
+    /// Combo score = points × number of elements. Rolling away normally banks it; bailing loses it.
+    /// </summary>
+    public class ScoreKeeper
+    {
+        public long Total { get; private set; }
+        public long BestCombo { get; private set; }
+        public int BestSlam;
+
+        public event Action<long, string> Banked;
+        public event Action<string> Lost;
+
+        readonly List<string> parts = new List<string>();
+        float points;
+        int count;
+        bool holding;
+        string holdName;
+        float holdPoints, holdRate;
+        float rollTimer;
+
+        public bool HasCombo => count > 0 || holding;
+        public string HoldName => holding ? holdName : null;
+
+        public long ComboValue
+        {
+            get
+            {
+                float p = points + (holding ? holdPoints : 0f);
+                int n = count + (holding ? 1 : 0);
+                return (long)Mathf.Round(p) * n;
+            }
+        }
+
+        public int ComboCount => count + (holding ? 1 : 0);
+
+        public string ComboText
+        {
+            get
+            {
+                var sb = new StringBuilder();
+                int start = Mathf.Max(0, parts.Count - 5);
+                if (start > 0) sb.Append("... + ");
+                for (int i = start; i < parts.Count; i++)
+                {
+                    if (i > start) sb.Append(" + ");
+                    sb.Append(parts[i]);
+                }
+                if (holding)
+                {
+                    if (parts.Count > 0) sb.Append(" + ");
+                    sb.Append(holdName);
+                }
+                return sb.ToString();
+            }
+        }
+
+        public void Add(string name, float pts)
+        {
+            parts.Add(name);
+            points += pts;
+            count++;
+            rollTimer = 0f;
+        }
+
+        public void BeginHold(string name, float basePoints, float perSecond)
+        {
+            EndHold();
+            holding = true;
+            holdName = name;
+            holdPoints = basePoints;
+            holdRate = perSecond;
+            rollTimer = 0f;
+        }
+
+        public void RenameHold(string name, float perSecond)
+        {
+            if (!holding || name == holdName) return;
+            holdName = name;
+            holdRate = perSecond;
+        }
+
+        public void EndHold()
+        {
+            if (!holding) return;
+            holding = false;
+            Add(holdName, holdPoints);
+        }
+
+        /// <summary>Drops the current hold without scoring it (a manual that was only a wobble).</summary>
+        public void CancelHold() => holding = false;
+
+        public void Landed() => rollTimer = 0f;
+
+        /// <param name="rollingNormally">On the ground, not manualling or grinding.</param>
+        public void Tick(float dt, bool rollingNormally)
+        {
+            if (holding) holdPoints += holdRate * dt;
+            if (!HasCombo || holding) return;
+            if (!rollingNormally) { rollTimer = 0f; return; }
+            rollTimer += dt;
+            if (rollTimer > 0.85f) Bank();
+        }
+
+        void Bank()
+        {
+            long value = ComboValue;
+            string text = ComboText;
+            Total += value;
+            if (value > BestCombo) BestCombo = value;
+            Clear();
+            Banked?.Invoke(value, text);
+        }
+
+        public void Bail()
+        {
+            if (HasCombo) Lost?.Invoke(ComboText);
+            Clear();
+        }
+
+        public void Clear()
+        {
+            parts.Clear();
+            points = 0f;
+            count = 0;
+            holding = false;
+            rollTimer = 0f;
+        }
+    }
+}
