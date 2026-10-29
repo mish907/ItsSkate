@@ -5,33 +5,42 @@ namespace FlickCity
     public enum SkaterState { Ground, Air, Grind, Bail }
 
     /// <summary>
-    /// The skater's physics and state machine: rolling, pushing, carving, popping,
-    /// flip tricks, spins, landing checks, quarter-pipe airs, grinds, manuals, grabs and bails.
+    /// The skater's physics and state machine: rolling, pushing, carving, powerslides, popping,
+    /// flip tricks (and late flips), spins, landing checks, quarter-pipe airs, grinds and slides,
+    /// manuals, grabs and bails.
     /// The body is a frictionless capsule that floats 0.22 m above the board so it only
     /// touches walls; the board follows the ground with two ray casts (front and back trucks).
     /// </summary>
     public class Skater : MonoBehaviour
     {
         [Header("Rolling")]
-        public float pushBoost = 2.6f;
-        public float maxPushSpeed = 10f;
-        public float pushInterval = 0.5f;
+        public float pushBoost = 2.2f;
+        public float maxPushSpeed = 8.5f;
+        public float pushInterval = 0.55f;
         public float rollFriction = 0.18f;
         public float drag = 0.0035f;
-        public float brakeDecel = 7f;
+        public float brakeDecel = 4f;
         public float turnRateSlow = 140f;
         public float turnRateFast = 70f;
-        public float slopeGravity = 12f;
+        public float maxCarveAccel = 9f;     // how hard the wheels grip sideways, m/s²: fast carves are wide
+        public float leanSpeed = 5f;         // how quickly the board rolls onto its edge to turn
+        public float slopeGravity = 11f;
         public float autoCarve = 0.6f;
 
+        [Header("Powerslides")]
+        public float powerslideSpeed = 4f;   // braking faster than this is a powerslide
+        public float powerslideDecel = 5.5f;
+
         [Header("Air")]
-        public float airGravity = 20f;
+        public float airGravity = 19f;
         public float vertGravity = 15f;
-        public float popSpeed = 6.3f;
-        public float spinSpeed = 400f;
+        public float popSpeed = 6.2f;
+        public float weakPop = 0.8f;         // a lazy flick pops this much of a snappy one
+        public float spinSpeed = 440f;
+        public float spinAccel = 1500f;      // spins wind up instead of starting at full speed
+        public float spinWindup = 0.5f;      // share of a spin you take off with if already turning
 
         [Header("Grinds and bails")]
-        public float grindFriction = 0.9f;
         public float wallBailSpeed = 7f;
         public float maxLandingImpact = 17f;
 
@@ -67,20 +76,29 @@ namespace FlickCity
 
         // ground
         Vector3 forward = Vector3.forward, groundNormal = Vector3.up;
-        float speed, pushTimer;
+        float speed, pushTimer, lean;
         bool pushQueued;
         bool manual, noseManual;
         float manualTime;
+        bool powersliding;
+        float slideDir;
 
         // air
         Vector3 airUp = Vector3.up, airForward = Vector3.forward, takeoffNormal = Vector3.up;
-        float airTime, airSpin, autoSpinLeft, autoSpinRate, autoSpinDir, landGrace;
-        bool vertLaunch, takeoffFakie, flippedThisAir;
+        float airTime, airSpin, spinVel, autoSpinLeft, autoSpinRate, autoSpinDir, landGrace;
+        bool vertLaunch, takeoffFakie, poppedThisAir;
+        int airTricks;                  // flip tricks done in this air
+        TrickId firstTrick;
+        int firstTrickPart = -1;
+        string firstTrickPrefix = "";
 
         // flip trick in progress
         TrickDef trick;
         bool trickActive;
-        float trickTime;
+        float trickTime, sinceTrick = 9f;
+        int trickPart = -1;
+        string trickPrefix = "";
+        float trickBonus = 1f;
         float TrickProgress => !trickActive || trick.Duration <= 0f ? 1f : trickTime / trick.Duration;
 
         // grab
@@ -91,7 +109,9 @@ namespace FlickCity
         GrindRail rail;
         Vector3 railDir;
         float railS, grindSpeed, grindCooldown, grindYaw;
-        bool grindSideways, grindFakie;
+        bool grindSideways, grindFakie, grindFS, tailOver;
+        int nearSide = 1;
+        GrindId grind;
         string grindName = "";
 
         // bail
@@ -153,8 +173,9 @@ namespace FlickCity
             body.rotation = rot;
             body.linearVelocity = Vector3.zero;
 
-            speed = 0f;
-            manual = grabbing = trickActive = false;
+            speed = lean = spinVel = 0f;
+            manual = grabbing = trickActive = powersliding = false;
+            trickPart = firstTrickPart = -1;
             rail = null;
             stick.Reset();
             State = SkaterState.Ground;
@@ -163,6 +184,7 @@ namespace FlickCity
             safeYaw = yaw;
             score.Clear();
             sfx.GrindStop();
+            sfx.Powerslide(false);
         }
 
         // ------------------------------------------------------------------ frame
@@ -180,15 +202,12 @@ namespace FlickCity
             }
             if (f.PushPressed) pushQueued = true;
 
-            bool fired = stick.Update(f.Flick, f.FlickActive, f.FlickReleased, dt, out TrickId id, out bool nollie);
-            if (!fired && f.DirectTrick >= 0)
-            {
-                fired = true;
-                id = (TrickId)f.DirectTrick;
-                nollie = f.NollieKey;
-            }
-            if (fired) TryTrick(id, nollie);
+            FlickStick.Result r = stick.Update(f.Flick, f.FlickActive, f.FlickReleased, State == SkaterState.Air, dt);
+            if (r.Fired) TryTrick(r.Trick, r.Nollie, r.Power);
+            else if (r.Upgraded) UpgradeTrick(r.Trick);
+            else if (f.DirectTrick >= 0) TryTrick((TrickId)f.DirectTrick, f.NollieKey, 1f);
 
+            sinceTrick += dt;
             if (trickActive)
             {
                 trickTime += dt;
@@ -197,7 +216,7 @@ namespace FlickCity
             if (manual) manualTime += dt;
 
             UpdateHolds(f);
-            score.Tick(dt, State == SkaterState.Ground && !manual);
+            score.Tick(dt, State == SkaterState.Ground && !manual && !powersliding);
             UpdateRig(f, dt);
             sfx.Tick(dt, State == SkaterState.Ground, Mathf.Abs(speed), State == SkaterState.Grind, grindSpeed);
 
@@ -255,9 +274,13 @@ namespace FlickCity
             float sp = Mathf.Abs(speed);
             float dirSign = speed < -0.05f ? -1f : 1f;
 
-            // steering
-            float turn = Mathf.Lerp(turnRateSlow, turnRateFast, Mathf.InverseLerp(2f, 12f, sp)) * (manual ? 0.5f : 1f);
-            forward = Quaternion.AngleAxis(f.Steer.x * turn * dt, groundNormal) * forward;
+            // Steering leans the board onto its edge and the trucks turn it. The lean takes a moment
+            // to build, and the wheels only grip so hard, so fast carves are wide.
+            lean = Mathf.MoveTowards(lean, f.Steer.x, leanSpeed * dt);
+            float turn = Mathf.Lerp(turnRateSlow, turnRateFast, Mathf.InverseLerp(2f, 12f, sp))
+                         * (manual ? 0.5f : 1f) * (powersliding ? 0.3f : 1f);
+            turn = Mathf.Min(turn, maxCarveAccel / Mathf.Max(sp, 0.5f) * Mathf.Rad2Deg);
+            forward = Quaternion.AngleAxis(lean * turn * dt, groundNormal) * forward;
 
             // gravity along the slope, and ramps turning you back downhill like a carve
             Vector3 g = Vector3.down * slopeGravity;
@@ -269,7 +292,7 @@ namespace FlickCity
             pushTimer -= dt;
             bool wantPush = pushQueued || f.PushHeld;
             pushQueued = false;
-            if (wantPush && !manual && pushTimer <= 0f && sp < maxPushSpeed && groundNormal.y > 0.8f)
+            if (wantPush && !manual && !powersliding && pushTimer <= 0f && sp < maxPushSpeed && groundNormal.y > 0.8f)
             {
                 speed += dirSign * pushBoost * (1f - 0.5f * sp / maxPushSpeed);
                 pushTimer = pushInterval;
@@ -277,9 +300,15 @@ namespace FlickCity
                 sfx.Push();
             }
 
-            // braking and rolling friction
-            if (f.Brake) speed = Mathf.MoveTowards(speed, 0f, brakeDecel * dt);
-            float loss = (rollFriction + drag * speed * speed + Mathf.Abs(f.Steer.x) * 0.25f) * dt;
+            // Braking: drag a foot when slow; when fast, kick the board sideways into a powerslide.
+            bool slide = f.Brake && !manual && groundNormal.y > 0.8f && sp > (powersliding ? 1.2f : powerslideSpeed);
+            if (slide && !powersliding) StartPowerslide(f.Steer.x);
+            else if (!slide && powersliding) EndPowerslide();
+            if (powersliding) speed = Mathf.MoveTowards(speed, 0f, powerslideDecel * dt);
+            else if (f.Brake) speed = Mathf.MoveTowards(speed, 0f, brakeDecel * dt);
+
+            // rolling resistance, air drag and the scrub of carving
+            float loss = (rollFriction + drag * speed * speed + Mathf.Abs(lean) * Mathf.Min(sp, 6f) * 0.05f) * dt;
             speed = Mathf.Clamp(Mathf.MoveTowards(speed, 0f, loss), -25f, 25f);
 
             // too slow on a steep wall: you fall off it
@@ -306,6 +335,25 @@ namespace FlickCity
                 }
             }
             else safeTimer = 0f;
+        }
+
+        void StartPowerslide(float steer)
+        {
+            EndManual();
+            powersliding = true;
+            // regular stance: steering left as you brake swings the board frontside
+            slideDir = steer < -0.2f ? -1f : 1f;
+            score.BeginHold(slideDir < 0f ? "FS Powerslide" : "BS Powerslide", 60f, 120f);
+            sfx.Powerslide(true);
+        }
+
+        void EndPowerslide()
+        {
+            if (!powersliding) return;
+            powersliding = false;
+            if (score.HoldSeconds < 0.3f) score.CancelHold();
+            else score.EndHold();
+            sfx.Powerslide(false);
         }
 
         void OnCollisionEnter(Collision c) => HandleContact(c, true);
@@ -354,37 +402,59 @@ namespace FlickCity
 
         // ------------------------------------------------------------------ tricks
 
-        void TryTrick(TrickId id, bool nollie)
+        void TryTrick(TrickId id, bool nollie, float power)
         {
             TrickDef def = TrickBook.Get(id);
             switch (State)
             {
                 case SkaterState.Ground:
-                    PopFromGround(def, nollie);
+                    PopFromGround(def, id, nollie, power);
                     break;
                 case SkaterState.Grind:
-                    PopFromGrind(def, nollie);
+                    PopFromGrind(def, id, nollie, power);
                     break;
                 case SkaterState.Air:
-                    // late flip: right after rolling off something, if you haven't flipped yet
-                    if (!flippedThisAir && !grabbing && id != TrickId.Ollie && airTime < 0.45f) StartTrick(def, nollie);
+                    // Late flips: flick again once the board has been caught. Flipping straight
+                    // after rolling off something without popping is just a flip off a drop.
+                    if (id == TrickId.Ollie || trickActive) break;
+                    EndGrab();
+                    StartTrick(def, id, false, poppedThisAir || airTricks > 0);
                     break;
             }
         }
 
-        void PopFromGround(TrickDef def, bool nollie)
+        // Carrying the flick on right after it fired: the board has barely started, so swap in the bigger trick.
+        void UpgradeTrick(TrickId id)
+        {
+            if (State != SkaterState.Air || sinceTrick > 0.35f || trickPart < 0) return;
+            TrickDef def = TrickBook.Get(id);
+            trick = def;
+            trickActive = def.Duration > 0f;
+            trickTime = sinceTrick;
+            score.ReplacePart(trickPart, trickPrefix + def.Name, def.Points * trickBonus);
+            if (trickPart == firstTrickPart) firstTrick = id;
+            rig.UpgradeFlip(def.Flip, def.Shove, def.Wrap, def.Duration, sinceTrick);
+        }
+
+        float PopHeight(TrickDef def, float power) => popSpeed * def.Pop * Mathf.Lerp(weakPop, 1f, power);
+
+        void PopFromGround(TrickDef def, TrickId id, bool nollie, float power)
         {
             EndManual();
+            EndPowerslide();
             takeoffFakie = speed < -0.3f;
-            body.linearVelocity = forward * speed + groundNormal * (popSpeed * def.Pop);
+            body.linearVelocity = forward * speed + groundNormal * PopHeight(def, power);
             EnterAir(true, true);
-            StartTrick(def, nollie);
+            // already carving hard as you pop: you take off with some spin wound up
+            float steer = controls.Current.Steer.x;
+            if (Mathf.Abs(steer) > 0.15f) spinVel = steer * spinSpeed * spinWindup;
+            StartTrick(def, id, nollie, false);
             sfx.Pop();
         }
 
-        void PopFromGrind(TrickDef def, bool nollie)
+        void PopFromGrind(TrickDef def, TrickId id, bool nollie, float power)
         {
-            Vector3 v = railDir * grindSpeed + Vector3.up * (popSpeed * def.Pop * 0.9f);
+            Vector3 v = railDir * grindSpeed + Vector3.up * (PopHeight(def, power) * 0.9f);
             bool fakie = grindFakie;
             EndGrind();
             body.linearVelocity = v;
@@ -393,20 +463,36 @@ namespace FlickCity
             EnterAir(true, false);
             StraightenAfterGrind(fakie);
             grindCooldown = 0.3f;
-            StartTrick(def, nollie);
+            StartTrick(def, id, nollie, false);
             sfx.Pop();
         }
 
-        void StartTrick(TrickDef def, bool nollie)
+        void StartTrick(TrickDef def, TrickId id, bool nollie, bool late)
         {
             trick = def;
             trickActive = def.Duration > 0f;
             trickTime = 0f;
-            flippedThisAir = true;
-            string prefix = nollie ? (takeoffFakie ? "Switch " : "Nollie ") : (takeoffFakie ? "Fakie " : "");
-            float bonus = nollie && takeoffFakie ? 1.5f : nollie || takeoffFakie ? 1.25f : 1f;
-            score.Add(prefix + def.Name, def.Points * bonus);
-            rig.StartFlip(def.Flip, def.Shove, def.Duration, nollie);
+            sinceTrick = 0f;
+            airTricks++;
+            if (late)
+            {
+                trickPrefix = "Late ";
+                trickBonus = 1.3f;
+            }
+            else
+            {
+                trickPrefix = nollie ? (takeoffFakie ? "Switch " : "Nollie ") : (takeoffFakie ? "Fakie " : "");
+                trickBonus = nollie && takeoffFakie ? 1.5f : nollie || takeoffFakie ? 1.25f : 1f;
+            }
+            trickPart = score.Add(trickPrefix + def.Name, def.Points * trickBonus);
+            if (airTricks == 1)
+            {
+                firstTrick = id;
+                firstTrickPart = trickPart;
+                firstTrickPrefix = trickPrefix;
+            }
+            rig.StartFlip(def.Flip, def.Shove, def.Wrap, def.Duration, nollie, !late);
+            if (def.Duration > 0f) sfx.Flick();
         }
 
         // ------------------------------------------------------------------ air
@@ -414,12 +500,16 @@ namespace FlickCity
         void EnterAir(bool popped, bool allowVert)
         {
             EndManual();
+            EndPowerslide();
             if (!popped && State == SkaterState.Ground) takeoffFakie = speed < -0.3f;
             State = SkaterState.Air;
             airTime = 0f;
             airSpin = 0f;
+            spinVel = 0f;
             autoSpinLeft = 0f;
-            flippedThisAir = false;
+            airTricks = 0;
+            trickPart = firstTrickPart = -1;
+            poppedThisAir = popped;
             landGrace = popped ? 0.08f : 0.05f;
             airUp = transform.up;
             airForward = transform.forward;
@@ -453,9 +543,11 @@ namespace FlickCity
             Vector3 v = body.linearVelocity + Vector3.down * ((vertLaunch ? vertGravity : airGravity) * dt);
             body.linearVelocity = v;
 
-            // spins: steer in the air (the automatic quarter-pipe 180 doesn't count)
+            // Spins: steering winds the body round; let go and it settles. The automatic
+            // quarter-pipe 180 doesn't count as a spin.
             float spinIn = Mathf.Abs(f.Steer.x) > 0.15f ? f.Steer.x : 0f;
-            float yaw = spinIn * spinSpeed * dt;
+            spinVel = Mathf.MoveTowards(spinVel, spinIn * spinSpeed, spinAccel * dt);
+            float yaw = spinVel * dt;
             airSpin += yaw;
             if (autoSpinLeft > 0f)
             {
@@ -513,19 +605,28 @@ namespace FlickCity
             Vector3 vt = Vector3.ProjectOnPlane(v, n);
             Vector3 fwd = Vector3.ProjectOnPlane(airForward, n).normalized;
             float vm = vt.magnitude;
+            float wobble = trickActive ? 0.5f : 0f;   // caught the board just in time
             if (vm > 1.2f)
             {
-                float ang = Vector3.Angle(fwd, vt);
-                if (ang <= 50f) { forward = vt / vm; speed = vm; }
-                else if (ang >= 130f) { forward = -vt / vm; speed = -vm; }
-                else { Bail("Landed sideways"); return; }
+                // The wheels roll where you're going. Land a little off and it's sketchy (you
+                // scrub speed and wobble); too far off and you're down.
+                float ang = Vector3.SignedAngle(fwd, vt, n);
+                float off = Mathf.Min(Mathf.Abs(ang), 180f - Mathf.Abs(ang));
+                if (off > 50f) { Bail("Landed sideways"); return; }
+                if (Mathf.Abs(ang) <= 90f) { forward = vt / vm; speed = vm; }
+                else { forward = -vt / vm; speed = -vm; }
+                if (off > 18f)
+                {
+                    speed *= Mathf.Lerp(0.9f, 0.7f, Mathf.InverseLerp(18f, 50f, off));
+                    wobble = Mathf.InverseLerp(10f, 50f, off) * Mathf.Sign(ang);
+                }
             }
             else
             {
                 forward = fwd;
                 speed = Vector3.Dot(vt, fwd);
             }
-            speed *= Mathf.Clamp01(1f - 0.01f * impact);
+            speed *= Mathf.Clamp01(1f - 0.012f * impact);
             groundNormal = n;
             State = SkaterState.Ground;
             trickActive = false;
@@ -536,8 +637,9 @@ namespace FlickCity
             if (vertLaunch) score.Add("Air", 100f + 100f * airTime);
             else if (airTime > 1.1f) score.Add("Big Air", 80f * airTime);
             score.Landed();
-            rig.Land(impact);
+            rig.Land(impact, wobble);
             sfx.Land(impact);
+            trickPart = firstTrickPart = -1;
 
             body.linearVelocity = forward * speed;
             body.MoveRotation(Quaternion.LookRotation(forward, n));
@@ -552,7 +654,14 @@ namespace FlickCity
             int deg = k * 180;
             float pts = deg == 180 ? 200f : deg == 360 ? 450f : deg == 540 ? 750f : 1100f;
             // regular stance: turning left (counter-clockwise from above) is frontside
-            score.Add((airSpin < 0f ? "FS " : "BS ") + deg, pts);
+            bool fs = airSpin < 0f;
+            // a single flip trick with a 180 has its own name: BS Flip, FS Heelflip, Bigspin ...
+            if (deg == 180 && airTricks == 1 && firstTrickPart >= 0)
+            {
+                string named = TrickBook.SpinName(firstTrick, fs);
+                if (named != null && score.MergePart(firstTrickPart, firstTrickPrefix + named, pts)) return;
+            }
+            score.Add((fs ? "FS " : "BS ") + deg, pts);
         }
 
         // ------------------------------------------------------------------ grinds
@@ -610,7 +719,7 @@ namespace FlickCity
             railS = s;
             grindSpeed = Mathf.Max(Mathf.Abs(along), 2f);
 
-            // The board's angle to the rail picks the grind: straight = 50-50, sideways = boardslide.
+            // The board's angle to the rail: straight = a grind, sideways = a slide.
             Vector3 bf = Vector3.ProjectOnPlane(airForward, Vector3.up);
             Vector3 rd = Vector3.ProjectOnPlane(railDir, Vector3.up);
             float rel = bf.sqrMagnitude > 0.01f && rd.sqrMagnitude > 0.01f ? Vector3.SignedAngle(rd, bf, Vector3.up) : 0f;
@@ -619,11 +728,41 @@ namespace FlickCity
             grindFakie = a >= 135f;
             grindYaw = grindSideways ? (rel > 0f ? 90f : -90f) : (grindFakie ? 180f : 0f);
 
+            // Which side of the rail we came from decides frontside or backside, which way
+            // a smith or crooked grind hangs, and whether a slide is a boardslide or a lipslide.
+            Vector3 rdn = rd.sqrMagnitude > 0.01f ? rd.normalized : Vector3.forward;
+            Vector3 lat = Vector3.ProjectOnPlane(new Vector3(v.x, 0f, v.z), rdn);
+            Vector3 side = Vector3.ProjectOnPlane(new Vector3(body.position.x - r.A.x, 0f, body.position.z - r.A.z), rdn);
+            Vector3 cameFrom = lat.magnitude > 0.4f ? -lat.normalized
+                : side.magnitude > 0.05f ? side.normalized : -transform.right;
+            grindFS = Vector3.Dot(cameFrom, transform.right) < 0f;   // the rail was on our toe side: we faced it
+
+            Vector3 up = Vector3.ProjectOnPlane(Vector3.up, railDir).normalized;
+            Quaternion grindRot = Quaternion.LookRotation(Quaternion.AngleAxis(grindYaw, up) * railDir, up);
+            nearSide = Vector3.Dot(cameFrom, grindRot * Vector3.right) >= 0f ? 1 : -1;
+            tailOver = Vector3.Dot(grindRot * Vector3.forward, cameFrom) > 0f;   // nose points back where we came from
+
             State = SkaterState.Grind;
-            grindName = GrindName(stick.HoldZone);
-            score.BeginHold(grindName, 100f, GrindRate(grindName));
+            grind = PickGrind(stick.HoldZone);
+            grindName = GrindLabel(grind);
+            GrindDef gd = GrindBook.Get(grind);
+            score.BeginHold(grindName, gd.Points, gd.Rate);
             score.Landed();
-            sfx.GrindStart();
+            sfx.GrindStart(r.Kind, gd.Slide);
+        }
+
+        GrindId PickGrind(int hold)
+        {
+            GrindId g = GrindBook.Pick(grindSideways, hold);
+            return g == GrindId.Boardslide && tailOver ? GrindId.Lipslide : g;
+        }
+
+        string GrindLabel(GrindId g)
+        {
+            // lipslides are named by the way you turn, which is the opposite of the side you came from
+            bool fs = g == GrindId.Lipslide ? !grindFS : grindFS;
+            string n = (fs ? "FS " : "BS ") + GrindBook.Get(g).Name;
+            return grindFakie && !grindSideways ? "Fakie " + n : n;
         }
 
         void GrindStep(float dt)
@@ -636,19 +775,24 @@ namespace FlickCity
             Vector3 ab = rail.B - rail.A;
             float len = ab.magnitude;
             Vector3 dirAB = ab / len;
-            Vector3 target = rail.A + dirAB * Mathf.Clamp(railS, 0f, len);
+            GrindDef gd = GrindBook.Get(grind);
 
+            // trucks on metal are fast, wood on concrete is slow; downhill rails pull you along
             grindSpeed += Vector3.Dot(Vector3.down * slopeGravity, railDir) * dt;
-            grindSpeed -= grindFriction * dt;
+            grindSpeed -= gd.Friction * GrindBook.SurfaceFriction(rail.Kind) * dt;
             if (grindSpeed < 0.5f)
             {
                 ExitGrind(0.6f);
                 return;
             }
+
+            // the trucks (grinds) or the deck (slides) sit on the rail
+            Vector3 up = Vector3.ProjectOnPlane(Vector3.up, railDir).normalized;
+            float sink = gd.Slide ? SkaterRig.SlideSink : SkaterRig.GrindSink;
+            Vector3 target = rail.A + dirAB * Mathf.Clamp(railS, 0f, len) - up * sink;
             body.linearVelocity = railDir * grindSpeed + (target - body.position) * (0.5f / dt);
             railS += Vector3.Dot(railDir, dirAB) * grindSpeed * dt;
 
-            Vector3 up = Vector3.ProjectOnPlane(Vector3.up, railDir).normalized;
             Vector3 bf = Quaternion.AngleAxis(grindYaw, up) * railDir;
             body.MoveRotation(Quaternion.LookRotation(bf, up));
             Vector3 th = new Vector3(railDir.x, 0f, railDir.z);
@@ -670,7 +814,7 @@ namespace FlickCity
             grindCooldown = 0.35f;
         }
 
-        // Come off a boardslide facing along your travel so the landing is clean.
+        // Come off a slide facing along your travel so the landing is clean.
         void StraightenAfterGrind(bool fakie)
         {
             Vector3 d = new Vector3(railDir.x, 0f, railDir.z);
@@ -687,22 +831,6 @@ namespace FlickCity
             sfx.GrindStop();
         }
 
-        string GrindName(int hold)
-        {
-            if (grindSideways)
-                return hold == FlickStick.S ? "Tailslide" : hold == FlickStick.N ? "Noseslide" : "Boardslide";
-            string n = hold == FlickStick.S ? "5-0 Grind" : hold == FlickStick.N ? "Nosegrind" : "50-50 Grind";
-            return grindFakie ? "Fakie " + n : n;
-        }
-
-        static float GrindRate(string name)
-        {
-            if (name.Contains("50-50")) return 120f;
-            if (name.Contains("Boardslide")) return 150f;
-            if (name.Contains("5-0")) return 170f;
-            return 200f;
-        }
-
         // ------------------------------------------------------------------ manuals and grabs
 
         void UpdateHolds(ControlFrame f)
@@ -713,9 +841,9 @@ namespace FlickCity
             {
                 case SkaterState.Ground:
                 {
-                    bool tail = (hold == FlickStick.S && mag < 0.78f) || f.ManualKey == 1;
-                    bool nose = (hold == FlickStick.N && mag < 0.78f) || f.ManualKey == 2;
-                    if ((tail || nose) && Mathf.Abs(speed) > 0.8f && groundNormal.y > 0.85f)
+                    bool tail = (FlickStick.IsBack(hold) && mag < 0.78f) || f.ManualKey == 1;
+                    bool nose = (FlickStick.IsTop(hold) && mag < 0.78f) || f.ManualKey == 2;
+                    if ((tail || nose) && !powersliding && Mathf.Abs(speed) > 0.8f && groundNormal.y > 0.85f)
                     {
                         bool isNose = nose && !tail;
                         string name = isNose ? "Nose Manual" : "Manual";
@@ -735,13 +863,12 @@ namespace FlickCity
                 case SkaterState.Air:
                 {
                     int g = f.GrabKey;
-                    if (g == 0 && hold >= 0 && stick.HoldTime > 0.25f)
-                        g = hold == FlickStick.E ? 1 : hold == FlickStick.W ? 2 : hold == FlickStick.S ? 3 : 4;
+                    if (g == 0 && hold >= 0 && stick.HoldTime > 0.25f) g = GrabBook.FromHold(hold);
                     if (g != 0 && !trickActive && airTime > 0.1f)
                     {
-                        string name = GrabName(g);
-                        if (!grabbing) score.BeginHold(name, 150f, 300f);
-                        else if (g != grabKind) score.RenameHold(name, 300f);
+                        string name = GrabBook.Name(g);
+                        if (!grabbing) score.BeginHold(name, 150f, GrabBook.Rate(g));
+                        else if (g != grabKind) score.RenameHold(name, GrabBook.Rate(g));
                         grabbing = true;
                         grabKind = g;
                     }
@@ -750,18 +877,21 @@ namespace FlickCity
                 }
                 case SkaterState.Grind:
                 {
-                    string name = GrindName(hold);
-                    if (name != grindName)
+                    GrindId g = PickGrind(hold);
+                    if (g != grind)
                     {
-                        grindName = name;
-                        score.RenameHold(name, GrindRate(name));
+                        grind = g;
+                        grindName = GrindLabel(g);
+                        GrindDef gd = GrindBook.Get(g);
+                        // switching after a proper hold is a new trick in the combo ("5-0 to smith")
+                        if (score.HoldSeconds > 0.4f) score.BeginHold(grindName, gd.Points * 0.5f, gd.Rate);
+                        else score.RenameHold(grindName, gd.Rate);
+                        sfx.GrindStart(rail.Kind, gd.Slide);
                     }
                     break;
                 }
             }
         }
-
-        static string GrabName(int g) => g == 1 ? "Indy" : g == 2 ? "Melon" : g == 3 ? "Tail Grab" : "Nose Grab";
 
         void EndManual()
         {
@@ -787,6 +917,11 @@ namespace FlickCity
             if (State == SkaterState.Grind) sfx.GrindStop();
             rail = null;
             manual = grabbing = trickActive = false;
+            if (powersliding)
+            {
+                powersliding = false;
+                sfx.Powerslide(false);
+            }
             score.Bail();
             State = SkaterState.Bail;
             LastBailReason = reason;
@@ -812,17 +947,21 @@ namespace FlickCity
 
         void UpdateRig(ControlFrame f, float dt)
         {
-            var rs = new SkaterRig.RigState { ArmsOut = 0.15f };
+            var rs = new SkaterRig.RigState { ArmsOut = 0.15f, Grind = -1, NearSide = 1 };
             switch (State)
             {
                 case SkaterState.Ground:
                 {
                     bool windup = f.FlickActive && f.Flick.magnitude > 0.6f && Mathf.Abs(f.Flick.y) > 0.5f && !manual;
-                    rs.Crouch = windup ? 0.75f : manual ? 0.2f : f.Brake ? 0.3f : 0.12f + Mathf.Clamp01(Mathf.Abs(speed) / 14f) * 0.2f;
-                    rs.Lean = Mathf.Clamp(f.Steer.x * Mathf.Clamp01(Mathf.Abs(speed) / 4f), -1f, 1f) * (speed < -0.05f ? -1f : 1f);
+                    rs.Crouch = windup ? 0.75f : manual ? 0.2f : powersliding ? 0.55f : f.Brake ? 0.3f
+                        : 0.12f + Mathf.Clamp01(Mathf.Abs(speed) / 14f) * 0.2f;
+                    rs.Lean = Mathf.Clamp(lean * Mathf.Clamp01(Mathf.Abs(speed) / 4f), -1f, 1f) * (speed < -0.05f ? -1f : 1f);
                     rs.Manual = manual ? (noseManual ? 2 : 1) : 0;
-                    rs.ArmsOut = manual ? 0.7f : 0.15f;
+                    rs.ArmsOut = manual ? 0.7f : powersliding ? 0.6f : 0.15f;
                     rs.Fakie = speed < -0.05f;
+                    rs.Powerslide = powersliding ? slideDir : 0f;
+                    rs.Rolling = true;
+                    rs.WheelSpeed = speed;
                     break;
                 }
                 case SkaterState.Air:
@@ -832,9 +971,10 @@ namespace FlickCity
                     rs.Fakie = takeoffFakie;
                     break;
                 case SkaterState.Grind:
-                    rs.Crouch = 0.35f;
+                    rs.Crouch = GrindBook.Get(grind).Slide ? 0.4f : 0.35f;
                     rs.ArmsOut = 0.85f;
-                    rs.Manual = grindName.Contains("5-0") || grindName.StartsWith("Tail") ? 1 : grindName.StartsWith("Nose") ? 2 : 0;
+                    rs.Grind = (int)grind;
+                    rs.NearSide = nearSide;
                     rs.Fakie = grindFakie;
                     break;
             }

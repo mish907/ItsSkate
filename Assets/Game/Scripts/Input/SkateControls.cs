@@ -15,7 +15,7 @@ namespace FlickCity
         public bool NollieKey;
         public int GrabKey;            // 0 none, 1 indy, 2 melon, 3 tail grab, 4 nose grab
         public int ManualKey;          // 0 none, 1 manual, 2 nose manual
-        public bool Reset, CameraToggle, NextSpot, Help, AnyPress;
+        public bool Reset, CameraToggle, NextSpot, Help, GraphicsToggle, AnyPress;
     }
 
     /// <summary>
@@ -73,6 +73,7 @@ namespace FlickCity
                 case Hud.Button.Camera: f.CameraToggle = true; break;
                 case Hud.Button.Spot: f.NextSpot = true; break;
                 case Hud.Button.Help: f.Help = true; break;
+                case Hud.Button.Graphics: f.GraphicsToggle = true; break;
             }
         }
 
@@ -149,7 +150,7 @@ namespace FlickCity
                 Vector2 v = Vector2.ClampMagnitude((leftPos - leftOrigin) / r, 1f);
                 f.Steer = new Vector2(Mathf.Abs(v.x) < 0.12f ? 0f : v.x, v.y);
                 if (v.y > 0.5f) f.PushHeld = true;
-                if (v.y < -0.5f) f.Brake = true;
+                if (v.y < -0.5f) f.Brake = true;   // fast, that's a powerslide
             }
             if (rightId >= 0)
             {
@@ -223,6 +224,11 @@ namespace FlickCity
             if (RawInput.Pressed(Key2.O)) f.DirectTrick = (int)TrickId.VarialHeelflip;
             if (RawInput.Pressed(Key2.N)) f.DirectTrick = (int)TrickId.TreFlip;
             if (RawInput.Pressed(Key2.M)) f.DirectTrick = (int)TrickId.LaserFlip;
+            if (RawInput.Pressed(Key2.G)) f.DirectTrick = (int)TrickId.Hardflip;
+            if (RawInput.Pressed(Key2.V)) f.DirectTrick = (int)TrickId.InwardHeelflip;
+            if (RawInput.Pressed(Key2.B)) f.DirectTrick = (int)TrickId.Impossible;
+            if (RawInput.Pressed(Key2.Y)) f.DirectTrick = (int)TrickId.DoubleKickflip;
+            if (RawInput.Pressed(Key2.P)) f.DirectTrick = (int)TrickId.BS360Shove;
             f.NollieKey = RawInput.Held(Key2.LeftCtrl);
 
             if (RawInput.Held(Key2.E)) f.GrabKey = 1;
@@ -236,6 +242,7 @@ namespace FlickCity
             if (RawInput.Pressed(Key2.C)) f.CameraToggle = true;
             if (RawInput.Pressed(Key2.T)) f.NextSpot = true;
             if (RawInput.Pressed(Key2.H) || RawInput.Pressed(Key2.F1) || RawInput.Pressed(Key2.Escape)) f.Help = true;
+            if (RawInput.Pressed(Key2.F2)) f.GraphicsToggle = true;
             if (RawInput.Pressed(Key2.Space) || RawInput.Pressed(Key2.W)) f.AnyPress = true;
         }
 

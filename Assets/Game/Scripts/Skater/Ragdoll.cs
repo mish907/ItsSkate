@@ -95,19 +95,22 @@ namespace FlickCity
             return rd;
         }
 
-        static void CopyVisuals(Transform from, Transform to)
+        // Copies the "Vis" meshes under a rig part. The board's trucks and wheels sit deeper down
+        // (deep = true); a body part only owns its direct children (its child joints are other parts).
+        static void CopyVisuals(Transform from, Transform to, bool deep = false)
         {
-            foreach (Transform child in from)
+            foreach (MeshRenderer mr in from.GetComponentsInChildren<MeshRenderer>())
             {
+                Transform child = mr.transform;
+                if (!deep && child.parent != from) continue;
                 if (!child.name.StartsWith("Vis")) continue;
                 var mf = child.GetComponent<MeshFilter>();
-                var mr = child.GetComponent<MeshRenderer>();
-                if (mf == null || mr == null) continue;
+                if (mf == null) continue;
                 var v = new GameObject(child.name) { layer = RagdollLayer };
                 v.transform.SetParent(to, false);
-                v.transform.localPosition = child.localPosition;
-                v.transform.localRotation = child.localRotation;
-                v.transform.localScale = child.localScale;
+                v.transform.localPosition = from.InverseTransformPoint(child.position);
+                v.transform.localRotation = Quaternion.Inverse(from.rotation) * child.rotation;
+                v.transform.localScale = child.lossyScale;   // the rig's joints themselves aren't scaled
                 v.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
                 v.AddComponent<MeshRenderer>().sharedMaterial = mr.sharedMaterial;
             }
@@ -118,7 +121,7 @@ namespace FlickCity
             var go = new GameObject("Ragdoll Board") { layer = RagdollLayer };
             go.transform.SetParent(transform, false);
             go.transform.SetPositionAndRotation(rig.BoardPivot.position, rig.BoardPivot.rotation);
-            CopyVisuals(rig.BoardPivot, go.transform);
+            CopyVisuals(rig.BoardPivot, go.transform, true);
             var col = go.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, -0.02f, 0f);
             col.size = new Vector3(0.22f, 0.09f, 0.82f);

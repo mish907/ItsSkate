@@ -113,6 +113,19 @@ namespace FlickCity
                     Shapes.Paint(t, "Dash", new Vector3(mid, 0.003f, c), 3f, 0.15f, Palette.YellowLine);
                 }
             }
+
+            // zebra crossings on every side of every junction
+            for (int i = 0; i < 5; i++)
+                for (int j = 0; j < 5; j++)
+                {
+                    float cx = -120f + Pitch * i, cz = -120f + Pitch * j;
+                    for (int side = -1; side <= 1; side += 2)
+                        for (float o = -4.5f; o <= 4.6f; o += 1.5f)
+                        {
+                            Shapes.Paint(t, "Crossing", new Vector3(cx + o, 0.003f, cz + side * 8.2f), 0.6f, 2.6f, Palette.WhiteLine);
+                            Shapes.Paint(t, "Crossing", new Vector3(cx + side * 8.2f, 0.003f, cz + o), 2.6f, 0.6f, Palette.WhiteLine);
+                        }
+                }
         }
 
         static void Perimeter(Transform root)
@@ -148,6 +161,8 @@ namespace FlickCity
         static void Building(Transform b, float x, float z, float sx, float sz, float baseY, float height, Color color)
         {
             Shapes.Block(b, "Building", x, z, sx, sz, baseY, height, color);
+            // a stone plinth along the street
+            Shapes.Box(b, "Plinth", new Vector3(x, baseY + 0.4f, z), new Vector3(sx + 0.08f, 0.8f, sz + 0.08f), Palette.Granite, 0f, false, 0.3f);
             for (float y = baseY + 2.6f; y < baseY + height - 1.2f; y += 3.5f)
                 Shapes.Box(b, "Windows", new Vector3(x, y + 0.65f, z), new Vector3(sx + 0.1f, 1.3f, sz + 0.1f), Palette.Window, 0f, false, 0.7f);
             Shapes.Box(b, "Roof edge", new Vector3(x, baseY + height + 0.2f, z), new Vector3(sx + 0.3f, 0.4f, sz + 0.3f), Palette.Roof, 0f, false);
@@ -222,8 +237,16 @@ namespace FlickCity
         static void Tree(Transform b, Vector3 basePos, float scale)
         {
             Shapes.Bar(b, "Trunk", basePos, basePos + Vector3.up * (2.4f * scale), 0.3f * scale, Palette.Trunk);
+            // a crown of a few overlapping clumps, so it isn't a perfect ball
             Shapes.Visual(b, "Leaves", Shapes.Sphere, Palette.Leaves, basePos + Vector3.up * (3.3f * scale),
-                Quaternion.identity, Vector3.one * (2.8f * scale), 0.05f);
+                Quaternion.identity, new Vector3(2.6f, 2.3f, 2.6f) * scale, 0.05f);
+            for (int i = 0; i < 4; i++)
+            {
+                float a = i * 90f + Range(-25f, 25f);
+                Vector3 off = Quaternion.Euler(0f, a, 0f) * new Vector3(0.85f, Range(0.1f, 0.7f), 0f) * scale;
+                Shapes.Visual(b, "Leaves", Shapes.Sphere, i % 2 == 0 ? Palette.LeavesLight : Palette.Leaves,
+                    basePos + Vector3.up * (3.3f * scale) + off, Quaternion.identity, Vector3.one * (Range(1.4f, 1.9f) * scale), 0.05f);
+            }
         }
 
         static void LightPole(Transform b, Vector3 pos)
@@ -455,7 +478,7 @@ namespace FlickCity
         static void Warehouse(Transform b, City city)
         {
             Sidewalk(b, Palette.Sidewalk);
-            Building(b, 0f, 12f, 36f, 16f, CurbH, 12f, new Color(0.45f, 0.48f, 0.5f));
+            Building(b, 0f, 12f, 36f, 16f, CurbH, 12f, Palette.WarehouseWall);
             float top = CurbH + 1.1f;
             Shapes.Block(b, "Dock", 0f, 2f, 36f, 4f, CurbH, 1.1f, Palette.Concrete);
             Shapes.Box(b, "Dock edge", new Vector3(0f, top, 0.02f), new Vector3(36f, 0.06f, 0.06f), Palette.Metal, 0f, false, 0.6f);

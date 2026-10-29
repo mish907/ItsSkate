@@ -18,11 +18,29 @@ used. "Flick City" is a working title, so rename it if you like (see
   **school** (stairs with a centre rail, planter gap, picnic tables), a
   **ditch**, a **parking lot** with a loading dock, a **warehouse** dock, a
   **park**, and a long **hill** up to a hilltop deck.
-- **Trick stick**: ollie, nollie, kickflip, heelflip, shove-its, varial flips,
-  360 flip, laser flip, and fakie/switch versions.
-- **Spins** (180, 360 ...), **grabs** (indy, melon, tail, nose), **manuals**,
-  and **grinds** (50-50, 5-0, nosegrind, boardslide, tailslide, noseslide) on
-  rails, ledges and curbs.
+- **Trick stick**: ollie, kickflip, heelflip, double and triple flips,
+  shove-its and 360 shove-its, varial flips, hardflip, inward heelflip,
+  impossible, 360 flip, laser flip, and nollie/fakie/switch versions. A snappy
+  flick pops higher than a lazy one.
+- **Late tricks**: once the board is caught, flick again in the air for a late
+  kickflip, late shove-it, late impossible ... (or any full trick).
+- **Spins** (180, 360 ...), with proper names when combined with a flip
+  (BS Flip, FS Heelflip, Bigspin, Bigspin Flip).
+- **Grinds and slides** on rails, ledges and curbs, picked by the board's angle
+  and the trick stick: 50-50, 5-0, nosegrind, smith, feeble, crooked,
+  overcrook, willy, suski, boardslide, lipslide, noseslide, tailslide,
+  bluntslide, nosebluntslide. Frontside/backside comes from the side you
+  approached from. Switch grinds mid-rail for extra combo points.
+- **8 grabs** (indy, melon, tail, nose, mute, method, crail, stalefish),
+  **manuals**, and **powerslides** (brake at speed).
+- **Physics**: carving that builds up and can only grip so hard at speed,
+  spins that wind up, sketchy landings when you come down a bit crooked, grind
+  friction that depends on the grind and the surface (metal rails are fast).
+- **Graphics**: linear HDR lighting with filmic tone mapping, bloom and a
+  vignette; city surfaces with procedural detail (concrete grain, sidewalk
+  joints, asphalt, bricks, wood, brushed metal, window frames); reflections;
+  a real skateboard with concave, kicks, trucks that steer and spinning wheels.
+  **Gfx** switches to a lighter setting for older phones.
 - **Quarter pipes**: ride straight up and you launch, turn around on the way,
   and land back down the ramp.
 - **Ragdoll bails** with a slam score.
@@ -69,10 +87,12 @@ From the command line:
 |---|---|
 | **Left side of the screen** | Steering pad: drag left/right to steer (and spin in the air), drag up to push, drag down to brake. A quick tap also pushes. |
 | **Right side of the screen** | Trick stick: put your thumb down, **pull back, then flick**. |
+| Drag down on the steering pad at speed | Powerslide |
 | Hold the stick halfway back / halfway up on the ground | Manual / nose manual |
-| Hold the stick in the air | Grab (down = tail, up = nose, left = melon, right = indy) |
-| Hold the stick down / up while grinding | 5-0 or tailslide / nosegrind or noseslide |
-| Top-right buttons | **Spot** (next spot), **Cam** (low or high camera), **Reset**, **?** (help) |
+| Hold the stick in the air | Grab (see below) |
+| Quick flick out and back in the air | Late trick (see below) |
+| Hold the stick while grinding | Pick the grind or slide (see below) |
+| Top-right buttons | **Gfx** (high or low graphics), **Spot** (next spot), **Cam** (low or high camera), **Reset**, **?** (help) |
 
 ### PC (for testing)
 
@@ -80,14 +100,15 @@ From the command line:
 |---|---|
 | `W` / right mouse | Push |
 | `A` / `D` | Steer, spin in the air |
-| `S` | Brake |
+| `S` | Brake (powerslide at speed) |
 | Hold **left mouse** and move | Trick stick |
 | Arrow keys | Trick stick (down, then up = ollie) |
 | `Space` `J` `L` `K` `I` `U` `O` `N` `M` | Ollie, kickflip, heelflip, BS/FS shove-it, varial kick/heel, 360 flip, laser flip |
+| `G` `V` `B` `Y` `P` | Hardflip, inward heelflip, impossible, double kickflip, 360 shove-it |
 | hold `Ctrl` + trick key | Nollie version |
 | `Z` / `X` | Manual / nose manual |
 | `E` `Q` `Shift` `F` | Indy, melon, tail grab, nose grab |
-| `R` `T` `C` `H` | Reset, next spot, camera, help |
+| `R` `T` `C` `F2` `H` | Reset, next spot, camera, graphics, help |
 
 A game controller works too: left stick steers, right stick is the trick
 stick, A pushes, B brakes, triggers grab, Y switches camera.
@@ -99,27 +120,50 @@ stick, A pushes, B brakes, triggers grab, Y switches camera.
 | Down, then up (or pull down and let go) | Ollie |
 | Down, then up-right | Kickflip |
 | Down, then up-left | Heelflip |
+| Kickflip / heelflip, and keep sweeping round the edge | Double, then triple |
 | Down, round the left side | FS Pop Shove-it |
 | Down, round the right side | BS Pop Shove-it |
+| Shove-it, and keep going round past the top | 360 Shove-it |
 | Down-left, then up-right | Varial Kickflip |
 | Down-right, then up-left | Varial Heelflip |
+| Down, round to the left, then flick up-right | Hardflip |
+| Down, round to the right, then flick up-left | Inward Heelflip |
+| Down, up, then straight back down | Impossible |
 | Left, round the bottom to the right | 360 Flip |
 | Right, round the bottom to the left | Laser Flip |
 | Any move upside-down (push up first) | Nollie version |
 
+**Late tricks** (in the air, once the board is caught): a quick flick out and
+back with no pull-back. Right = kickflip, left = heelflip, down-right /
+down-left = shove-its, up = impossible. A full move works too.
+
+**Grabs** (hold the stick in the air): right indy, left melon, down tail,
+up nose, up-right mute, up-left method, down-right crail, down-left stalefish.
+
+**Grinds** (board straight to the rail; hold the stick): nothing 50-50,
+down 5-0, up nosegrind, down-right smith, down-left feeble, up-right crooked,
+up-left overcrook, right willy, left suski.
+**Slides** (board sideways): nothing boardslide (lipslide if the tail went
+over), down tailslide, up noseslide, down-left/right bluntslide,
+up-left/right nosebluntslide.
+
 Land a flip before it's finished, land sideways, crash into a wall too fast,
-or drop from too high, and you bail.
+or drop from too high, and you bail. Land a little crooked and it's sketchy:
+you wobble and lose speed.
 
 ## Project layout
 
 ```
-Assets/Game/Scripts/Game     Game.cs (starts everything), Hud.cs, SkateCamera.cs
+Assets/Game/Scripts/Game     Game.cs (starts everything, lighting), Hud.cs, SkateCamera.cs,
+                             PostFX.cs (bloom, tone mapping, grading)
 Assets/Game/Scripts/Skater   Skater.cs (physics and tricks), SkaterRig.cs (body and board),
-                             FlickStick.cs (trick stick), TrickBook.cs, ScoreKeeper.cs,
+                             FlickStick.cs (trick stick), TrickBook.cs (tricks, grinds, grabs),
+                             ScoreKeeper.cs,
                              Ragdoll.cs, SkateAudio.cs
 Assets/Game/Scripts/Input    RawInput.cs (touch/mouse/keyboard/controller), SkateControls.cs
 Assets/Game/Scripts/World    CityBuilder.cs (the city), Shapes.cs (ramps, boxes, rails),
-                             GrindRail.cs, Palette.cs (colours)
+                             GrindRail.cs, Palette.cs (colours, surfaces, detail textures)
+Assets/Game/Shaders          FlickWorld.shader (city surfaces), FlickPost.shader (post-processing)
 Assets/Game/Editor           ProjectSetup.cs (first-time setup), BuildTools.cs (APK build)
 ```
 

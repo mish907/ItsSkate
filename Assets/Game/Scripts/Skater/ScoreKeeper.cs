@@ -19,11 +19,12 @@ namespace FlickCity
         public event Action<string> Lost;
 
         readonly List<string> parts = new List<string>();
+        readonly List<float> partPoints = new List<float>();
         float points;
         int count;
         bool holding;
         string holdName;
-        float holdPoints, holdRate;
+        float holdPoints, holdRate, holdElapsed;
         float rollTimer;
 
         public bool HasCombo => count > 0 || holding;
@@ -62,13 +63,42 @@ namespace FlickCity
             }
         }
 
-        public void Add(string name, float pts)
+        /// <returns>The part's index in this combo, for <see cref="ReplacePart"/> and <see cref="MergePart"/>.</returns>
+        public int Add(string name, float pts)
         {
             parts.Add(name);
+            partPoints.Add(pts);
             points += pts;
             count++;
             rollTimer = 0f;
+            return parts.Count - 1;
         }
+
+        /// <summary>Swaps a trick for a bigger one (a kickflip that became a double kickflip).</summary>
+        public void ReplacePart(int index, string name, float pts)
+        {
+            if (index < 0 || index >= parts.Count) return;
+            points += pts - partPoints[index];
+            parts[index] = name;
+            partPoints[index] = pts;
+        }
+
+        /// <summary>
+        /// Folds another element into an existing part under a new name ("Kickflip" + "BS 180" = "BS Flip").
+        /// It still counts as two elements for the multiplier.
+        /// </summary>
+        public bool MergePart(int index, string name, float extraPts)
+        {
+            if (index < 0 || index >= parts.Count) return false;
+            parts[index] = name;
+            partPoints[index] += extraPts;
+            points += extraPts;
+            count++;
+            rollTimer = 0f;
+            return true;
+        }
+
+        public int PartCount => parts.Count;
 
         public void BeginHold(string name, float basePoints, float perSecond)
         {
@@ -77,6 +107,7 @@ namespace FlickCity
             holdName = name;
             holdPoints = basePoints;
             holdRate = perSecond;
+            holdElapsed = 0f;
             rollTimer = 0f;
         }
 
@@ -94,6 +125,8 @@ namespace FlickCity
             Add(holdName, holdPoints);
         }
 
+        public float HoldSeconds => holding && holdRate > 0f ? holdElapsed : 0f;
+
         /// <summary>Drops the current hold without scoring it (a manual that was only a wobble).</summary>
         public void CancelHold() => holding = false;
 
@@ -102,7 +135,11 @@ namespace FlickCity
         /// <param name="rollingNormally">On the ground, not manualling or grinding.</param>
         public void Tick(float dt, bool rollingNormally)
         {
-            if (holding) holdPoints += holdRate * dt;
+            if (holding)
+            {
+                holdPoints += holdRate * dt;
+                holdElapsed += dt;
+            }
             if (!HasCombo || holding) return;
             if (!rollingNormally) { rollTimer = 0f; return; }
             rollTimer += dt;
@@ -128,6 +165,7 @@ namespace FlickCity
         public void Clear()
         {
             parts.Clear();
+            partPoints.Clear();
             points = 0f;
             count = 0;
             holding = false;

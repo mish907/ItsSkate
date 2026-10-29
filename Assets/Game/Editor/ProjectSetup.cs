@@ -11,7 +11,7 @@ namespace FlickCity.EditorTools
     /// <summary>
     /// Sets the project up the first time Unity opens it, so nothing has to be done by hand:
     /// the main scene, the build scene list, the materials the Android build needs,
-    /// and the Android player settings (landscape, ARM64, IL2CPP).
+    /// linear colour space, and the Android player settings (landscape, ARM64, IL2CPP).
     /// </summary>
     [InitializeOnLoad]
     public static class ProjectSetup
@@ -22,6 +22,7 @@ namespace FlickCity.EditorTools
         const string ResourcesDir = "Assets/Game/Resources";
         const string BaseMatPath = ResourcesDir + "/FlickCity_Base.mat";
         const string SkyMatPath = ResourcesDir + "/FlickCity_Sky.mat";
+        const string PostMatPath = ResourcesDir + "/FlickCity_Post.mat";
 
         static ProjectSetup()
         {
@@ -41,6 +42,8 @@ namespace FlickCity.EditorTools
             EnsureFolder(ResourcesDir);
             EnsureMaterials();
             EnsureScene();
+            // Realistic lighting needs linear colour space (the default is gamma).
+            if (PlayerSettings.colorSpace != ColorSpace.Linear) PlayerSettings.colorSpace = ColorSpace.Linear;
             if (force || PlayerSettings.productName != ProductName) ApplyPlayerSettings();
             AssetDatabase.SaveAssets();
         }
@@ -56,12 +59,22 @@ namespace FlickCity.EditorTools
         // Materials saved in Resources make sure their shaders end up in the phone build.
         static void EnsureMaterials()
         {
-            if (AssetDatabase.LoadAssetAtPath<Material>(BaseMatPath) == null)
+            Shader world = Shader.Find("FlickCity/World");
+            var baseMat = AssetDatabase.LoadAssetAtPath<Material>(BaseMatPath);
+            if (baseMat == null)
             {
-                var m = new Material(Shader.Find("Standard")) { name = "FlickCity_Base" };
+                var m = new Material(world != null ? world : Shader.Find("Standard")) { name = "FlickCity_Base" };
                 m.SetFloat("_Glossiness", 0.1f);
                 AssetDatabase.CreateAsset(m, BaseMatPath);
             }
+            else if (world != null && baseMat.shader != world)
+            {
+                baseMat.shader = world;
+                EditorUtility.SetDirty(baseMat);
+            }
+            Shader post = Shader.Find("Hidden/FlickCity/Post");
+            if (post != null && AssetDatabase.LoadAssetAtPath<Material>(PostMatPath) == null)
+                AssetDatabase.CreateAsset(new Material(post) { name = "FlickCity_Post" }, PostMatPath);
             if (AssetDatabase.LoadAssetAtPath<Material>(SkyMatPath) == null)
             {
                 Shader s = Shader.Find("Skybox/Procedural");
@@ -123,6 +136,7 @@ namespace FlickCity.EditorTools
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.colorSpace = ColorSpace.Linear;
             Debug.Log("[Flick City] Player settings applied (Android: landscape, ARM64, IL2CPP, " + AppId + ")");
         }
     }

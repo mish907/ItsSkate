@@ -19,6 +19,7 @@ namespace FlickCity
     {
         W, A, S, D, Up, Down, Left, Right, Space, LeftShift, LeftCtrl,
         Q, E, F, Z, X, R, C, T, H, F1, Escape, J, L, K, I, U, O, N, M,
+        B, G, P, V, Y, F2,
     }
 
     /// <summary>
@@ -137,6 +138,12 @@ namespace FlickCity
                 case Key2.U: return Key.U;
                 case Key2.O: return Key.O;
                 case Key2.N: return Key.N;
+                case Key2.B: return Key.B;
+                case Key2.G: return Key.G;
+                case Key2.P: return Key.P;
+                case Key2.V: return Key.V;
+                case Key2.Y: return Key.Y;
+                case Key2.F2: return Key.F2;
                 default: return Key.M;
             }
         }
@@ -210,6 +217,12 @@ namespace FlickCity
                 case Key2.U: return KeyCode.U;
                 case Key2.O: return KeyCode.O;
                 case Key2.N: return KeyCode.N;
+                case Key2.B: return KeyCode.B;
+                case Key2.G: return KeyCode.G;
+                case Key2.P: return KeyCode.P;
+                case Key2.V: return KeyCode.V;
+                case Key2.Y: return KeyCode.Y;
+                case Key2.F2: return KeyCode.F2;
                 default: return KeyCode.M;
             }
         }

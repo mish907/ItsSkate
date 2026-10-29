@@ -3,23 +3,32 @@ using UnityEngine;
 namespace FlickCity
 {
     /// <summary>
-    /// Skate sounds made in code at startup: wheels rolling, the pop, landings,
-    /// grinding, pushing and bails. No recorded audio is used.
+    /// Skate sounds made in code at startup: wheels rolling, the pop, the flick, landings,
+    /// grinds (metal rails ring, concrete ledges grit), board slides, powerslides, pushing and bails.
+    /// No recorded audio is used.
     /// </summary>
     public class SkateAudio : MonoBehaviour
     {
         const int Rate = 44100;
 
-        AudioSource roll, grind, shots;
-        AudioClip popClip, landClip, pushClip, bailClip;
-        bool grinding;
+        AudioSource roll, grindMetal, grindConcrete, slideWood, powerslide, shots;
+        AudioSource grind;   // whichever grind loop fits the rail and the trick
+        AudioSource[] grindLoops;
+        AudioClip popClip, landClip, pushClip, bailClip, flickClip;
+        bool grinding, sliding;
 
         void Awake()
         {
             var rng = new System.Random(11);
             roll = Loop(MakeRoll(rng));
-            grind = Loop(MakeGrind(rng));
+            grindMetal = Loop(MakeGrind(rng));
+            grindConcrete = Loop(MakeConcreteGrind(rng));
+            slideWood = Loop(MakeSlide(rng));
+            powerslide = Loop(MakePowerslide(rng));
+            grind = grindMetal;
+            grindLoops = new[] { grindMetal, grindConcrete, slideWood };
             popClip = MakePop(rng);
+            flickClip = MakeFlick(rng);
             landClip = MakeLand(rng);
             pushClip = MakePush(rng);
             bailClip = MakeBail(rng);
@@ -46,16 +55,38 @@ namespace FlickCity
             roll.volume = Mathf.MoveTowards(roll.volume, rv, dt * 3f);
             roll.pitch = 0.75f + Mathf.Clamp(speed, 0f, 20f) * 0.03f;
             float gv = isGrinding ? 0.25f + Mathf.Clamp01(grindSpeed / 10f) * 0.35f : 0f;
-            grind.volume = Mathf.MoveTowards(grind.volume, gv, dt * 8f);
-            grind.pitch = 0.85f + Mathf.Clamp(grindSpeed, 0f, 15f) * 0.025f;
+            foreach (AudioSource g in grindLoops)
+            {
+                g.volume = Mathf.MoveTowards(g.volume, g == grind ? gv : 0f, dt * 8f);
+                g.pitch = 0.85f + Mathf.Clamp(grindSpeed, 0f, 15f) * 0.025f;
+            }
+            float pv = sliding && grounded ? 0.15f + Mathf.Clamp01(speed / 8f) * 0.45f : 0f;
+            powerslide.volume = Mathf.MoveTowards(powerslide.volume, pv, dt * 10f);
+            powerslide.pitch = 0.8f + Mathf.Clamp(speed, 0f, 12f) * 0.03f;
+            if (sliding) roll.volume = Mathf.MoveTowards(roll.volume, 0f, dt * 6f);
         }
 
         public void Pop() => Play(popClip, 0.9f, 1f);
         public void Push() => Play(pushClip, 0.5f, Random.Range(0.92f, 1.08f));
         public void Land(float impact) => Play(landClip, Mathf.Clamp01(0.35f + impact / 12f), Random.Range(0.95f, 1.05f));
         public void Bail() => Play(bailClip, 1f, 1f);
-        public void GrindStart() { grinding = true; Play(landClip, 0.4f, 1.4f); }
-        public void GrindStop() { if (grinding && grind != null) grind.volume *= 0.5f; grinding = false; }
+        public void Flick() => Play(flickClip, 0.35f, Random.Range(0.9f, 1.1f));
+        public void Powerslide(bool on) => sliding = on;
+
+        /// <param name="kind">The GrindRail kind: "Rail" is metal, ledges and curbs are concrete.</param>
+        public void GrindStart(string kind, bool slide)
+        {
+            AudioSource next = slide ? slideWood : kind == "Rail" ? grindMetal : grindConcrete;
+            if (!grinding) Play(landClip, 0.4f, slide ? 1.1f : 1.4f);
+            grinding = true;
+            grind = next;
+        }
+
+        public void GrindStop()
+        {
+            if (grinding && grind != null) grind.volume *= 0.5f;
+            grinding = false;
+        }
 
         void Play(AudioClip c, float volume, float pitch)
         {
@@ -120,6 +151,72 @@ namespace FlickCity
                 d[i] = hiss + ring;
             }
             return Clip("Grind", MakeLoopable(d, 3000));
+        }
+
+        static AudioClip MakeConcreteGrind(System.Random r)
+        {
+            int n = Rate;
+            var d = new float[n + 3000];
+            float lp = 0f, lp2 = 0f;
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = (float)i / Rate;
+                float w = Noise(r);
+                lp += (w - lp) * 0.35f;
+                lp2 += (lp - lp2) * 0.2f;
+                // grit: random crackles riding on a rough scrape
+                float grit = r.NextDouble() < 0.004 ? Noise(r) * 0.8f : 0f;
+                d[i] = (lp - lp2) * 1.1f + grit + Mathf.Sin(t * 2f * Mathf.PI * 140f) * 0.04f * (0.5f + 0.5f * Noise(r));
+            }
+            return Clip("Concrete grind", MakeLoopable(d, 3000));
+        }
+
+        static AudioClip MakeSlide(System.Random r)
+        {
+            int n = Rate;
+            var d = new float[n + 3000];
+            float lp = 0f, lp2 = 0f;
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = (float)i / Rate;
+                lp += (Noise(r) - lp) * 0.12f;
+                lp2 += (lp - lp2) * 0.3f;
+                // wood on a rail: a dull, slightly woody rasp with a slow wobble
+                float wobble = 0.75f + 0.25f * Mathf.Sin(t * 2f * Mathf.PI * 7f);
+                d[i] = (lp * 1.6f - lp2 * 0.6f) * wobble + Mathf.Sin(t * 2f * Mathf.PI * 330f) * 0.03f;
+            }
+            return Clip("Slide", MakeLoopable(d, 3000));
+        }
+
+        static AudioClip MakePowerslide(System.Random r)
+        {
+            int n = Rate;
+            var d = new float[n + 3000];
+            float lp = 0f, lp2 = 0f;
+            for (int i = 0; i < d.Length; i++)
+            {
+                lp += (Noise(r) - lp) * 0.5f;
+                lp2 += (lp - lp2) * 0.08f;
+                // urethane scraping over the ground: a bright hiss
+                d[i] = (lp - lp2) * 0.9f;
+            }
+            return Clip("Powerslide", MakeLoopable(d, 3000));
+        }
+
+        // the shoe flicking off the griptape
+        static AudioClip MakeFlick(System.Random r)
+        {
+            int n = (int)(Rate * 0.09f);
+            var d = new float[n];
+            float lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / Rate;
+                float w = Noise(r);
+                lp += (w - lp) * 0.6f;
+                d[i] = (w - lp) * Mathf.Clamp01(t / 0.008f) * Mathf.Exp(-t * 45f) * 1.2f;
+            }
+            return Clip("Flick", d);
         }
 
         static AudioClip MakePop(System.Random r)

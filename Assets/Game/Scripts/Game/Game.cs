@@ -16,6 +16,9 @@ namespace FlickCity
         SkateCamera skateCam;
         SkateControls controls;
         Hud hud;
+        Light sun;
+        PostFX post;
+        bool highGraphics;
         readonly ScoreKeeper score = new ScoreKeeper();
         int spot;
         float helpOpenedAt;
@@ -39,16 +42,17 @@ namespace FlickCity
             QualitySettings.vSyncCount = 0;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Time.fixedDeltaTime = 1f / 60f;
-            QualitySettings.shadows = ShadowQuality.All;
-            QualitySettings.shadowDistance = 45f;
+            highGraphics = PlayerPrefs.GetInt("gfx", 1) == 1;
 
             SetupLighting();
             city = CityBuilder.Build();
+            SetupReflections();
 
             controls = gameObject.AddComponent<SkateControls>();
             skater = new GameObject("Skater").AddComponent<Skater>();
             skater.Init(this, controls, score);
             SetupCamera();
+            ApplyGraphics();
             hud = gameObject.AddComponent<Hud>();
             hud.Init(skater, score, controls);
             controls.hud = hud;
@@ -90,6 +94,27 @@ namespace FlickCity
                 skateCam.lowMode = !skateCam.lowMode;
                 hud.Flash(skateCam.lowMode ? "Low camera" : "High camera", "", Color.white);
             }
+            if (f.GraphicsToggle)
+            {
+                highGraphics = !highGraphics;
+                PlayerPrefs.SetInt("gfx", highGraphics ? 1 : 0);
+                PlayerPrefs.Save();
+                ApplyGraphics();
+                hud.Flash(highGraphics ? "High graphics" : "Low graphics", highGraphics ? "" : "faster on older phones", Color.white);
+            }
+        }
+
+        // High: soft shadows in two cascades, 4x anti-aliasing and bloom. Low is for older phones.
+        void ApplyGraphics()
+        {
+            QualitySettings.shadows = ShadowQuality.All;
+            QualitySettings.shadowResolution = highGraphics ? ShadowResolution.High : ShadowResolution.Medium;
+            QualitySettings.shadowCascades = highGraphics ? 2 : 1;
+            QualitySettings.shadowDistance = highGraphics ? 60f : 40f;
+            QualitySettings.antiAliasing = highGraphics ? 4 : 0;
+            QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
+            if (sun != null) sun.shadows = highGraphics ? LightShadows.Soft : LightShadows.Hard;
+            if (post != null) post.bloom = highGraphics;
         }
 
         void OpenHelp()
@@ -130,28 +155,50 @@ namespace FlickCity
 
         void SetupLighting()
         {
+            // Afternoon sun, low enough for long shadows. The camera renders in HDR and the
+            // post-processing tone maps it, so the sun can be properly bright.
             var sunGo = new GameObject("Sun");
-            var sun = sunGo.AddComponent<Light>();
+            sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.95f, 0.86f);
-            sun.intensity = 1.15f;
+            sun.color = new Color(1f, 0.93f, 0.82f);
+            sun.intensity = 1.45f;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.75f;
-            sunGo.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
+            sun.shadowStrength = 0.88f;
+            sun.shadowNormalBias = 0.3f;
+            sunGo.transform.rotation = Quaternion.Euler(40f, -35f, 0f);
             RenderSettings.sun = sun;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.56f, 0.64f, 0.75f);
-            RenderSettings.ambientEquatorColor = new Color(0.47f, 0.49f, 0.52f);
-            RenderSettings.ambientGroundColor = new Color(0.30f, 0.28f, 0.25f);
+            RenderSettings.ambientSkyColor = new Color(0.52f, 0.60f, 0.72f);
+            RenderSettings.ambientEquatorColor = new Color(0.45f, 0.46f, 0.47f);
+            RenderSettings.ambientGroundColor = new Color(0.27f, 0.25f, 0.22f);
 
             var sky = Resources.Load<Material>("FlickCity_Sky");
             if (sky != null) RenderSettings.skybox = sky;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.72f, 0.80f, 0.88f);
-            RenderSettings.fogStartDistance = 90f;
-            RenderSettings.fogEndDistance = 330f;
+            RenderSettings.fogColor = new Color(0.70f, 0.78f, 0.87f);
+            RenderSettings.fogStartDistance = 80f;
+            RenderSettings.fogEndDistance = 320f;
+        }
+
+        // One reflection of the whole city, taken at startup, for windows, rails and glossy stone.
+        void SetupReflections()
+        {
+            QualitySettings.realtimeReflectionProbes = true;
+            var go = new GameObject("Reflections");
+            go.transform.position = new Vector3(0f, 6f, 20f);
+            var probe = go.AddComponent<ReflectionProbe>();
+            probe.mode = ReflectionProbeMode.Realtime;
+            probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+            probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            probe.resolution = 128;
+            probe.size = new Vector3(480f, 160f, 540f);
+            probe.hdr = true;
+            probe.clearFlags = ReflectionProbeClearFlags.Skybox;
+            probe.cullingMask = ~(1 << 2);
+            probe.shadowDistance = 0f;
+            probe.RenderProbe();
         }
 
         void SetupCamera()
@@ -166,6 +213,9 @@ namespace FlickCity
             cam.nearClipPlane = 0.05f;
             cam.farClipPlane = 450f;
             cam.fieldOfView = 76f;
+            cam.allowHDR = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.DefaultHDR);
+            cam.allowMSAA = true;
+            post = cam.gameObject.AddComponent<PostFX>();
             if (RenderSettings.skybox != null) cam.clearFlags = CameraClearFlags.Skybox;
             else
             {
