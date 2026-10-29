@@ -130,18 +130,24 @@ namespace FlickCity
             foreach (Color c in Houses) Define(c, Pattern.Plaster, 0.5f, 0.25f, 0.16f, 0.3f, 0f, 0.4f);
         }
 
-        public static Material Get(Color color, float gloss = 0.1f, float metallic = 0f)
+        public static Material Get(Color color, float gloss = 0.1f, float metallic = 0f) => Make(color, gloss, metallic, false);
+
+        /// <summary>A material that never gets a city surface's detail, for things that move (the board's metal parts).</summary>
+        public static Material Plain(Color color, float gloss = 0.1f, float metallic = 0f) => Make(color, gloss, metallic, true);
+
+        static Material Make(Color color, float gloss, float metallic, bool plain)
         {
             Color32 c = color;
             long key = ((long)c.r << 32) | ((long)c.g << 24) | ((long)c.b << 16)
-                       | ((long)Mathf.RoundToInt(gloss * 100f) << 8) | (long)Mathf.RoundToInt(metallic * 100f);
+                       | ((long)Mathf.RoundToInt(gloss * 100f) << 8) | (long)Mathf.RoundToInt(metallic * 100f)
+                       | (plain ? 1L << 40 : 0L);
             if (cache.TryGetValue(key, out Material m) && m != null) return m;
 
             DefineSurfaces();
             m = new Material(Template()) { name = "Colour " + ColorUtility.ToHtmlStringRGB(color) };
             m.SetColor(ColorId, color);
             m.SetFloat(GlossId, gloss);
-            if (surfaces.TryGetValue(Key(c), out Surface s) && m.HasProperty(DetailTexId))
+            if (!plain && surfaces.TryGetValue(Key(c), out Surface s) && m.HasProperty(DetailTexId))
             {
                 m.SetFloat(MetallicId, Mathf.Max(metallic, s.Metallic));
                 m.SetTexture(DetailTexId, Texture(s.Pattern));

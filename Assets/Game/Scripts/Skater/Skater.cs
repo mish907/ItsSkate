@@ -65,6 +65,16 @@ namespace FlickCity
         /// <summary>What the camera should look at (the ragdoll while bailing).</summary>
         public Vector3 FocusPoint => State == SkaterState.Bail && ragdoll != null ? ragdoll.Center : transform.position;
 
+        public SkaterRig Rig => rig;
+        public bool Goofy => rig != null && rig.Goofy;
+
+        /// <summary>0 skating; while customising, 1 standing beside the board, 2 standing on it (to show the stance).</summary>
+        public int Showroom { get; private set; }
+
+        // Frontside / backside: which way a turn, spin or slide goes for this rider. Regular rolling
+        // forward, counter-clockwise from above (negative yaw) is frontside; goofy and fakie each flip it.
+        bool IsFrontside(float yaw, bool fakie) => yaw * (Goofy ? -1f : 1f) * (fakie ? -1f : 1f) < 0f;
+
         Rigidbody body;
         CapsuleCollider capsule;
         SkaterRig rig;
@@ -120,7 +130,7 @@ namespace FlickCity
         Vector3 safePos;
         float safeYaw, safeTimer;
 
-        public void Init(Game g, SkateControls c, ScoreKeeper s)
+        public void Init(Game g, SkateControls c, ScoreKeeper s, SkaterLook look)
         {
             game = g;
             controls = c;
@@ -149,8 +159,29 @@ namespace FlickCity
                 bounceCombine = PhysicsMaterialCombine.Minimum,
             };
 
-            rig = SkaterRig.Build(transform);
+            rig = SkaterRig.Build(transform, look);
             sfx = gameObject.AddComponent<SkateAudio>();
+        }
+
+        /// <summary>Rebuilds the skater and board for a new look; the stance changes how tricks are named.</summary>
+        public void ApplyLook(SkaterLook look) => rig.ApplyLook(look);
+
+        /// <summary>Stops skating to be customised: standing still on flat ground.</summary>
+        public void EnterShowroom()
+        {
+            bool flat = State == SkaterState.Ground && groundNormal.y > 0.97f;
+            Vector3 d = TravelDirection;
+            float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            Respawn(flat ? body.position : safePos, flat ? yaw : safeYaw);
+            Showroom = 1;
+        }
+
+        public void SetShowroom(int mode) => Showroom = Mathf.Clamp(mode, 1, 2);
+
+        public void ExitShowroom()
+        {
+            Showroom = 0;
+            Respawn(body.position, Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg);
         }
 
         public void Respawn(Vector3 pos, float yaw)
@@ -193,6 +224,18 @@ namespace FlickCity
         {
             float dt = Time.deltaTime;
             ControlFrame f = controls.Current;
+
+            if (Showroom > 0)
+            {
+                // the game is paused while customising, so this runs on real time
+                float udt = Time.unscaledDeltaTime;
+                rig.Animate(udt, new SkaterRig.RigState
+                {
+                    Crouch = 0.1f, ArmsOut = 0.12f, Grind = -1, NearSide = 1, Rolling = true, Showroom = Showroom,
+                });
+                sfx.Tick(udt, true, 0f, false, 0f);
+                return;
+            }
 
             if (State == SkaterState.Bail)
             {
@@ -341,9 +384,9 @@ namespace FlickCity
         {
             EndManual();
             powersliding = true;
-            // regular stance: steering left as you brake swings the board frontside
+            // steering left as you brake swings the board counter-clockwise: frontside for a regular rider
             slideDir = steer < -0.2f ? -1f : 1f;
-            score.BeginHold(slideDir < 0f ? "FS Powerslide" : "BS Powerslide", 60f, 120f);
+            score.BeginHold(IsFrontside(slideDir, speed < -0.05f) ? "FS Powerslide" : "BS Powerslide", 60f, 120f);
             sfx.Powerslide(true);
         }
 
@@ -653,8 +696,7 @@ namespace FlickCity
             if (k < 1 || Mathf.Abs(total - k * 180f) > 60f) return;
             int deg = k * 180;
             float pts = deg == 180 ? 200f : deg == 360 ? 450f : deg == 540 ? 750f : 1100f;
-            // regular stance: turning left (counter-clockwise from above) is frontside
-            bool fs = airSpin < 0f;
+            bool fs = IsFrontside(airSpin, takeoffFakie);
             // a single flip trick with a 180 has its own name: BS Flip, FS Heelflip, Bigspin ...
             if (deg == 180 && airTricks == 1 && firstTrickPart >= 0)
             {
@@ -735,7 +777,8 @@ namespace FlickCity
             Vector3 side = Vector3.ProjectOnPlane(new Vector3(body.position.x - r.A.x, 0f, body.position.z - r.A.z), rdn);
             Vector3 cameFrom = lat.magnitude > 0.4f ? -lat.normalized
                 : side.magnitude > 0.05f ? side.normalized : -transform.right;
-            grindFS = Vector3.Dot(cameFrom, transform.right) < 0f;   // the rail was on our toe side: we faced it
+            // the rail was on our toe side (rig +X for regular, -X for goofy): we faced it
+            grindFS = Vector3.Dot(cameFrom, transform.right) * (Goofy ? -1f : 1f) < 0f;
 
             Vector3 up = Vector3.ProjectOnPlane(Vector3.up, railDir).normalized;
             Quaternion grindRot = Quaternion.LookRotation(Quaternion.AngleAxis(grindYaw, up) * railDir, up);
@@ -969,6 +1012,7 @@ namespace FlickCity
                     rs.Grab = grabbing ? grabKind : 0;
                     rs.ArmsOut = 0.45f;
                     rs.Fakie = takeoffFakie;
+                    rs.SpinRate = spinVel;
                     break;
                 case SkaterState.Grind:
                     rs.Crouch = GrindBook.Get(grind).Slide ? 0.4f : 0.35f;

@@ -1,7 +1,8 @@
 # Flick City handoff
 
 Written 2026-10-29. Last commit: `d88ec3a` "Add more tricks, late flips, grind
-styles, realistic physics and graphics" (on `main`, no remote).
+styles, realistic physics and graphics" (on `main`, no remote). The skater and
+customisation update described first below is **not committed yet**.
 
 ## Where things stand
 
@@ -10,10 +11,64 @@ styles, realistic physics and graphics" (on `main`, no remote).
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- The project compiles cleanly for Android in batch mode, and the working tree
-  was clean after `d88ec3a`.
-- **It has never run on a phone since this update.** Everything below
-  "Not verified" is the work that's left to check.
+- The project compiles cleanly for Android in batch mode (no errors, no
+  warnings in our code) with the skater update in place.
+- **Neither update has run on a phone yet.** The "Not verified" lists are the
+  work that's left to check.
+
+## The skater and customisation update (uncommitted)
+
+| Area | Files | Summary |
+|---|---|---|
+| Choices | `Skater/SkaterLook.cs` | `SkaterLook`: every option as an index, saved as JSON in PlayerPrefs (`look`), `Clamp` for old saves, `Randomize` (keeps the stance). `Wardrobe`: the option lists, names and colours |
+| Body | `Skater/BodyBuilder.cs`, `Skater/MeshKit.cs` | One skinned mesh (~10k verts, 17 bones, one material, vertex colours): shaped torso, limbs that blend at the joints, hands, a face (eyes with iris/pupil/lids, brows, nose, lips, ears), 8 hair styles, beanie/pom/cap/backwards cap/helmet, 5 tops, 4 bottoms, socks, 3 shoe styles. Male/female, 3 heights, 3 builds |
+| Board | `Skater/BoardBuilder.cs` | Deck mesh at the chosen width with UVs, procedural graphic (8 kinds, worn ends) and grip textures, trucks with hanger mesh/kingpin/bushings, lathe-turned wheels sized 52–60 mm |
+| Shader | `Shaders/FlickCharacter.shader`, `Resources/FlickCity_Character.mat`, `Editor/ProjectSetup.cs` | Standard lighting × texture × vertex colour (A = smoothness). The setup creates the material so the shader ships |
+| Rig | `Skater/SkaterRig.cs` | Rewritten around the skinned body: rider-space pose skeleton copied (mirrored for goofy) onto the bones; realistic push, idle (back foot on the ground), breathing, head looking into turns/around, spin twist, hair spring, showroom pose holding the board |
+| Stance | `Skater/Skater.cs` | `IsFrontside` names spins, powerslides and grinds for goofy (and fakie spins) |
+| Ragdoll | `Skater/Ragdoll.cs` | The skinned body rides on the ragdoll's parts (`SkinBody`) |
+| Menu | `Game/CustomizeMenu.cs`, `Game/SkateCamera.cs`, `Game/Hud.cs`, `Game/Game.cs`, `Input/*.cs` | The Skater screen (IMGUI, Rider/Clothes/Board tabs), pauses the game, orbiting showroom camera framing the part being changed. **Skater** button, `Tab`, controller LB |
+| Palette | `World/Palette.cs` | `Palette.Plain` for moving metal parts (no triplanar detail) |
+
+### How the skater works
+
+- **Rider space.** `Animate` works out every pose as if the rider were regular
+  (facing rig +X, left foot toward the nose). The hidden `Pose*` transforms
+  hold it, and `CopyPose` copies them onto the skinned `Bones`. For goofy,
+  positions are mirrored (x → -x) and rotations become `Rx(180)·R·Rz(180)`;
+  the mesh is built mirrored too (`BodyBuilder.Build(..., mirror)`), which
+  makes the result an exact mirror image. The board's pose is mirrored as
+  `M·R·M` (`SetBoard`). Physical inputs are converted on the way in: lean and
+  yaws flip sign, `NearSide` flips.
+- **Bind pose.** `PlaceBindPose` stands the pose skeleton on the ground with
+  the same IK hints the game uses, `BodyBuilder` builds the mesh against those
+  joints, and the bind poses are the bones' rig-local matrices. Change the arm
+  or leg IK hints in both places, or the hands/knees twist.
+- **Ragdoll.** Bones that aren't segments (chest, hands, hair) ride along on
+  their segment's part (`SkaterRig.BoneSegment`).
+- **Look changes** rebuild the body mesh and the board (`ApplyLook`): a few ms
+  on PC, more on a phone, only while customising.
+
+### Verification that was done
+
+- Batch compile for Android: clean.
+- A temporary screenshot harness (deleted again) in a Windows build: the
+  Skater screen on all three tabs, the goofy stance preview, a lineup of 8
+  different looks from the front, at an angle and from behind, face close-ups,
+  board close-ups, shoes, and poses (regular and goofy standing, rolling, push,
+  idle with the foot down, indy, manual, smith), riding in the park and a bail.
+- Fixed from those: black blocks on faces (zero normals, see Gotchas), spiky
+  crowns on hats and hair, stiff arms, oversized lips/nose/chin.
+
+### Not verified yet
+
+- **On a phone**: frame rate with the skinned body; the hitch when changing an
+  option (mesh rebuild); IMGUI layout and touch targets of the Skater screen
+  on small screens.
+- **Goofy while actually skating**: trick and grind names were reasoned
+  through, and goofy was only seen standing and in poses.
+- The trick stick is the same for both stances (kickflip is still up-right).
+  Real goofy players might expect it mirrored.
 
 ## What `d88ec3a` changed
 
@@ -157,7 +212,8 @@ styles, realistic physics and graphics" (on `main`, no remote).
 
 ## Known limits and conventions
 
-- Regular stance only. Frontside = counter-clockwise from above. Lipslides are
+- Frontside = counter-clockwise from above for a regular rider rolling forward;
+  goofy and fakie each flip it (`Skater.IsFrontside`). Lipslides are
   named opposite to the approach side, the way skaters name them.
 - Append to `TrickId` only. Keyboard shortcuts pass it as an int.
 - Building windows are still horizontal glass bands (with frames in the
@@ -189,15 +245,23 @@ styles, realistic physics and graphics" (on `main`, no remote).
 - Batch mode fails if the editor has the project open.
 - `-buildTarget Win64` changes the project's active target. Switch back to
   Android afterwards.
-- Statics (`Palette` caches, `GrindRail.All`) reset in
+- Statics (`Palette` caches, `GrindRail.All`, `LookMaterials`) reset in
   `SubsystemRegistration`, so play mode with domain reload off still works.
   Keep it that way for any new static cache.
+- **Black squares on the skater** mean NaN pixels spread by the bloom. Two
+  causes were found: `Vector3.normalized` returns zero below a length of 1e-5,
+  so tiny parts (pupils, poles) got zero normals (`MeshKit` now normalises by
+  hand); and near-mirror smoothness overflows half precision in HDR, so vertex
+  gloss is capped at 0.68 (`MeshKit.Lin`).
+- The screenshot harness needs `Application.runInBackground = true`, and even
+  then the player crawled when its window wasn't in front. If a run stalls,
+  run it again or split it into parts.
 
 ## Ideas for next steps
 
 1. Build the APK, play on a phone, and tune the touch thresholds, timing
    windows and graphics defaults.
-2. Goofy stance option (mirror the rig and flip FS/BS).
+2. An option to mirror the trick stick for goofy riders.
 3. More moves: darkslide, primo, no comply, body varials, reverts on
    quarter-pipe landings, pumping transitions.
 4. A manual and grind balance meter.

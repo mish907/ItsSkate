@@ -23,6 +23,7 @@ namespace FlickCity.EditorTools
         const string BaseMatPath = ResourcesDir + "/FlickCity_Base.mat";
         const string SkyMatPath = ResourcesDir + "/FlickCity_Sky.mat";
         const string PostMatPath = ResourcesDir + "/FlickCity_Post.mat";
+        const string CharacterMatPath = ResourcesDir + "/FlickCity_Character.mat";
 
         static ProjectSetup()
         {
@@ -75,6 +76,9 @@ namespace FlickCity.EditorTools
             Shader post = Shader.Find("Hidden/FlickCity/Post");
             if (post != null && AssetDatabase.LoadAssetAtPath<Material>(PostMatPath) == null)
                 AssetDatabase.CreateAsset(new Material(post) { name = "FlickCity_Post" }, PostMatPath);
+            Shader character = Shader.Find("FlickCity/Character");
+            if (character != null && AssetDatabase.LoadAssetAtPath<Material>(CharacterMatPath) == null)
+                AssetDatabase.CreateAsset(new Material(character) { name = "FlickCity_Character" }, CharacterMatPath);
             if (AssetDatabase.LoadAssetAtPath<Material>(SkyMatPath) == null)
             {
                 Shader s = Shader.Find("Skybox/Procedural");

@@ -91,8 +91,41 @@ namespace FlickCity
                     Physics.IgnoreCollision(colliders[a], colliders[b]);
 
             rd.hips = parts[0];
+            SkinBody(rig, root.transform, parts);
             rd.ThrowBoard(rig, velocity, colliders);
             return rd;
+        }
+
+        // The rig's skinned body, now hanging off the ragdoll's parts. Bones that aren't parts themselves
+        // (chest, hands, hair) ride along on theirs, keeping where they were at the moment of the bail.
+        static void SkinBody(SkaterRig rig, Transform root, Rigidbody[] parts)
+        {
+            if (rig.Body == null || rig.Body.sharedMesh == null) return;
+            var bones = new Transform[rig.Bones.Length];
+            for (int b = 0; b < bones.Length; b++)
+            {
+                int seg = rig.BoneSegment[b];
+                Transform segT = rig.Segments[seg].T, part = parts[seg].transform;
+                Transform bone = rig.Bones[b];
+                if (bone == segT)
+                {
+                    bones[b] = part;
+                    continue;
+                }
+                var t = new GameObject("Ragdoll " + bone.name).transform;
+                t.SetParent(part, false);
+                t.localPosition = segT.InverseTransformPoint(bone.position);
+                t.localRotation = Quaternion.Inverse(segT.rotation) * bone.rotation;
+                bones[b] = t;
+            }
+            var go = new GameObject("Ragdoll Body") { layer = RagdollLayer };
+            go.transform.SetParent(root, false);
+            var smr = go.AddComponent<SkinnedMeshRenderer>();
+            smr.sharedMesh = rig.Body.sharedMesh;
+            smr.sharedMaterials = rig.Body.sharedMaterials;
+            smr.bones = bones;
+            smr.rootBone = parts[0].transform;
+            smr.localBounds = rig.Body.localBounds;
         }
 
         // Copies the "Vis" meshes under a rig part. The board's trucks and wheels sit deeper down

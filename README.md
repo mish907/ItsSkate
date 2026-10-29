@@ -44,6 +44,21 @@ used. "Flick City" is a working title, so rename it if you like (see
 - **Quarter pipes**: ride straight up and you launch, turn around on the way,
   and land back down the ramp.
 - **Ragdoll bails** with a slam score.
+- **Your own skater**: a modelled person (one smooth skinned body with a face,
+  eyes, hair and clothes) who pushes like a real skater (front foot turns to
+  the nose, back foot pushes off the ground), steps off the board to wait when
+  you stop, breathes, looks around and into turns, and whose ponytail or long
+  hair swings. Tap **Skater** to change it:
+  - **Rider**: male or female, height, build, skin tone, eye colour, 8 hair
+    styles, hair colour, facial hair, and **stance: regular or goofy** (goofy
+    rides right foot forward; tricks, spins and grinds are named for it).
+  - **Clothes**: beanie, pom beanie, cap, cap backwards or helmet; hoodie,
+    T-shirt, striped tee, long sleeve or tank top; jeans, baggy jeans, slim
+    pants or shorts (with socks); low vulc, puffy or high-top shoes; soles; all
+    in your colours.
+  - **Board**: deck graphic and colours, deck width, grip tape, truck finish,
+    bushings, wheel colour and wheel size.
+  The choices are saved on the phone.
 - **Combos**: trick points × number of tricks. Roll away to bank them.
 - **Spots**: jump to the skatepark, plaza, school, ditch, parking lot,
   warehouse or hilltop.
@@ -92,7 +107,8 @@ From the command line:
 | Hold the stick in the air | Grab (see below) |
 | Quick flick out and back in the air | Late trick (see below) |
 | Hold the stick while grinding | Pick the grind or slide (see below) |
-| Top-right buttons | **Gfx** (high or low graphics), **Spot** (next spot), **Cam** (low or high camera), **Reset**, **?** (help) |
+| Top-right buttons | **Skater** (change your skater and board), **Gfx** (high or low graphics), **Spot** (next spot), **Cam** (low or high camera), **Reset**, **?** (help) |
+| In the Skater screen | Tap the arrows (or the value) to change something, drag the right side to turn the skater, **Random**, **Done** |
 
 ### PC (for testing)
 
@@ -109,9 +125,11 @@ From the command line:
 | `Z` / `X` | Manual / nose manual |
 | `E` `Q` `Shift` `F` | Indy, melon, tail grab, nose grab |
 | `R` `T` `C` `F2` `H` | Reset, next spot, camera, graphics, help |
+| `Tab` | Skater screen (in it: arrows choose and change, `Q`/`E` tabs, `R` random, `A`/`D` turn, `Esc` done) |
 
 A game controller works too: left stick steers, right stick is the trick
-stick, A pushes, B brakes, triggers grab, Y switches camera.
+stick, A pushes, B brakes, triggers grab, Y switches camera, LB opens the
+Skater screen (d-pad chooses and changes, bumpers switch tabs, B is done).
 
 ### Trick stick moves
 
@@ -155,15 +173,19 @@ you wobble and lose speed.
 
 ```
 Assets/Game/Scripts/Game     Game.cs (starts everything, lighting), Hud.cs, SkateCamera.cs,
-                             PostFX.cs (bloom, tone mapping, grading)
-Assets/Game/Scripts/Skater   Skater.cs (physics and tricks), SkaterRig.cs (body and board),
+                             PostFX.cs (bloom, tone mapping, grading), CustomizeMenu.cs (Skater screen)
+Assets/Game/Scripts/Skater   Skater.cs (physics and tricks), SkaterRig.cs (posing body and board),
+                             SkaterLook.cs (the player's choices and the wardrobe lists),
+                             BodyBuilder.cs (the skinned body, face, hair, hats, clothes, shoes),
+                             BoardBuilder.cs (deck, graphics, grip, trucks, wheels), MeshKit.cs,
                              FlickStick.cs (trick stick), TrickBook.cs (tricks, grinds, grabs),
                              ScoreKeeper.cs,
                              Ragdoll.cs, SkateAudio.cs
 Assets/Game/Scripts/Input    RawInput.cs (touch/mouse/keyboard/controller), SkateControls.cs
 Assets/Game/Scripts/World    CityBuilder.cs (the city), Shapes.cs (ramps, boxes, rails),
                              GrindRail.cs, Palette.cs (colours, surfaces, detail textures)
-Assets/Game/Shaders          FlickWorld.shader (city surfaces), FlickPost.shader (post-processing)
+Assets/Game/Shaders          FlickWorld.shader (city surfaces), FlickPost.shader (post-processing),
+                             FlickCharacter.shader (the skater and board graphics)
 Assets/Game/Editor           ProjectSetup.cs (first-time setup), BuildTools.cs (APK build)
 ```
 

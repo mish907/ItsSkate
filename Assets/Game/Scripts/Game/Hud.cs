@@ -9,16 +9,18 @@ namespace FlickCity
     /// </summary>
     public class Hud : MonoBehaviour
     {
-        public enum Button { None, Reset, Camera, Spot, Help, Graphics }
+        public enum Button { None, Reset, Camera, Spot, Help, Graphics, Customize }
 
         public bool HelpVisible { get; set; }
+        /// <summary>The customise screen is up: it draws itself and the HUD stays out of the way.</summary>
+        public bool MenuVisible { get; set; }
         public string SpotName = "";
         public GUIStyle SmallCentered => smallCentered ?? GUI.skin.label;
 
         Skater skater;
         ScoreKeeper score;
         SkateControls controls;
-        readonly Rect[] rects = new Rect[6];
+        readonly Rect[] rects = new Rect[7];
         string flashBig = "", flashSmall = "";
         Color flashColor = Color.white;
         float flashTimer;
@@ -60,6 +62,7 @@ namespace FlickCity
             Place(Button.Camera, ref x, y, u * 2.4f, h, gap);
             Place(Button.Spot, ref x, y, u * 2.6f, h, gap);
             Place(Button.Graphics, ref x, y, u * 2.4f, h, gap);
+            Place(Button.Customize, ref x, y, u * 3f, h, gap);
         }
 
         void Place(Button b, ref float right, float y, float w, float h, float gap)
@@ -70,6 +73,7 @@ namespace FlickCity
 
         public Button HitButton(Vector2 gui)
         {
+            if (MenuVisible) return Button.None;
             Layout();
             for (int i = 1; i < rects.Length; i++)
                 if (rects[i].Contains(gui)) return (Button)i;
@@ -130,7 +134,7 @@ namespace FlickCity
 
         void OnGUI()
         {
-            if (score == null) return;
+            if (score == null || MenuVisible) return;
             EnsureStyles();
             Layout();
             Rect safe = SafeGuiRect();
@@ -174,13 +178,14 @@ namespace FlickCity
             DrawButton(Button.Reset, "Reset");
             DrawButton(Button.Help, "?");
             DrawButton(Button.Graphics, "Gfx");
+            DrawButton(Button.Customize, "Skater");
 
             if (controls != null) controls.DrawGUI();
 
             if (!HelpVisible && controls != null && !controls.TouchMode)
             {
                 Shadow(new Rect(safe.x, safe.yMax - u * 1.9f, safe.width, u),
-                    "W push · A/D steer · S brake (fast = powerslide) · hold left mouse and flick = tricks · arrows = trick stick · H = help",
+                    "W push · A/D steer · S brake (fast = powerslide) · hold left mouse and flick = tricks · arrows = trick stick · Tab = skater · H = help",
                     smallCentered, new Color(1f, 1f, 1f, 0.55f));
             }
 
@@ -218,7 +223,8 @@ namespace FlickCity
                 "Space J L K I U O N M: ollie, kickflip, heelflip, shove-its, varials, 360 flip, laser flip\n" +
                 "G hardflip · V inward heel · B impossible · Y double kickflip · P 360 shove-it\n" +
                 "Ctrl + key = nollie · Z/X manuals\n" +
-                "R reset · T spot · C camera · F2 graphics · H help",
+                "R reset · T spot · C camera · F2 graphics · Tab skater · H help\n\n" +
+                "<b>SKATER</b> (top right): change your skater, clothes, stance (regular or goofy) and board",
                 help);
             GUI.Label(new Rect(x0 + (colW + gap), top, colW, hgt),
                 "<b>FLIP TRICKS</b> (pull back first)\n" +

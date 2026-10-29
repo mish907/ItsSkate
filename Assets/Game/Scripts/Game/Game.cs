@@ -16,6 +16,8 @@ namespace FlickCity
         SkateCamera skateCam;
         SkateControls controls;
         Hud hud;
+        CustomizeMenu menu;
+        SkaterLook look;
         Light sun;
         PostFX post;
         bool highGraphics;
@@ -49,13 +51,18 @@ namespace FlickCity
             SetupReflections();
 
             controls = gameObject.AddComponent<SkateControls>();
+            look = SkaterLook.Load();
             skater = new GameObject("Skater").AddComponent<Skater>();
-            skater.Init(this, controls, score);
+            skater.Init(this, controls, score, look);
             SetupCamera();
             ApplyGraphics();
             hud = gameObject.AddComponent<Hud>();
             hud.Init(skater, score, controls);
             controls.hud = hud;
+            menu = gameObject.AddComponent<CustomizeMenu>();
+            menu.Init(skater, skateCam, look);
+            menu.Closed += CloseMenu;
+            controls.menu = menu;
 
             score.Banked += (pts, text) => hud.Flash("+" + pts.ToString("N0"), text, new Color(1f, 0.85f, 0.3f));
             RespawnAtSpot();
@@ -72,6 +79,7 @@ namespace FlickCity
         void Update()
         {
             ControlFrame f = controls.Current;
+            if (menu.Visible) return;
             if (hud.HelpVisible)
             {
                 if (Time.unscaledTime > helpOpenedAt + 0.3f && (f.Help || f.AnyPress)) CloseHelp();
@@ -80,6 +88,11 @@ namespace FlickCity
             if (f.Help)
             {
                 OpenHelp();
+                return;
+            }
+            if (f.Customize)
+            {
+                OpenMenu();
                 return;
             }
             if (f.Reset) RespawnAtSpot();
@@ -115,6 +128,20 @@ namespace FlickCity
             QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
             if (sun != null) sun.shadows = highGraphics ? LightShadows.Soft : LightShadows.Hard;
             if (post != null) post.bloom = highGraphics;
+        }
+
+        // The Skater screen pauses the game; the skater stands where they were (or at the last flat spot).
+        void OpenMenu()
+        {
+            hud.MenuVisible = true;
+            Time.timeScale = 0f;
+            menu.Open();
+        }
+
+        void CloseMenu()
+        {
+            hud.MenuVisible = false;
+            Time.timeScale = 1f;
         }
 
         void OpenHelp()

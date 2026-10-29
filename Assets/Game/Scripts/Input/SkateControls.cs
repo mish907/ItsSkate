@@ -15,7 +15,7 @@ namespace FlickCity
         public bool NollieKey;
         public int GrabKey;            // 0 none, 1 indy, 2 melon, 3 tail grab, 4 nose grab
         public int ManualKey;          // 0 none, 1 manual, 2 nose manual
-        public bool Reset, CameraToggle, NextSpot, Help, GraphicsToggle, AnyPress;
+        public bool Reset, CameraToggle, NextSpot, Help, GraphicsToggle, Customize, AnyPress;
     }
 
     /// <summary>
@@ -27,6 +27,7 @@ namespace FlickCity
     {
         public ControlFrame Current;
         public Hud hud;
+        public CustomizeMenu menu;   // while it's open, it reads the input itself
         public bool TouchMode { get; private set; }
 
         int leftId = -1, rightId = -1;
@@ -57,6 +58,15 @@ namespace FlickCity
         void Update()
         {
             var f = new ControlFrame { DirectTrick = -1 };
+            if (menu != null && menu.Visible)
+            {
+                RawInput.GetTouches(touches);
+                if (touches.Count > 0) TouchMode = true;
+                leftId = rightId = -1;
+                mouseStick = false;
+                Current = f;
+                return;
+            }
             ReadTouches(ref f);
             ReadMouse(ref f);
             ReadKeyboard(ref f);
@@ -74,6 +84,7 @@ namespace FlickCity
                 case Hud.Button.Spot: f.NextSpot = true; break;
                 case Hud.Button.Help: f.Help = true; break;
                 case Hud.Button.Graphics: f.GraphicsToggle = true; break;
+                case Hud.Button.Customize: f.Customize = true; break;
             }
         }
 
@@ -243,6 +254,7 @@ namespace FlickCity
             if (RawInput.Pressed(Key2.T)) f.NextSpot = true;
             if (RawInput.Pressed(Key2.H) || RawInput.Pressed(Key2.F1) || RawInput.Pressed(Key2.Escape)) f.Help = true;
             if (RawInput.Pressed(Key2.F2)) f.GraphicsToggle = true;
+            if (RawInput.Pressed(Key2.Tab)) f.Customize = true;
             if (RawInput.Pressed(Key2.Space) || RawInput.Pressed(Key2.W)) f.AnyPress = true;
         }
 
@@ -267,6 +279,7 @@ namespace FlickCity
             f.CameraToggle |= p.Camera;
             f.NextSpot |= p.NextSpot;
             f.Help |= p.Help;
+            f.Customize |= p.Customize;
             f.AnyPress |= p.Any;
         }
 

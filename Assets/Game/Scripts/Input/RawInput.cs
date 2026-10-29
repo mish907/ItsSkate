@@ -19,7 +19,7 @@ namespace FlickCity
     {
         W, A, S, D, Up, Down, Left, Right, Space, LeftShift, LeftCtrl,
         Q, E, F, Z, X, R, C, T, H, F1, Escape, J, L, K, I, U, O, N, M,
-        B, G, P, V, Y, F2,
+        B, G, P, V, Y, F2, Tab, Enter,
     }
 
     /// <summary>
@@ -81,7 +81,8 @@ namespace FlickCity
         {
             public bool Present;
             public Vector2 Left, Right;
-            public bool Push, Brake, Reset, Camera, NextSpot, Help, Any;
+            public bool Push, Brake, Reset, Camera, NextSpot, Help, Any, Customize;
+            public bool PadUp, PadDown, PadLeft, PadRight, Confirm, Cancel, PrevTab, NextTab;   // pressed this frame (menus)
             public float LeftTrigger, RightTrigger;
         }
 
@@ -102,6 +103,15 @@ namespace FlickCity
             p.LeftTrigger = g.leftTrigger.ReadValue();
             p.RightTrigger = g.rightTrigger.ReadValue();
             p.Any = g.buttonSouth.wasPressedThisFrame || g.startButton.wasPressedThisFrame;
+            p.Customize = g.leftShoulder.wasPressedThisFrame;
+            p.PadUp = g.dpad.up.wasPressedThisFrame;
+            p.PadDown = g.dpad.down.wasPressedThisFrame;
+            p.PadLeft = g.dpad.left.wasPressedThisFrame;
+            p.PadRight = g.dpad.right.wasPressedThisFrame;
+            p.Confirm = g.buttonSouth.wasPressedThisFrame;
+            p.Cancel = g.buttonEast.wasPressedThisFrame || g.startButton.wasPressedThisFrame;
+            p.PrevTab = g.leftShoulder.wasPressedThisFrame;
+            p.NextTab = g.rightShoulder.wasPressedThisFrame;
             return p;
         }
 
@@ -144,6 +154,8 @@ namespace FlickCity
                 case Key2.V: return Key.V;
                 case Key2.Y: return Key.Y;
                 case Key2.F2: return Key.F2;
+                case Key2.Tab: return Key.Tab;
+                case Key2.Enter: return Key.Enter;
                 default: return Key.M;
             }
         }
@@ -177,7 +189,8 @@ namespace FlickCity
         {
             public bool Present;
             public Vector2 Left, Right;
-            public bool Push, Brake, Reset, Camera, NextSpot, Help, Any;
+            public bool Push, Brake, Reset, Camera, NextSpot, Help, Any, Customize;
+            public bool PadUp, PadDown, PadLeft, PadRight, Confirm, Cancel, PrevTab, NextTab;   // pressed this frame (menus)
             public float LeftTrigger, RightTrigger;
         }
 
@@ -223,6 +236,8 @@ namespace FlickCity
                 case Key2.V: return KeyCode.V;
                 case Key2.Y: return KeyCode.Y;
                 case Key2.F2: return KeyCode.F2;
+                case Key2.Tab: return KeyCode.Tab;
+                case Key2.Enter: return KeyCode.Return;
                 default: return KeyCode.M;
             }
         }

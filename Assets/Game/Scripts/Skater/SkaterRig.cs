@@ -4,10 +4,14 @@ using UnityEngine;
 namespace FlickCity
 {
     /// <summary>
-    /// The visible skater and board, built from code and posed every frame
+    /// The visible skater and board, built from code for a <see cref="SkaterLook"/> and posed every frame
     /// (legs and arms use two-bone IK). Purely visual: physics lives on the Skater.
     /// Rig space: origin where the wheels touch the ground, nose toward +Z.
-    /// The rider stands sideways facing +X (toe side), left foot forward (regular stance).
+    ///
+    /// The body is one skinned mesh. Poses are worked out in "rider space", where the rider always
+    /// stands regular: facing +X (toe side), left foot forward. A hidden skeleton holds that pose and is
+    /// copied onto the skinned bones every frame; for a goofy rider the copy is mirrored left to right
+    /// (and so is the mesh), which puts the right foot forward and flips every trick the right way.
     /// </summary>
     public class SkaterRig : MonoBehaviour
     {
@@ -26,88 +30,87 @@ namespace FlickCity
         public struct RigState
         {
             public float Crouch;      // 0 tall .. 1 deep crouch
-            public float Lean;        // -1 heel side .. 1 toe side
+            public float Lean;        // board roll toward rig +X (-1 .. 1)
             public int Manual;        // 0 none, 1 tail down, 2 nose down
             public int Grab;          // 0 none, else a GrabBook grab
             public float ArmsOut;     // 0..1 balancing arms
             public bool Fakie;        // look the other way
             public int Grind;         // a GrindId, or -1
-            public int NearSide;      // the side of the rail we came from: +1 toe side, -1 heel side
-            public float Powerslide;  // -1 frontside, 1 backside, 0 none
+            public int NearSide;      // the side of the rail we came from: +1 rig +X, -1 rig -X
+            public float Powerslide;  // -1 board swung counter-clockwise, 1 clockwise, 0 none
             public bool Rolling;      // wheels on the ground, turning at WheelSpeed
-            public float WheelSpeed;  // m/s
+            public float WheelSpeed;  // m/s, negative going fakie
+            public float SpinRate;    // deg/s in the air, + = clockwise from above
+            public int Showroom;      // 0 skating, 1 standing beside the board (customising), 2 standing on it to show the stance
         }
 
         /// <summary>How far the rig's origin sits below a rail's top while grinding on the trucks.</summary>
         public const float GrindSink = 0.03f;
         /// <summary>... and while sliding on the deck.</summary>
-        public const float SlideSink = PivotY + DeckBottom;
+        public const float SlideSink = BoardBuilder.PivotY + BoardBuilder.DeckBottom;
+
+        const float PivotY = BoardBuilder.PivotY, AxleZ = BoardBuilder.AxleZ;
+        const float GripTop = BoardBuilder.DeckBottom + BoardBuilder.DeckThick + 0.002f;
+        const float PushTime = 0.6f, WobbleTime = 0.6f;
+        // where the shoes stand on the board (rider space), and how they're turned
+        static readonly Vector3 FrontFoot = new Vector3(-0.045f, GripTop, 0.19f);
+        static readonly Vector3 BackFoot = new Vector3(-0.04f, GripTop, -0.2f);
+        const float FrontYaw = -18f, BackYaw = 5f;
+        // standing still, the back foot rests on the ground beside the board
+        static readonly Vector3 IdleSpot = new Vector3(0.24f, 0f, -0.06f);
+
+        // mirror for goofy: points x → -x; bones R → Rx(180)·R·Rz(180) (they're built mirrored too); the board R → M·R·M
+        static readonly Quaternion QX = new Quaternion(1f, 0f, 0f, 0f), QZ = new Quaternion(0f, 0f, 1f, 0f);
 
         public readonly List<Segment> Segments = new List<Segment>();
         public Transform BoardPivot { get; private set; }
+        public Transform[] Bones { get; private set; }
+        /// <summary>For each bone, the Segment whose rigid body it rides on in a ragdoll.</summary>
+        public int[] BoneSegment { get; private set; }
+        public SkinnedMeshRenderer Body { get; private set; }
+        public bool Goofy { get; private set; }
+        /// <summary>Which way the rider's chest faces (world, flat).</summary>
+        public Vector3 Facing => transform.right * (Goofy ? -1f : 1f);
 
-        // Our own skater: teal hoodie, orange beanie, red deck.
-        static readonly Color Hoodie = new Color(0.13f, 0.55f, 0.52f);
-        static readonly Color HoodieDark = new Color(0.10f, 0.44f, 0.42f);
-        static readonly Color Pants = new Color(0.17f, 0.20f, 0.29f);
-        static readonly Color Belt = new Color(0.08f, 0.08f, 0.09f);
-        static readonly Color Skin = new Color(0.86f, 0.66f, 0.50f);
-        static readonly Color Beanie = new Color(0.93f, 0.46f, 0.16f);
-        static readonly Color BeanieCuff = new Color(0.85f, 0.40f, 0.13f);
-        static readonly Color Eye = new Color(0.10f, 0.10f, 0.12f);
-        static readonly Color Shoe = new Color(0.92f, 0.92f, 0.90f);
-        static readonly Color Sole = new Color(0.22f, 0.22f, 0.22f);
-        static readonly Color Lace = new Color(0.15f, 0.15f, 0.17f);
-        static readonly Color DeckColor = new Color(0.80f, 0.18f, 0.20f);
-        static readonly Color Ply = new Color(0.86f, 0.74f, 0.55f);
-        static readonly Color Grip = new Color(0.10f, 0.10f, 0.11f);
-        static readonly Color TruckColor = new Color(0.72f, 0.74f, 0.77f);
-        static readonly Color Bushing = new Color(0.95f, 0.70f, 0.15f);
-        static readonly Color Bolt = new Color(0.30f, 0.30f, 0.32f);
-        static readonly Color WheelColor = new Color(0.95f, 0.93f, 0.85f);
-        static readonly Color WheelLogo = new Color(0.85f, 0.22f, 0.20f);
+        SkaterLook look;
+        BodyDims dims;
+        float hipStand, hipCrouch;
+        Mesh bodyMesh;
+        BoardBuilder.Parts board;
 
-        // board: popsicle shape, 80 cm long, 20.5 cm wide, 20° kicks, a little concave
-        const float PivotY = 0.09f, DeckBottom = -0.004f, DeckThick = 0.012f;
-        const float DeckHalfW = 0.1025f, DeckHalfL = 0.40f, KickStart = 0.255f, KickTan = 0.364f, Concave = 0.006f;
-        const float AxleZ = 0.185f, WheelRadius = 0.027f;
-
-        const float AnkleUp = 0.075f;
-        const float ThighLen = 0.45f, ShinLen = 0.44f, UpperArmLen = 0.29f, ForeArmLen = 0.27f;
-        const float HipStand = 0.99f, HipCrouch = 0.62f, PushTime = 0.5f, WobbleTime = 0.6f;
-        static readonly Vector3 FrontFoot = new Vector3(0.01f, DeckBottom + DeckThick + 0.009f, 0.19f);
-        static readonly Vector3 BackFoot = new Vector3(0.01f, DeckBottom + DeckThick + 0.009f, -0.2f);
-
-        static Mesh deckTop, deckBody, deckEdge;
-
-        Transform hips, spine, head;
+        // the rider-space skeleton
+        readonly Transform[] pose = new Transform[RigBone.Count];
+        Transform hips, spine, chest, head, hair;
         Transform thighF, shinF, footF, thighB, shinB, footB;
-        Transform upperF, foreF, upperB, foreB;
-        Transform truckF, truckB;
-        readonly List<Transform> wheels = new List<Transform>();
+        Transform upperF, foreF, handF, upperB, foreB, handB;
+        Vector3 hairRoot, hairRest;
 
-        float crouch, lean, armsOut, grabBlend, look;
+        float crouch, lean, armsOut, grabBlend, look_, spinTwist;
         int grab;
         bool flipping, nollieFlip;
         float flipAmount, shoveAmount, wrapAmount, flipDuration, flipTime;
         float popTimer = 9f, pushTimer = 9f, landTimer = 9f, wobbleTimer = 9f, landSquash, wobbleSide;
         float wheelSpeed, wheelAngle, slideYaw;
+        float clock, idleTime, idle;
+        Vector3 hairTip, hairVel;
+        bool hairSnap = true;
+        RigState last = new RigState { Crouch = 0.1f, ArmsOut = 0.15f, Grind = -1, NearSide = 1, Rolling = true };
 
-        // The board's pose (manuals, grinds, grab tweaks) as a rigid move in rig space: x → poseR·x + poseT.
+        // The board's pose (manuals, grinds, grab tweaks) as a rigid move in rider space: x → poseR·x + poseT.
         Quaternion poseR = Quaternion.identity;
         Vector3 poseT, rigOffset;
         // the ollie's tail snap, pivoting on the back (or front) wheels
         Quaternion popQ = Quaternion.identity;
         Vector3 popPivot;
 
-        public static SkaterRig Build(Transform skater)
+        public static SkaterRig Build(Transform skater, SkaterLook look)
         {
             var go = new GameObject("Rig");
             go.transform.SetParent(skater, false);
             var rig = go.AddComponent<SkaterRig>();
-            rig.BuildBoard();
-            rig.BuildRider();
-            rig.Animate(0f, new RigState { Crouch = 0.1f, ArmsOut = 0.15f, Grind = -1, NearSide = 1 });
+            rig.BoardPivot = rig.Joint("BoardPivot", rig.transform);
+            rig.BuildSkeleton();
+            rig.ApplyLook(look);
             return rig;
         }
 
@@ -159,8 +162,24 @@ namespace FlickCity
             poseR = Quaternion.identity;
             poseT = rigOffset = Vector3.zero;
             slideYaw = wheelSpeed = 0f;
+            idleTime = idle = 0f;
+            hairSnap = true;
             transform.localPosition = Vector3.zero;
             transform.localRotation = Quaternion.identity;
+        }
+
+        /// <summary>A point to frame in the customise screen (world).</summary>
+        public Vector3 FocusPoint(int focus)
+        {
+            switch (focus)
+            {
+                case 1: return Bones[RigBone.Head].position + transform.up * (0.08f * dims.K);
+                case 2: return Bones[RigBone.Chest].position + transform.up * (0.02f * dims.K);
+                case 3: return transform.TransformPoint(0f, 0.55f * dims.K, 0f);
+                case 4: return transform.TransformPoint(0f, 0.1f, 0f);
+                case 5: return BoardPivot.position;
+                default: return transform.TransformPoint(0f, 0.92f * dims.K, 0f);
+            }
         }
 
         // ---------- building ----------
@@ -172,220 +191,229 @@ namespace FlickCity
             return t;
         }
 
-        static GameObject V(Transform parent, string name, Mesh mesh, Color c, Vector3 pos, Quaternion rot, Vector3 scale)
+        void BuildSkeleton()
         {
-            return Shapes.Visual(parent, name, mesh, c, pos, rot, scale, 0.25f);
+            // rider-space pose (hidden)
+            hips = Joint("PoseHips", transform);
+            spine = Joint("PoseSpine", hips);
+            chest = Joint("PoseChest", spine);
+            head = Joint("PoseHead", chest);
+            hair = Joint("PoseHair", head);
+            thighF = Joint("PoseThighF", transform);
+            shinF = Joint("PoseShinF", transform);
+            footF = Joint("PoseFootF", transform);
+            thighB = Joint("PoseThighB", transform);
+            shinB = Joint("PoseShinB", transform);
+            footB = Joint("PoseFootB", transform);
+            upperF = Joint("PoseUpperArmF", transform);
+            foreF = Joint("PoseForeArmF", transform);
+            handF = Joint("PoseHandF", transform);
+            upperB = Joint("PoseUpperArmB", transform);
+            foreB = Joint("PoseForeArmB", transform);
+            handB = Joint("PoseHandB", transform);
+            Transform[] p =
+            {
+                hips, spine, chest, head, thighF, shinF, footF, thighB, shinB, footB,
+                upperF, foreF, handF, upperB, foreB, handB, hair,
+            };
+            for (int i = 0; i < RigBone.Count; i++) pose[i] = p[i];
+
+            // the bones the mesh is skinned to (and the ragdoll copies)
+            Bones = new Transform[RigBone.Count];
+            for (int i = 0; i < RigBone.Count; i++) Bones[i] = Joint(RigBone.Names[i], transform);
+
+            int sHips = AddSegment("Hips", RigBone.Hips, -1, 11f, false);
+            int sSpine = AddSegment("Spine", RigBone.Spine, sHips, 20f, false, 35f);
+            int sHead = AddSegment("Head", RigBone.Head, sSpine, 5f, false, 30f);
+            int sThighF = AddSegment("ThighF", RigBone.ThighF, sHips, 8f, true, 60f);
+            int sShinF = AddSegment("ShinF", RigBone.ShinF, sThighF, 4f, true, 60f);
+            int sFootF = AddSegment("FootF", RigBone.FootF, sShinF, 1f, false, 30f);
+            int sThighB = AddSegment("ThighB", RigBone.ThighB, sHips, 8f, true, 60f);
+            int sShinB = AddSegment("ShinB", RigBone.ShinB, sThighB, 4f, true, 60f);
+            int sFootB = AddSegment("FootB", RigBone.FootB, sShinB, 1f, false, 30f);
+            int sUpperF = AddSegment("UpperArmF", RigBone.UpperF, sSpine, 2.5f, true, 60f);
+            int sForeF = AddSegment("ForeArmF", RigBone.ForeF, sUpperF, 1.8f, true, 60f);
+            int sUpperB = AddSegment("UpperArmB", RigBone.UpperB, sSpine, 2.5f, true, 60f);
+            int sForeB = AddSegment("ForeArmB", RigBone.ForeB, sUpperB, 1.8f, true, 60f);
+
+            BoneSegment = new int[RigBone.Count];
+            BoneSegment[RigBone.Hips] = sHips;
+            BoneSegment[RigBone.Spine] = sSpine;
+            BoneSegment[RigBone.Chest] = sSpine;
+            BoneSegment[RigBone.Head] = sHead;
+            BoneSegment[RigBone.Hair] = sHead;
+            BoneSegment[RigBone.ThighF] = sThighF;
+            BoneSegment[RigBone.ShinF] = sShinF;
+            BoneSegment[RigBone.FootF] = sFootF;
+            BoneSegment[RigBone.ThighB] = sThighB;
+            BoneSegment[RigBone.ShinB] = sShinB;
+            BoneSegment[RigBone.FootB] = sFootB;
+            BoneSegment[RigBone.UpperF] = sUpperF;
+            BoneSegment[RigBone.ForeF] = sForeF;
+            BoneSegment[RigBone.HandF] = sForeF;
+            BoneSegment[RigBone.UpperB] = sUpperB;
+            BoneSegment[RigBone.ForeB] = sForeB;
+            BoneSegment[RigBone.HandB] = sForeB;
+
+            var bodyGo = new GameObject("Body");
+            bodyGo.transform.SetParent(transform, false);
+            Body = bodyGo.AddComponent<SkinnedMeshRenderer>();
+            Body.sharedMaterial = LookMaterials.Body();
+            Body.bones = Bones;
+            Body.rootBone = Bones[RigBone.Hips];
+            Body.localBounds = new Bounds(new Vector3(0f, 0.25f, 0f), new Vector3(2.4f, 2.6f, 2.4f));
+            Body.updateWhenOffscreen = false;
         }
 
-        int AddSegment(string name, Transform t, int parent, float mass, bool capsule, float length, float width,
-            Vector3 boxCenter, Vector3 boxSize, float swing = 45f)
+        int AddSegment(string name, int bone, int parent, float mass, bool capsule, float swing = 45f)
         {
-            Segments.Add(new Segment
-            {
-                Name = name, T = t, Parent = parent, Mass = mass, Capsule = capsule, Length = length, Width = width,
-                BoxCenter = boxCenter, BoxSize = boxSize, Swing = swing,
-            });
+            Segments.Add(new Segment { Name = name, T = Bones[bone], Parent = parent, Mass = mass, Capsule = capsule, Swing = swing });
             return Segments.Count - 1;
         }
 
-        void BuildBoard()
+        /// <summary>Rebuilds the body and the board for a new look (and stance).</summary>
+        public void ApplyLook(SkaterLook l)
         {
-            BoardPivot = Joint("BoardPivot", transform);
-            BoardPivot.localPosition = new Vector3(0f, PivotY, 0f);
-            Quaternion id = Quaternion.identity;
-            EnsureDeckMeshes();
-            V(BoardPivot, "VisDeck", deckBody, DeckColor, Vector3.zero, id, Vector3.one);
-            V(BoardPivot, "VisDeckEdge", deckEdge, Ply, Vector3.zero, id, Vector3.one);
-            V(BoardPivot, "VisGrip", deckTop, Grip, Vector3.zero, id, Vector3.one);
+            look = l.Clone();
+            Goofy = look.Goofy;
+            dims = BodyDims.For(look);
+            float boardTop = PivotY + GripTop;
+            hipStand = boardTop + dims.Ankle + dims.LegLength * 0.985f + dims.HipsUp;
+            hipCrouch = boardTop + dims.Ankle + dims.LegLength * 0.56f + dims.HipsUp;
+            SizeSegments();
 
-            Quaternion side = Quaternion.Euler(0f, 0f, 90f);
-            for (int i = -1; i <= 1; i += 2)
+            // ----- body: pose the skeleton in its bind pose, build the mesh against it -----
+            Vector3 savedPos = transform.localPosition;
+            Quaternion savedRot = transform.localRotation;
+            transform.localPosition = Vector3.zero;
+            transform.localRotation = Quaternion.identity;
+            BindJoints j = PlaceBindPose();
+            CopyPose();
+            Mesh mesh = BodyBuilder.Build(look, dims, j, Goofy);
+            var bind = new Matrix4x4[RigBone.Count];
+            for (int i = 0; i < RigBone.Count; i++)
+                bind[i] = Matrix4x4.TRS(Bones[i].localPosition, Bones[i].localRotation, Vector3.one).inverse;
+            mesh.bindposes = bind;
+            Body.sharedMesh = mesh;
+            if (bodyMesh != null) Destroy(bodyMesh);
+            bodyMesh = mesh;
+            transform.localPosition = savedPos;
+            transform.localRotation = savedRot;
+
+            // ----- board -----
+            if (board != null)
+                foreach (Object o in board.Owned)
+                    if (o != null) Destroy(o);
+            for (int i = BoardPivot.childCount - 1; i >= 0; i--)
             {
-                float z = AxleZ * i;
-                V(BoardPivot, "VisBaseplate", Shapes.Cube, TruckColor, new Vector3(0f, -0.010f, z), id, new Vector3(0.065f, 0.012f, 0.09f));
-                for (int bx = -1; bx <= 1; bx += 2)
-                    for (int bz = -1; bz <= 1; bz += 2)
-                        V(BoardPivot, "VisBolt", Shapes.Cube, Bolt, new Vector3(0.022f * bx, DeckBottom + DeckThick + 0.0015f, z + 0.03f * bz),
-                            id, new Vector3(0.009f, 0.003f, 0.009f));
+                GameObject ch = BoardPivot.GetChild(i).gameObject;
+                ch.SetActive(false);
+                Destroy(ch);
+            }
+            board = BoardBuilder.Build(BoardPivot, look);
 
-                // the hanger and wheels turn on the kingpin when the board leans
-                Transform truck = Joint(i < 0 ? "TruckB" : "TruckF", BoardPivot);
-                truck.localPosition = new Vector3(0f, -0.04f, z);
-                V(truck, "VisBushing", Shapes.Cylinder, Bushing, new Vector3(0f, 0.012f, 0f), id, new Vector3(0.028f, 0.012f, 0.028f));
-                V(truck, "VisHanger", Shapes.Cube, TruckColor, new Vector3(0f, -0.012f, 0f), id, new Vector3(0.15f, 0.024f, 0.032f));
-                V(truck, "VisAxle", Shapes.Cylinder, TruckColor, new Vector3(0f, -0.023f, 0f), side, new Vector3(0.008f, 0.105f, 0.008f));
-                for (int s = -1; s <= 1; s += 2)
+            hairSnap = true;
+            Animate(0f, last);
+        }
+
+        void SizeSegments()
+        {
+            float k = dims.K, w = dims.W, hs = dims.Head;
+            foreach (Segment s in Segments)
+            {
+                switch (s.Name)
                 {
-                    Transform hub = Joint("Wheel", truck);
-                    hub.localPosition = new Vector3(0.092f * s, -0.023f, 0f);
-                    V(hub, "VisWheel", Shapes.Cylinder, WheelColor, Vector3.zero, side, new Vector3(WheelRadius * 2f, 0.016f, WheelRadius * 2f));
-                    V(hub, "VisWheelLogo", Shapes.Cube, WheelLogo, new Vector3(0.0165f * s, 0.013f, 0f), id, new Vector3(0.002f, 0.012f, 0.007f));
-                    wheels.Add(hub);
+                    case "Hips": s.BoxCenter = new Vector3(0f, -0.04f * k, 0f); s.BoxSize = new Vector3(0.2f, 0.2f, 0.34f) * k * w; break;
+                    case "Spine": s.BoxCenter = new Vector3(0f, 0.2f * k, 0f); s.BoxSize = new Vector3(0.22f * w, 0.46f, 0.36f * w) * k; break;
+                    case "Head": s.BoxCenter = new Vector3(0f, 0.08f, 0f) * hs; s.BoxSize = new Vector3(0.21f, 0.25f, 0.17f) * hs; break;
+                    case "FootF":
+                    case "FootB": s.BoxCenter = new Vector3(0.07f, -0.035f, 0f) * dims.Foot; s.BoxSize = new Vector3(0.3f, 0.09f, 0.11f) * dims.Foot; break;
+                    case "ThighF":
+                    case "ThighB": s.Length = dims.Thigh; s.Width = 0.15f * w; break;
+                    case "ShinF":
+                    case "ShinB": s.Length = dims.Shin; s.Width = 0.12f * w; break;
+                    case "UpperArmF":
+                    case "UpperArmB": s.Length = dims.UpperArm; s.Width = 0.1f * w; break;
+                    case "ForeArmF":
+                    case "ForeArmB": s.Length = dims.ForeArm + dims.Hand * 0.6f; s.Width = 0.08f * w; break;
                 }
-                if (i < 0) truckB = truck;
-                else truckF = truck;
             }
         }
 
-        void BuildRider()
+        // Standing on the ground (soles at y = 0), arms hanging a little out, elbows and knees nearly straight.
+        BindJoints PlaceBindPose()
         {
-            Quaternion id = Quaternion.identity;
+            BodyDims d = dims;
+            hips.localPosition = new Vector3(0f, d.HipsY, 0f);
+            hips.localRotation = Quaternion.identity;
+            spine.localPosition = new Vector3(0f, d.SpineUp, 0f);
+            spine.localRotation = Quaternion.identity;
+            chest.localPosition = new Vector3(0f, d.ChestUp, 0f);
+            chest.localRotation = Quaternion.identity;
+            head.localPosition = new Vector3(0f, d.HeadUp - d.ChestUp, 0f);
+            head.localRotation = Quaternion.identity;
+            float hs = d.Head * Mathf.Lerp(1f, d.K, 0.3f);
+            hairRoot = new Vector3(-0.1f, look.Hair == 5 ? 0.12f : 0.09f, 0f) * hs;
+            hairRest = new Vector3(-0.25f, -1f, 0f).normalized;
+            hair.localPosition = hairRoot;
+            hair.localRotation = Quaternion.identity;
 
-            hips = Joint("Hips", transform);
-            V(hips, "VisPelvis", Shapes.Capsule, Pants, new Vector3(0f, -0.02f, 0f), id, new Vector3(0.21f, 0.11f, 0.34f));
-            V(hips, "VisBelt", Shapes.Cylinder, Belt, new Vector3(0f, 0.05f, 0f), id, new Vector3(0.2f, 0.015f, 0.33f));
-            int iHips = AddSegment("Hips", hips, -1, 11f, false, 0f, 0f, new Vector3(0f, -0.02f, 0f), new Vector3(0.2f, 0.18f, 0.34f));
-
-            spine = Joint("Spine", hips);
-            spine.localPosition = new Vector3(0f, 0.07f, 0f);
-            V(spine, "VisChest", Shapes.Capsule, Hoodie, new Vector3(0f, 0.26f, 0f), id, new Vector3(0.25f, 0.27f, 0.41f));
-            V(spine, "VisPocket", Shapes.Cube, HoodieDark, new Vector3(0.118f, 0.1f, 0f), id, new Vector3(0.02f, 0.12f, 0.24f));
-            V(spine, "VisHood", Shapes.Sphere, HoodieDark, new Vector3(-0.09f, 0.48f, 0f), id, new Vector3(0.13f, 0.11f, 0.27f));
+            Vector3 right = transform.right, fwd = transform.forward, up = transform.up;
+            var j = new BindJoints();
             for (int s = -1; s <= 1; s += 2)
-                V(spine, "VisString", Shapes.Cylinder, Shoe, new Vector3(0.122f, 0.36f, 0.045f * s), id, new Vector3(0.008f, 0.05f, 0.008f));
-            int iSpine = AddSegment("Spine", spine, iHips, 20f, false, 0f, 0f, new Vector3(0f, 0.25f, 0f), new Vector3(0.24f, 0.5f, 0.4f), 35f);
-
-            head = Joint("Head", spine);
-            head.localPosition = new Vector3(0f, 0.53f, 0f);
-            V(head, "VisNeck", Shapes.Capsule, Skin, new Vector3(0f, 0.03f, 0f), id, new Vector3(0.09f, 0.05f, 0.09f));
-            V(head, "VisHead", Shapes.Sphere, Skin, new Vector3(0f, 0.15f, 0f), id, new Vector3(0.2f, 0.24f, 0.2f));
-            V(head, "VisNose", Shapes.Sphere, Skin, new Vector3(0.1f, 0.135f, 0f), id, new Vector3(0.035f, 0.04f, 0.03f));
-            for (int s = -1; s <= 1; s += 2)
             {
-                V(head, "VisEar", Shapes.Sphere, Skin, new Vector3(0f, 0.15f, 0.1f * s), id, new Vector3(0.035f, 0.055f, 0.025f));
-                V(head, "VisEye", Shapes.Sphere, Eye, new Vector3(0.093f, 0.16f, 0.042f * s), id, new Vector3(0.018f, 0.026f, 0.022f));
-            }
-            V(head, "VisBeanie", Shapes.Sphere, Beanie, new Vector3(-0.005f, 0.215f, 0f), id, new Vector3(0.215f, 0.18f, 0.215f));
-            V(head, "VisBeanieCuff", Shapes.Cylinder, BeanieCuff, new Vector3(-0.003f, 0.205f, 0f), Quaternion.Euler(0f, 0f, 6f), new Vector3(0.222f, 0.022f, 0.222f));
-            AddSegment("Head", head, iSpine, 5f, false, 0f, 0f, new Vector3(0f, 0.15f, 0f), new Vector3(0.21f, 0.24f, 0.21f), 30f);
+                bool f = s > 0;
+                Vector3 hip = hips.TransformPoint(0f, -d.HipsUp, d.HipHalf * s);
+                Vector3 ankle = transform.TransformPoint(0f, d.Ankle, d.HipHalf * s);
+                SolveLimb(f ? thighF : thighB, f ? shinF : shinB, hip, ankle, d.Thigh, d.Shin, right + fwd * (0.35f * s));
+                Transform foot = f ? footF : footB;
+                foot.SetPositionAndRotation(ankle, transform.rotation);
 
-            thighF = Limb("ThighF", Pants, ThighLen, 0.15f, iHips, 8f, out int iThighF);
-            shinF = Limb("ShinF", Pants, ShinLen, 0.125f, iThighF, 4f, out int iShinF);
-            footF = Foot("FootF", iShinF);
-            thighB = Limb("ThighB", Pants, ThighLen, 0.15f, iHips, 8f, out int iThighB);
-            shinB = Limb("ShinB", Pants, ShinLen, 0.125f, iThighB, 4f, out int iShinB);
-            footB = Foot("FootB", iShinB);
+                Vector3 sh = chest.TransformPoint(0f, d.ShoulderY - d.ChestY, d.ShoulderHalf * s);
+                Vector3 dir = (up * -1f + right * 0.12f + fwd * (0.2f * s)).normalized;
+                Vector3 wrist = sh + dir * ((d.UpperArm + d.ForeArm) * 0.97f);
+                Transform upper = f ? upperF : upperB, fore = f ? foreF : foreB, hand = f ? handF : handB;
+                // the same elbow direction as relaxed arms (PoseArms), so the hands keep their palms in
+                SolveLimb(upper, fore, sh, wrist, d.UpperArm, d.ForeArm, -right * 0.8f + fwd * (0.15f * s) - up * 0.3f);
+                hand.SetPositionAndRotation(fore.TransformPoint(0f, -d.ForeArm, 0f), fore.rotation);
 
-            upperF = Limb("UpperArmF", Hoodie, UpperArmLen, 0.1f, iSpine, 2.5f, out int iUpperF);
-            foreF = Limb("ForeArmF", Hoodie, ForeArmLen, 0.085f, iUpperF, 1.8f, out _);
-            V(foreF, "VisHand", Shapes.Sphere, Skin, new Vector3(0f, -ForeArmLen - 0.045f, 0f), id, new Vector3(0.055f, 0.095f, 0.075f));
-            upperB = Limb("UpperArmB", Hoodie, UpperArmLen, 0.1f, iSpine, 2.5f, out int iUpperB);
-            foreB = Limb("ForeArmB", Hoodie, ForeArmLen, 0.085f, iUpperB, 1.8f, out _);
-            V(foreB, "VisHand", Shapes.Sphere, Skin, new Vector3(0f, -ForeArmLen - 0.045f, 0f), id, new Vector3(0.055f, 0.095f, 0.075f));
-        }
-
-        Transform Limb(string name, Color color, float length, float width, int parent, float mass, out int index)
-        {
-            Transform t = Joint(name, transform);
-            V(t, "Vis", Shapes.Capsule, color, new Vector3(0f, -length * 0.5f, 0f), Quaternion.identity,
-                new Vector3(width, length * 0.5f, width));
-            index = AddSegment(name, t, parent, mass, true, length, width, Vector3.zero, Vector3.zero, 60f);
-            return t;
-        }
-
-        Transform Foot(string name, int parent)
-        {
-            Transform t = Joint(name, transform);
-            Quaternion along = Quaternion.Euler(0f, 0f, 90f);
-            V(t, "VisShoe", Shapes.Capsule, Shoe, new Vector3(0.05f, -0.032f, 0f), along, new Vector3(0.095f, 0.14f, 0.105f));
-            V(t, "VisLaces", Shapes.Cube, Lace, new Vector3(0.055f, 0.012f, 0f), Quaternion.Euler(0f, 0f, -12f), new Vector3(0.1f, 0.008f, 0.045f));
-            V(t, "VisSole", Shapes.Capsule, Sole, new Vector3(0.05f, -0.074f, 0f), along, new Vector3(0.02f, 0.142f, 0.108f));
-            AddSegment(name, t, parent, 1f, false, 0f, 0f, new Vector3(0.05f, -0.04f, 0f), new Vector3(0.27f, 0.08f, 0.1f), 30f);
-            return t;
-        }
-
-        // ---------- the deck mesh ----------
-
-        static float Kick(float z)
-        {
-            float k = Mathf.Abs(z) - KickStart;
-            if (k <= 0f) return 0f;
-            // curves up over the first 3 cm, then straight
-            return k < 0.03f ? KickTan * k * k / 0.06f : KickTan * (k - 0.015f);
-        }
-
-        static float DeckLift(float x, float z)
-        {
-            float cx = x / DeckHalfW;
-            return Kick(z) + Concave * cx * cx;
-        }
-
-        /// <summary>Height of the underside of the deck above the ground at z (rig space).</summary>
-        static float UnderY(float z) => PivotY + DeckBottom + Kick(z);
-
-        static Vector2 CapRow(float end, float t, float l0)
-        {
-            float a = t * Mathf.PI * 0.5f;
-            return new Vector2(end * (l0 + DeckHalfW * Mathf.Sin(a)), Mathf.Max(DeckHalfW * Mathf.Cos(a), 0.004f));
-        }
-
-        static void EnsureDeckMeshes()
-        {
-            if (deckTop != null) return;
-            // rows along the board (z, half-width): round tail, straight middle, round nose
-            var rows = new List<Vector2>();
-            float l0 = DeckHalfL - DeckHalfW;
-            const int cap = 8, mid = 12, cols = 8;
-            for (int i = cap; i >= 1; i--) rows.Add(CapRow(-1f, i / (float)cap, l0));
-            for (int i = 0; i <= mid; i++) rows.Add(new Vector2(-l0 + 2f * l0 * i / mid, DeckHalfW));
-            for (int i = 1; i <= cap; i++) rows.Add(CapRow(1f, i / (float)cap, l0));
-
-            var top = new List<Vector3>();
-            var bot = new List<Vector3>();
-            foreach (Vector2 r in rows)
-                for (int j = 0; j <= cols; j++)
+                Vector3 L(Transform t) => transform.InverseTransformPoint(t.position);
+                if (f)
                 {
-                    float x = Mathf.Lerp(-r.y, r.y, j / (float)cols);
-                    float y = DeckLift(x, r.x);
-                    top.Add(new Vector3(x, DeckBottom + DeckThick + y, r.x));
-                    bot.Add(new Vector3(x, DeckBottom + y, r.x));
+                    j.HipF = transform.InverseTransformPoint(hip); j.KneeF = L(shinF); j.AnkleF = L(footF);
+                    j.ShF = transform.InverseTransformPoint(sh); j.ElF = L(foreF); j.WrF = L(handF);
                 }
-
-            var tTop = new List<int>();
-            var tBot = new List<int>();
-            int w = cols + 1;
-            for (int r = 0; r < rows.Count - 1; r++)
-                for (int j = 0; j < cols; j++)
+                else
                 {
-                    int v00 = r * w + j, v01 = v00 + 1, v10 = v00 + w, v11 = v10 + 1;
-                    tTop.Add(v00); tTop.Add(v10); tTop.Add(v11);
-                    tTop.Add(v00); tTop.Add(v11); tTop.Add(v01);
-                    tBot.Add(v00); tBot.Add(v11); tBot.Add(v10);
-                    tBot.Add(v00); tBot.Add(v01); tBot.Add(v11);
-                }
-            deckTop = MakeMesh("Grip", top, tTop);
-            deckBody = MakeMesh("Deck", bot, tBot);
-
-            // the plywood edge all the way round
-            var edge = new List<Vector3>();
-            var tEdge = new List<int>();
-            for (int side = 0; side < 2; side++)
-            {
-                int j = side == 0 ? cols : 0;
-                int start = edge.Count;
-                for (int r = 0; r < rows.Count; r++)
-                {
-                    edge.Add(bot[r * w + j]);
-                    edge.Add(top[r * w + j]);
-                }
-                for (int r = 0; r < rows.Count - 1; r++)
-                {
-                    int b0 = start + r * 2, t0 = b0 + 1, b1 = b0 + 2, t1 = b0 + 3;
-                    if (side == 0) { tEdge.Add(b0); tEdge.Add(t0); tEdge.Add(t1); tEdge.Add(b0); tEdge.Add(t1); tEdge.Add(b1); }
-                    else { tEdge.Add(b0); tEdge.Add(t1); tEdge.Add(t0); tEdge.Add(b0); tEdge.Add(b1); tEdge.Add(t1); }
+                    j.HipB = transform.InverseTransformPoint(hip); j.KneeB = L(shinB); j.AnkleB = L(footB);
+                    j.ShB = transform.InverseTransformPoint(sh); j.ElB = L(foreB); j.WrB = L(handB);
                 }
             }
-            deckEdge = MakeMesh("Deck edge", edge, tEdge);
+            j.Hips = transform.InverseTransformPoint(hips.position);
+            j.Spine = transform.InverseTransformPoint(spine.position);
+            j.Chest = transform.InverseTransformPoint(chest.position);
+            j.Neck = new Vector3(0f, d.NeckY, 0f);
+            j.Head = transform.InverseTransformPoint(head.position);
+            j.HairRoot = transform.InverseTransformPoint(hair.position);
+            return j;
         }
 
-        static Mesh MakeMesh(string name, List<Vector3> verts, List<int> tris)
+        // The rider-space pose onto the skinned bones (mirrored for goofy).
+        void CopyPose()
         {
-            var m = new Mesh { name = name };
-            m.SetVertices(verts);
-            m.SetTriangles(tris, 0);
-            m.RecalculateNormals();
-            m.RecalculateBounds();
-            return m;
+            Quaternion inv = Quaternion.Inverse(transform.rotation);
+            for (int i = 0; i < RigBone.Count; i++)
+            {
+                Vector3 lp = transform.InverseTransformPoint(pose[i].position);
+                Quaternion lr = inv * pose[i].rotation;
+                if (Goofy)
+                {
+                    lp.x = -lp.x;
+                    lr = QX * lr * QZ;
+                }
+                Bones[i].localPosition = lp;
+                Bones[i].localRotation = lr;
+            }
         }
 
         // ---------- posing ----------
@@ -397,12 +425,24 @@ namespace FlickCity
 
         public void Animate(float dt, RigState s)
         {
+            last = s;
+            float st = Goofy ? -1f : 1f;
             float k = dt <= 0f ? 1f : 1f - Mathf.Exp(-dt * 12f);
             float kPose = dt <= 0f ? 1f : 1f - Mathf.Exp(-dt * 16f);
+            clock += dt;
+            if (s.Showroom == 1)
+            {
+                AnimateShowroom(dt, k);
+                return;
+            }
+
+            // rider space: + lean is toward the toes, yaws turn the other way for goofy
             crouch = Mathf.Lerp(crouch, s.Crouch, k);
-            lean = Mathf.Lerp(lean, s.Lean, k);
+            lean = Mathf.Lerp(lean, s.Lean * st, k);
             armsOut = Mathf.Lerp(armsOut, s.ArmsOut, k);
-            look = Mathf.Lerp(look, s.Fakie ? 65f : -65f, k * 0.6f);
+            float fakieSign = s.Fakie ? -1f : 1f;
+            look_ = Mathf.Lerp(look_, (s.Fakie ? 65f : -65f) + fakieSign * lean * 18f, k * 0.6f);
+            spinTwist = Mathf.Lerp(spinTwist, Mathf.Clamp(s.SpinRate * st * 0.05f, -28f, 28f), k);
             if (s.Grab > 0) grab = s.Grab;
             grabBlend = dt <= 0f ? (s.Grab > 0 ? 1f : 0f) : Mathf.MoveTowards(grabBlend, s.Grab > 0 ? 1f : 0f, dt * 7f);
 
@@ -411,18 +451,20 @@ namespace FlickCity
             landTimer += dt;
             wobbleTimer += dt;
 
-            // ----- wheels roll, trucks steer -----
+            // standing still for a moment, the back foot steps off onto the ground
+            bool still = s.Rolling && Mathf.Abs(s.WheelSpeed) < 0.15f && s.Grind < 0 && s.Manual == 0 && s.Showroom != 2;
+            idleTime = still ? idleTime + dt : 0f;
+            float idleWant = idleTime > 1.2f ? 1f : 0f;
+            idle = dt <= 0f ? idleWant : Mathf.MoveTowards(idle, idleWant, dt * 2.5f);
+
+            // ----- wheels roll, trucks steer (the board's own frame, physical) -----
             wheelSpeed = s.Rolling ? s.WheelSpeed : Mathf.MoveTowards(wheelSpeed, 0f, dt * 1.5f);
-            wheelAngle = Mathf.Repeat(wheelAngle + wheelSpeed / WheelRadius * Mathf.Rad2Deg * dt, 360f);
-            Quaternion spin = Quaternion.Euler(wheelAngle, 0f, 0f);
-            foreach (Transform w in wheels) w.localRotation = spin;
-            truckF.localRotation = Quaternion.Euler(0f, lean * 9f, 0f);
-            truckB.localRotation = Quaternion.Euler(0f, -lean * 9f, 0f);
+            SpinWheels(dt, lean * st);
 
             // ----- the board's pose: manual, grind or grab tweak -----
             Quaternion tR = Quaternion.identity;
             Vector3 tPivot = Vector3.zero, tShift = Vector3.zero, tOffset = Vector3.zero;
-            if (s.Grind >= 0) GrindPose((GrindId)s.Grind, s.NearSide, out tR, out tPivot, out tOffset);
+            if (s.Grind >= 0) GrindPose((GrindId)s.Grind, s.NearSide * (Goofy ? -1 : 1), out tR, out tPivot, out tOffset);
             else if (s.Manual == 1) { tR = Quaternion.Euler(-14f, 0f, 0f); tPivot = new Vector3(0f, 0f, -AxleZ); }
             else if (s.Manual == 2) { tR = Quaternion.Euler(14f, 0f, 0f); tPivot = new Vector3(0f, 0f, AxleZ); }
             else if (s.Grab > 0)
@@ -434,12 +476,13 @@ namespace FlickCity
             poseT = Vector3.Lerp(poseT, tPivot - tR * tPivot + tShift, kPose);
             rigOffset = Vector3.Lerp(rigOffset, tOffset, kPose);
 
-            // sketchy landings wobble; powerslides kick the whole board (and rider) sideways
+            // sketchy landings wobble; powerslides kick the whole board (and rider) sideways (physical)
             float wob = wobbleTimer < WobbleTime ? Mathf.Sin(wobbleTimer * 26f) * (1f - wobbleTimer / WobbleTime) * wobbleSide : 0f;
             slideYaw = Mathf.Lerp(slideYaw, s.Powerslide * 80f, k * 0.9f);
             transform.localPosition = rigOffset;
             transform.localRotation = Quaternion.Euler(0f, slideYaw + wob * 9f, 0f);
-            float bodyLean = lean + wob * 0.5f;
+            float bodyLean = lean + wob * st * 0.5f;
+            float slideR = slideYaw * st;
             float arms = Mathf.Max(armsOut, wobbleTimer < WobbleTime ? 0.9f * (1f - wobbleTimer / WobbleTime) : 0f);
 
             // ----- board -----
@@ -465,77 +508,262 @@ namespace FlickCity
                         * Quaternion.AngleAxis(wrapAmount * e, Vector3.right);
             }
             Quaternion poseQ = poseR * popQ;
-            BoardPivot.localPosition = Posed(new Vector3(0f, PivotY + trickLift + grabLift, 0f));
-            BoardPivot.localRotation = poseQ * leanQ * flipQ;
+            Vector3 boardPos = Posed(new Vector3(0f, PivotY + trickLift + grabLift, 0f));
+            Quaternion boardRot = poseQ * leanQ * flipQ;
+            SetBoard(boardPos, boardRot);
 
             // ----- feet follow the board's pop, tilt and grind angle, not its flips -----
             Vector3 feetRest = new Vector3(0f, PivotY + grabLift, 0f);
             float feetLift = flipping ? Mathf.Sin(Mathf.PI * flipP) * 0.26f : 0f;
-            Vector3 front = Posed(feetRest + leanQ * FrontFoot) + Vector3.up * feetLift;
-            Vector3 back = Posed(feetRest + leanQ * BackFoot) + Vector3.up * feetLift;
+            // popping, the front foot slides up toward the nose
+            float slideUp = popTimer < 0.3f ? Mathf.Sin(Mathf.PI * popTimer / 0.3f) : 0f;
+            Vector3 frontOnBoard = FrontFoot + new Vector3(0f, 0.015f, nollieFlip ? -0.06f : 0.06f) * slideUp;
+            Vector3 front = Posed(feetRest + leanQ * frontOnBoard) + Vector3.up * feetLift;
+            Vector3 boardBack = Posed(feetRest + leanQ * BackFoot) + Vector3.up * feetLift;
+            Vector3 back = boardBack;
+            float frontYaw = FrontYaw, backYaw = BackYaw, backGround = 0f;
+            Quaternion feetRot = poseQ * leanQ;
+            Vector3 boardUp = feetRot * Vector3.up;
 
-            float pushCrouch = 0f;
-            if (pushTimer < PushTime)
+            // idle: back foot down on the ground, turned toward the nose
+            float turn = 0f;
+            if (idle > 0.001f)
             {
-                // the back foot steps off on the toe side, sweeps back along the ground and comes back
-                float p = pushTimer / PushTime;
-                Vector3 a = new Vector3(0.2f, 0.0f, 0.12f), b = new Vector3(0.2f, 0.0f, -0.55f);
-                if (p < 0.2f) back = Vector3.Lerp(back, a + Vector3.up * 0.06f, p / 0.2f);
-                else if (p < 0.65f) back = Vector3.Lerp(a, b, (p - 0.2f) / 0.45f);
-                else
-                {
-                    float q = (p - 0.65f) / 0.35f;
-                    back = Vector3.Lerp(b, back, q) + Vector3.up * (Mathf.Sin(q * Mathf.PI) * 0.1f);
-                }
-                pushCrouch = Mathf.Sin(p * Mathf.PI) * 0.4f;
+                float q = Ease(idle);
+                back = Vector3.Lerp(back, IdleSpot, q) + Vector3.up * (Mathf.Sin(q * Mathf.PI) * 0.1f);
+                backYaw = Mathf.Lerp(backYaw, -55f, q);
+                backGround = q;
+                turn = 0.45f * q;
             }
 
+            // pushing: front foot pivots to point at the nose, the back foot steps down, sweeps back and comes back up
+            float pushCrouch = 0f, armSwing = 0f;
+            if (pushTimer < PushTime)
+            {
+                float p = pushTimer / PushTime;
+                float tp = Ease(Mathf.Clamp01(p / 0.2f)) * (1f - Ease(Mathf.Clamp01((p - 0.78f) / 0.22f)));
+                turn = Mathf.Max(turn, tp);
+                Vector3 plant = new Vector3(0.2f, 0f, 0.1f), end = new Vector3(0.19f, 0f, -0.5f);
+                if (p < 0.22f)
+                {
+                    float q = Ease(p / 0.22f);
+                    back = Vector3.Lerp(back, plant, q) + Vector3.up * (Mathf.Sin(q * Mathf.PI) * 0.07f);
+                    backGround = Mathf.Max(backGround, q);
+                }
+                else if (p < 0.66f)
+                {
+                    back = Vector3.Lerp(plant, end, Ease((p - 0.22f) / 0.44f));
+                    backGround = 1f;
+                }
+                else
+                {
+                    float q = Ease((p - 0.66f) / 0.34f);
+                    back = Vector3.Lerp(end, boardBack, q) + Vector3.up * (Mathf.Sin(q * Mathf.PI) * 0.12f);
+                    backGround = 1f - q;
+                }
+                backYaw = Mathf.Lerp(backYaw, -82f, tp);
+                pushCrouch = Mathf.Sin(p * Mathf.PI) * 0.4f;
+                armSwing = Mathf.Sin(Mathf.Clamp01((p - 0.15f) / 0.6f) * Mathf.PI);
+            }
+            frontYaw = Mathf.Lerp(frontYaw, -62f, turn);
+            front += feetRot * new Vector3(0.035f, 0f, -0.04f) * turn;   // the foot turned along the board sits further on
+
             float squash = landTimer < 0.35f ? landSquash * (1f - landTimer / 0.35f) : 0f;
-            float c = Mathf.Clamp01(crouch + pushCrouch + grabBlend * 0.3f + squash);
+            float c = Mathf.Clamp01(crouch + pushCrouch + grabBlend * 0.3f + squash - idle * 0.05f);
+            float breath = Mathf.Sin(clock * Mathf.PI * 2f * 0.24f);
 
             // ----- body: the hips ride over wherever the board has been posed -----
             Vector3 boardShift = Posed(feetRest) - feetRest;
             float noseUp = (poseR * Vector3.forward).y;   // + when the nose is up (manual, 5-0 ...)
-            float hipY = Mathf.Lerp(HipStand, HipCrouch, c) + grabLift * 0.25f + feetLift * 0.35f + boardShift.y * 0.8f;
-            float hipZ = Mathf.Clamp(-noseUp * 0.42f, -0.2f, 0.2f) + boardShift.z * 0.5f;
-            hips.localPosition = new Vector3(bodyLean * 0.07f - c * 0.05f - grabBlend * 0.05f + boardShift.x * 0.6f, hipY, hipZ);
-            hips.localRotation = Quaternion.Euler(0f, 0f, -bodyLean * 10f);
-            float bend = c * 22f + grabBlend * 28f;
-            spine.localRotation = Quaternion.Euler(0f, 0f, -bend);
-            head.localRotation = Quaternion.Euler(0f, look, bend * 0.6f);
+            float hipY = Mathf.Lerp(hipStand, hipCrouch, c) + grabLift * 0.25f + feetLift * 0.35f + boardShift.y * 0.8f + breath * 0.002f;
+            float hipZ = Mathf.Clamp(-noseUp * 0.42f, -0.2f, 0.2f) + boardShift.z * 0.5f + turn * 0.07f;
+            float hipX = bodyLean * 0.07f - c * 0.06f - grabBlend * 0.05f + boardShift.x * 0.6f - 0.02f + turn * 0.03f;
+            hips.localPosition = new Vector3(hipX, hipY, hipZ);
+            float hipYaw = -turn * 38f - slideR * 0.3f;
+            hips.localRotation = Quaternion.Euler(0f, hipYaw, -bodyLean * 10f);
+            float bend = c * 22f + grabBlend * 28f + 4f;
+            float spineYaw = -turn * 12f + spinTwist * 0.4f, chestYaw = -turn * 8f + spinTwist * 0.6f - slideR * 0.15f;
+            spine.localRotation = Quaternion.Euler(0f, spineYaw, -bend * 0.6f);
+            chest.localRotation = Quaternion.Euler(0f, chestYaw, -bend * 0.4f - breath * 1.1f);
+            float headYaw = Mathf.Clamp(look_ - hipYaw - spineYaw - chestYaw + spinTwist * 0.6f, -85f, 85f);
+            float headPitch = bend * 0.6f;
+            if (idle > 0.001f)
+            {
+                headYaw += idle * (Mathf.PerlinNoise(clock * 0.25f, 3.1f) - 0.5f) * 80f;
+                headPitch += idle * (Mathf.PerlinNoise(7.3f, clock * 0.21f) - 0.5f) * 22f;
+            }
+            head.localRotation = Quaternion.Euler(0f, headYaw, headPitch);
 
             Vector3 rideRight = transform.right, rideFwd = transform.forward, rideUp = transform.up;
 
             // legs
-            Vector3 hipF = hips.TransformPoint(new Vector3(0f, -0.05f, 0.1f));
-            Vector3 hipB = hips.TransformPoint(new Vector3(0f, -0.05f, -0.1f));
-            Vector3 ankF = transform.TransformPoint(front + Vector3.up * AnkleUp);
-            Vector3 ankB = transform.TransformPoint(back + Vector3.up * AnkleUp);
-            SolveLimb(thighF, shinF, hipF, ankF, ThighLen, ShinLen, rideRight + rideFwd * 0.35f);
-            SolveLimb(thighB, shinB, hipB, ankB, ThighLen, ShinLen, rideRight - rideFwd * 0.35f);
-            Quaternion feetRot = transform.rotation * poseQ * leanQ;
-            footF.SetPositionAndRotation(ankF, feetRot * Quaternion.Euler(0f, -8f, 0f));
-            footB.SetPositionAndRotation(ankB, feetRot * Quaternion.Euler(0f, 8f, 0f));
+            Quaternion rootRot = transform.rotation;
+            Quaternion frontRot = rootRot * feetRot * Quaternion.Euler(0f, frontYaw, 0f);
+            Quaternion backRot = Quaternion.Slerp(rootRot * feetRot * Quaternion.Euler(0f, backYaw, 0f),
+                rootRot * Quaternion.Euler(0f, backYaw, 0f), backGround);
+            Vector3 backUp = Vector3.Slerp(boardUp, Vector3.up, backGround);
+            PoseLegs(transform.TransformPoint(front + boardUp * dims.Ankle), frontRot,
+                transform.TransformPoint(back + backUp * dims.Ankle), backRot, rideRight, rideFwd);
 
-            // arms: relaxed, out for balance, or reaching for a grab
-            Vector3 shF = spine.TransformPoint(new Vector3(0f, 0.46f, 0.21f));
-            Vector3 shB = spine.TransformPoint(new Vector3(0f, 0.46f, -0.21f));
-            Vector3 handF = Vector3.Lerp(hips.TransformPoint(new Vector3(0.12f, 0.05f, 0.36f)), spine.TransformPoint(new Vector3(0.05f, 0.35f, 0.78f)), arms);
-            Vector3 handB = Vector3.Lerp(hips.TransformPoint(new Vector3(0.06f, -0.02f, -0.36f)), spine.TransformPoint(new Vector3(0.02f, 0.3f, -0.78f)), arms);
+            // arms: relaxed, out for balance, swinging with a push, or reaching for a grab
+            Vector3 shF = chest.TransformPoint(0f, dims.ShoulderY - dims.ChestY, dims.ShoulderHalf);
+            Vector3 shB = chest.TransformPoint(0f, dims.ShoulderY - dims.ChestY, -dims.ShoulderHalf);
+            float side = dims.HipHalf + 0.13f * dims.K;
+            Vector3 relaxF = hips.TransformPoint(new Vector3(0.1f, -0.05f * dims.K, side));
+            Vector3 relaxB = hips.TransformPoint(new Vector3(0.05f, -0.08f * dims.K, -side));
+            Vector3 balF = chest.TransformPoint(new Vector3(0.05f, 0.12f * dims.K, 0.76f * dims.K));
+            Vector3 balB = chest.TransformPoint(new Vector3(0.02f, 0.08f * dims.K, -0.76f * dims.K));
+            Vector3 handFt = Vector3.Lerp(relaxF, balF, arms);
+            Vector3 handBt = Vector3.Lerp(relaxB, balB, arms);
+            // counterbalance the lean, and swing the back arm forward as the leg sweeps back
+            Vector3 counter = -rideRight * (bodyLean * 0.07f);
+            handFt += counter - rideFwd * (armSwing * 0.12f) + rideRight * (armSwing * 0.05f);
+            handBt += counter + rideFwd * (armSwing * 0.3f) + rideRight * (armSwing * 0.12f) + rideUp * (armSwing * 0.08f);
+            handFt += rideUp * (Mathf.Sin(clock * 1.7f) * 0.01f * (1f - arms));
             if (grabBlend > 0.001f)
             {
-                Vector3 g = BoardPivot.TransformPoint(GrabPoint(grab));
-                if (BackHandGrab(grab)) handB = Vector3.Lerp(handB, g, grabBlend);
-                else handF = Vector3.Lerp(handF, g, grabBlend);
+                Vector3 g = transform.TransformPoint(boardPos + boardRot * GrabPoint(grab));
+                if (BackHandGrab(grab)) handBt = Vector3.Lerp(handBt, g, grabBlend);
+                else handFt = Vector3.Lerp(handFt, g, grabBlend);
             }
-            SolveLimb(upperF, foreF, shF, handF, UpperArmLen, ForeArmLen + 0.05f, -rideRight * 0.4f + rideFwd * 0.6f - rideUp * 0.3f);
-            SolveLimb(upperB, foreB, shB, handB, UpperArmLen, ForeArmLen + 0.05f, -rideRight * 0.4f - rideFwd * 0.6f - rideUp * 0.3f);
+            PoseArms(shF, handFt, shB, handBt, rideRight, rideFwd, rideUp, grabBlend > 0.5f ? grab : 0, Mathf.Max(arms, grabBlend));
+
+            PoseHair(dt, s.WheelSpeed);
+            CopyPose();
+        }
+
+        void SpinWheels(float dt, float physicalLean)
+        {
+            if (board == null) return;
+            float r = Wardrobe.WheelRadius[look.WheelSize];
+            wheelAngle = Mathf.Repeat(wheelAngle + wheelSpeed / r * Mathf.Rad2Deg * dt, 360f);
+            Quaternion spin = Quaternion.Euler(wheelAngle, 0f, 0f);
+            foreach (Transform w in board.Wheels) w.localRotation = spin;
+            board.TruckF.localRotation = Quaternion.Euler(0f, physicalLean * 9f, 0f);
+            board.TruckB.localRotation = Quaternion.Euler(0f, -physicalLean * 9f, 0f);
+        }
+
+        // The board's rider-space pose onto the real board (mirrored for goofy: the deck is symmetric).
+        void SetBoard(Vector3 pos, Quaternion rot)
+        {
+            if (Goofy)
+            {
+                pos.x = -pos.x;
+                rot = new Quaternion(rot.x, -rot.y, -rot.z, rot.w);
+            }
+            BoardPivot.localPosition = pos;
+            BoardPivot.localRotation = rot;
+        }
+
+        void PoseLegs(Vector3 ankF, Quaternion rotF, Vector3 ankB, Quaternion rotB, Vector3 rideRight, Vector3 rideFwd)
+        {
+            Vector3 hipF = hips.TransformPoint(new Vector3(0f, -dims.HipsUp, dims.HipHalf));
+            Vector3 hipB = hips.TransformPoint(new Vector3(0f, -dims.HipsUp, -dims.HipHalf));
+            SolveLimb(thighF, shinF, hipF, ankF, dims.Thigh, dims.Shin, rideRight + rideFwd * 0.35f);
+            SolveLimb(thighB, shinB, hipB, ankB, dims.Thigh, dims.Shin, rideRight - rideFwd * 0.35f);
+            // the IK may not reach: keep each foot on the end of its shin
+            footF.SetPositionAndRotation(shinF.TransformPoint(0f, -dims.Shin, 0f), rotF);
+            footB.SetPositionAndRotation(shinB.TransformPoint(0f, -dims.Shin, 0f), rotB);
+        }
+
+        // out = 0: arms hang, elbows pointing back; 1: held out along the board, elbows out and back
+        void PoseArms(Vector3 shF, Vector3 tF, Vector3 shB, Vector3 tB, Vector3 rideRight, Vector3 rideFwd, Vector3 rideUp, int grabbing,
+            float out_)
+        {
+            float reach = dims.ForeArm;
+            float wide = Mathf.Lerp(0.15f, 0.6f, out_);
+            Vector3 hint = -rideRight * Mathf.Lerp(0.8f, 0.4f, out_) - rideUp * 0.3f;
+            SolveLimb(upperF, foreF, shF, tF, dims.UpperArm, reach, hint + rideFwd * wide);
+            SolveLimb(upperB, foreB, shB, tB, dims.UpperArm, reach, hint - rideFwd * wide);
+            // wrists relaxed, a little cocked back; gripping the board, flexed toward it
+            float flexF = grabbing > 0 && !BackHandGrab(grabbing) ? 25f : 8f;
+            float flexB = grabbing > 0 && BackHandGrab(grabbing) ? 25f : 8f;
+            handF.SetPositionAndRotation(foreF.TransformPoint(0f, -reach, 0f), foreF.rotation * Quaternion.Euler(0f, 0f, -flexF));
+            handB.SetPositionAndRotation(foreB.TransformPoint(0f, -reach, 0f), foreB.rotation * Quaternion.Euler(0f, 0f, -flexB));
+        }
+
+        // A ponytail or long hair swings on a damped spring, worked out relative to the rig so riding along
+        // doesn't blow it back; speed adds a little breeze.
+        void PoseHair(float dt, float speed)
+        {
+            Vector3 anchor = transform.InverseTransformPoint(hair.position);
+            Quaternion headL = Quaternion.Inverse(transform.rotation) * head.rotation;
+            Vector3 rest = headL * hairRest;
+            Vector3 want = (rest + Vector3.down * 0.7f + Vector3.back * (Mathf.Clamp(speed, -10f, 10f) * 0.03f)).normalized;
+            const float len = 0.2f;
+            if (hairSnap || dt <= 0f)
+            {
+                hairTip = anchor + want * len;
+                hairVel = Vector3.zero;
+                hairSnap = false;
+            }
+            else
+            {
+                float h = Mathf.Min(dt, 0.05f);
+                hairVel += ((anchor + want * len - hairTip) * 90f - hairVel * 9f) * h;
+                hairTip += hairVel * h;
+                Vector3 d = hairTip - anchor;
+                if (d.sqrMagnitude < 1e-6f) d = want;
+                // keep it on its length, and from swinging round through the head
+                d = Vector3.RotateTowards(rest, d.normalized, 70f * Mathf.Deg2Rad, 0f);
+                hairTip = anchor + d * len;
+            }
+            Quaternion swing = Quaternion.FromToRotation(rest, (hairTip - anchor).normalized);
+            hair.rotation = transform.rotation * swing * headL;
+        }
+
+        // Customising: standing on the ground beside the board, which is up on its tail in the front hand,
+        // graphic facing out; breathing, shifting weight, looking around.
+        void AnimateShowroom(float dt, float k)
+        {
+            transform.localPosition = Vector3.zero;
+            transform.localRotation = Quaternion.identity;
+            slideYaw = 0f;
+            flipping = false;
+            grabBlend = 0f;
+            idle = 1f;
+            wheelSpeed = 0f;
+            SpinWheels(0f, 0f);
+            float breath = Mathf.Sin(clock * Mathf.PI * 2f * 0.24f);
+            float sway = Mathf.Sin(clock * 0.55f) * 0.5f + Mathf.Sin(clock * 0.21f) * 0.5f;
+
+            // the board on its tail beside the front leg, leaning in, bottom toward the viewer
+            Quaternion boardRot = Quaternion.AngleAxis(-14f, Vector3.right) * Quaternion.LookRotation(Vector3.up, Vector3.left);
+            Vector3 tail = new Vector3(0f, BoardBuilder.DeckBottom + BoardBuilder.Kick(BoardBuilder.DeckHalfL), -BoardBuilder.DeckHalfL);
+            Vector3 boardPos = new Vector3(0.05f, 0f, 0.37f * dims.K);
+            boardPos.y = 0.004f - (boardRot * tail).y;
+            SetBoard(boardPos, boardRot);
+
+            // feet a little apart and turned out, weight drifting from one to the other
+            Vector3 fF = new Vector3(-0.01f, 0f, 0.11f * dims.K), fB = new Vector3(-0.01f, 0f, -0.11f * dims.K);
+            float hipY = dims.Ankle + dims.LegLength * 0.985f + dims.HipsUp + breath * 0.002f - Mathf.Abs(sway) * 0.006f;
+            hips.localPosition = new Vector3(-0.01f, hipY, sway * 0.02f);
+            hips.localRotation = Quaternion.Euler(0f, sway * 4f, sway * 3f);
+            spine.localRotation = Quaternion.Euler(0f, 0f, 2f);
+            chest.localRotation = Quaternion.Euler(0f, -sway * 3f, 1f - breath * 1.2f);
+            float headYaw = (Mathf.PerlinNoise(clock * 0.2f, 1.7f) - 0.5f) * 50f;
+            float headPitch = (Mathf.PerlinNoise(5.1f, clock * 0.17f) - 0.5f) * 14f - sway * 3f;
+            head.localRotation = Quaternion.Euler(0f, headYaw, headPitch);
+
+            Vector3 rideRight = transform.right, rideFwd = transform.forward, rideUp = transform.up;
+            Quaternion rootRot = transform.rotation;
+            PoseLegs(transform.TransformPoint(fF + Vector3.up * dims.Ankle), rootRot * Quaternion.Euler(0f, -12f, 0f),
+                transform.TransformPoint(fB + Vector3.up * dims.Ankle), rootRot * Quaternion.Euler(0f, 12f, 0f), rideRight, rideFwd);
+
+            Vector3 shF = chest.TransformPoint(0f, dims.ShoulderY - dims.ChestY, dims.ShoulderHalf);
+            Vector3 shB = chest.TransformPoint(0f, dims.ShoulderY - dims.ChestY, -dims.ShoulderHalf);
+            Vector3 nose = boardPos + boardRot * new Vector3(0f, BoardBuilder.DeckBottom + BoardBuilder.DeckThick, BoardBuilder.DeckHalfL - 0.02f);
+            Vector3 handFt = transform.TransformPoint(nose + new Vector3(0.0f, 0.075f, -0.01f));
+            Vector3 handBt = hips.TransformPoint(new Vector3(0.03f, -0.12f * dims.K, -(dims.HipHalf + 0.13f * dims.K)));
+            PoseArms(shF, handFt, shB, handBt, rideRight, rideFwd, rideUp, 4, 0f);
+            PoseHair(dt, 0f);
+            CopyPose();
         }
 
         /// <summary>
         /// The board's angle on the rail for each grind, as a rotation about the point that's on the rail.
-        /// <paramref name="s"/> is the side we came from (+1 toe side): smiths and crooked grinds hang toward it,
-        /// feebles and overcrooks away from it. Nose/tail slides shift the whole rig so that end is on the rail.
+        /// <paramref name="s"/> is the side we came from (+1 toe side, rider space): smiths and crooked grinds hang
+        /// toward it, feebles and overcrooks away from it. Nose/tail slides shift the whole rig so that end is on the rail.
         /// </summary>
         static void GrindPose(GrindId g, int s, out Quaternion r, out Vector3 pivot, out Vector3 offset)
         {
@@ -563,7 +791,7 @@ namespace FlickCity
         // Put the underside of the deck at z on the rail, tipped by pitch (+ = nose down).
         static void EndOnRail(float z, float pitch, out Quaternion r, out Vector3 pivot, out Vector3 offset)
         {
-            pivot = new Vector3(0f, UnderY(z), z);
+            pivot = new Vector3(0f, BoardBuilder.UnderY(z), z);
             r = Quaternion.Euler(pitch, 0f, 0f);
             offset = new Vector3(0f, SlideSink - pivot.y, -z);
         }
@@ -618,7 +846,7 @@ namespace FlickCity
             lower.SetPositionAndRotation(mid, Aim(end - mid, bend));
         }
 
-        // Limb meshes hang along local -Y, so point -Y down the bone.
+        // Limbs hang along local -Y, so point -Y down the bone.
         static Quaternion Aim(Vector3 bone, Vector3 front)
         {
             Vector3 down = bone.normalized;
