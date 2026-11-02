@@ -4,15 +4,38 @@ An open-world skateboarding game for Android, made with **Unity 6**, that plays
 and looks like the console skate games: a trick stick you **pull back and
 flick**, physics-based riding, a low board cam with a wide, slightly fisheye
 lens, a sunny city under a cloudy blue sky, a bare HUD with the trick line low
-in the middle, and ragdoll bails.
+in the middle, and ragdoll bails. Skate as a real person, in Flick City or in
+**World Spots**, a second map of famous street spots from San Francisco, LA,
+Barcelona, London, the East Coast and Israel. A menu opens the game and pauses
+it.
 
-Everything is our own: the code, the city, the skater, the sounds (generated in
-code), and the name. No content from EA's *Skate* games or any other game is
-used. "Flick City" is a working title, so rename it if you like (see
-`ProjectSetup.cs`).
+Everything is our own (the code, the cities, the code-built skater, the sounds
+generated in code, and the name), except the four real people, who are
+**Microsoft Rocketbox** avatars (MIT licence, see
+`Assets/Game/Resources/Skaters/ROCKETBOX_LICENSE.txt`). No content from EA's
+*Skate* games or any other game is used. The real-world spots are built from
+memory of their layout, without their artworks. "Flick City" is a working title,
+so rename it if you like (see `ProjectSetup.cs`).
 
 ## What's in it
 
+- **Menu**: the title screen when the game starts and the pause menu after
+  (**MENU** button, `Esc`, controller Start). Skate / Resume, **Map** (Flick
+  City or World Spots), **Spots** (start at any spot on the map), **Skater**,
+  **Settings** (graphics, camera, sound), **How to play**, Quit. The camera
+  circles the skater behind it.
+- **World Spots**: a second map, one famous spot per block, with the waterfront
+  along the north edge:
+  - San Francisco: **EMB** (the brick plaza, its steps and the fountain of
+    concrete tubes), **Pier 7** ledges, **Hubba Hideout**, **Wallenberg 4**.
+  - Los Angeles: **Hollywood High 16** with its rail, **El Toro 20**, the
+    **Carlsbad gap**.
+  - **MACBA** (Barcelona: the long marble ledge, three stairs, a bump to bar)
+    and the **Southbank undercroft** (London: banks, pillars, graffiti).
+  - **Love Park** (Philadelphia) and the **Brooklyn Banks** (NYC).
+  - Israel: the **Tel Aviv Museum of Art** plaza, **Rabin Square**, the **Tel
+    Aviv Port** boardwalk's wooden dunes, **Safra Square** (Jerusalem stone and
+    palms) and the **Hayarkon** skatepark.
 - **Open city**: a 4 × 4 grid of blocks with streets, curbs and benches
   everywhere. Plus a **skatepark** (vert ramp, quarter pipes, funbox, rails,
   kickers), a **plaza** (7-stair set, handrails, hubba ledge, drop ledges), a
@@ -64,6 +87,13 @@ used. "Flick City" is a working title, so rename it if you like (see
 - **Quarter pipes**: ride straight up and you launch, turn around on the way,
   and land back down the ramp.
 - **Ragdoll bails** with a slam score.
+- **Real people**: by default you skate as one of four real people (photo
+  textured skin, hair and clothes, normal-mapped): jacket and cargos, black tee
+  and jeans, hoodie and shorts, or grey tee and jeans. They follow the same
+  riding animation as the built skater below, sized to their own proportions
+  (hands and feet reach for the same spots with IK), fingers relaxed, and they
+  ragdoll in bails. Pick one under **Skater → Rider → Person**, with your height
+  and stance; "Build your own" brings back the built skater and all its options.
 - **Your own skater**: a modelled person (one smooth skinned body with a face,
   eyes, hair and clothes) who rides like a real skater: knees bent with the
   hips back over the heels, front foot angled over the front bolts, shoulders
@@ -74,7 +104,7 @@ used. "Flick City" is a working title, so rename it if you like (see
   back foot on the tail and the front foot mid-board when you wind up an
   ollie, sways to keep balance and soaks up the road buzz through the legs.
   Steps off the board to wait when you stop, breathes, looks around and into
-  turns, and a ponytail or long hair swings. Tap **Skater** to change it (the
+  turns, and a ponytail or long hair swings. Open **Menu → Skater** to change it (the
   Skater screen has a shallow depth of field, like a portrait lens):
   - **Rider**: male or female, height, build, skin tone, eye colour, 8 hair
     styles, hair colour, facial hair, and **stance: regular or goofy** (goofy
@@ -87,7 +117,7 @@ used. "Flick City" is a working title, so rename it if you like (see
     bushings, wheel colour and wheel size.
   The choices are saved on the phone.
 - **Combos**: trick points × number of tricks. Roll away to bank them.
-- **Spots**: jump to the skatepark, plaza, school, ditch, parking lot,
+- **Spots**: jump to any spot from the menu: in Flick City the skatepark, plaza, school, ditch, parking lot,
   warehouse or hilltop.
 
 ## Opening the project
@@ -108,9 +138,10 @@ something, change the scripts in `Assets/Game/Scripts` (or ask Claude to).
 
 ## Building the APK
 
-In Unity: **Flick City → Build Android APK**. The file is written to
-`Builds/Skate3.apk`. Copy it to the phone and open it (Android asks you to
-allow installing apps from that source the first time).
+In Unity: **Flick City → Build Android APK**. The file is named after the
+version (`Builds/Skate v0.6.apk` for 0.6, set in `ProjectSetup.cs`), so older
+builds are kept. Copy it to the phone and open it (Android asks you to allow
+installing apps from that source the first time).
 
 With the phone plugged in by USB and **USB debugging** on, use
 **Flick City → Build And Run On Phone (USB)** to install and start it in one go.
@@ -134,7 +165,8 @@ From the command line:
 | Hold the stick in the air | Grab (see below) |
 | Quick flick out and back in the air | Late trick (see below) |
 | Hold the stick while grinding | Pick the grind or slide (see below) |
-| Top-right buttons | **Skater** (change your skater and board), **Gfx** (high or low graphics), **Spot** (next spot), **Cam** (low or high camera), **Reset**, **?** (help) |
+| Top-right buttons | **Menu** (maps, spots, skater, settings, help), **Reset**, **Cam** (low or high camera) |
+| In the menu | Tap what you want. Settings: tap to switch. |
 | In the Skater screen | Tap the arrows (or the value) to change something, drag the right side to turn the skater, **Random**, **Done** |
 
 ### PC (for testing)
@@ -151,12 +183,14 @@ From the command line:
 | hold `Ctrl` + trick key | Nollie version |
 | `Z` / `X` | Manual / nose manual |
 | `E` `Q` `Shift` `F` | Indy, melon, tail grab, nose grab |
+| `Esc` | Menu (in it: arrows choose, `Enter` selects, left/right change a setting, `Esc` back) |
 | `R` `T` `C` `F2` `H` | Reset, next spot, camera, graphics, help |
 | `Tab` | Skater screen (in it: arrows choose and change, `Q`/`E` tabs, `R` random, `A`/`D` turn, `Esc` done) |
 
 A game controller works too: left stick steers, right stick is the trick
-stick, A pushes, B brakes, triggers grab, Y switches camera, LB opens the
-Skater screen (d-pad chooses and changes, bumpers switch tabs, B is done).
+stick, A pushes, B brakes, triggers grab, Y switches camera, Start opens the
+menu (d-pad chooses, A selects, B back), LB opens the Skater screen (d-pad
+chooses and changes, bumpers switch tabs, B is done).
 
 ### Trick stick moves
 
@@ -199,24 +233,28 @@ you wobble and lose speed.
 ## Project layout
 
 ```
-Assets/Game/Scripts/Game     Game.cs (starts everything, lighting, graphics settings), Hud.cs, SkateCamera.cs,
-                             PostFX.cs (the URP post-processing volume), CustomizeMenu.cs (Skater screen)
+Assets/Game/Scripts/Game     Game.cs (starts everything, maps, lighting, graphics settings), Hud.cs, SkateCamera.cs,
+                             PostFX.cs (the URP post-processing volume), CustomizeMenu.cs (Skater screen),
+                             GameMenu.cs (title and pause menu), Ui.cs (the HUD's and menu's text and boxes)
 Assets/Game/Scripts/Skater   Skater.cs (physics and tricks), SkaterRig.cs (posing body and board),
                              SkaterLook.cs (the player's choices and the wardrobe lists),
                              BodyBuilder.cs (the skinned body, face, hair, hats, clothes, shoes),
+                             HumanBody.cs (a real person, posed from the rig's skeleton),
                              BoardBuilder.cs (deck, graphics, grip, trucks, wheels), MeshKit.cs,
                              FlickStick.cs (trick stick), TrickBook.cs (tricks, grinds, grabs),
                              ScoreKeeper.cs,
                              Ragdoll.cs, SkateAudio.cs
 Assets/Game/Scripts/Input    RawInput.cs (touch/mouse/keyboard/controller), SkateControls.cs
-Assets/Game/Scripts/World    CityBuilder.cs (the city), Shapes.cs (ramps, boxes, rails),
+Assets/Game/Scripts/World    CityBuilder.cs (Flick City), WorldSpots.cs (the real-world spots), Shapes.cs (ramps, boxes, rails),
                              GrindRail.cs, Palette.cs (colours, surfaces, detail textures),
                              Sky.cs (the sky material, its cloud noise, the haze)
 Assets/Game/Shaders          FlickWorld.shader (city surfaces), FlickCharacter.shader (skin, hair,
-                             cloth and the board's graphics), FlickSky.shader (sky and clouds);
-                             all URP shaders
+                             cloth and the board's graphics), FlickHuman.shader (the real people),
+                             FlickSky.shader (sky and clouds); all URP shaders
+Assets/Game/Resources/Skaters the four real people (Rocketbox: model, 1024² textures, MIT licence)
 Assets/Game/Settings         the URP pipeline asset and its High/Low renderers (made by ProjectSetup)
-Assets/Game/Editor           ProjectSetup.cs (first-time setup, URP settings), BuildTools.cs (APK build)
+Assets/Game/Editor           ProjectSetup.cs (first-time setup, URP settings, version), BuildTools.cs (APK build),
+                             HumanImport.cs (import settings for the real people)
 ```
 
 Tuning values (push speed, gravity, pop height, spin speed ...) are at the top

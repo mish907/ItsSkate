@@ -35,6 +35,12 @@ namespace FlickCity
         public static readonly Color Water = new Color(0.27f, 0.47f, 0.62f);
         public static readonly Color Lamp = new Color(1.00f, 0.93f, 0.70f);
         public static readonly Color WarehouseWall = new Color(0.45f, 0.48f, 0.50f);
+        // the real-world spots
+        public static readonly Color BrickPaving = new Color(0.56f, 0.31f, 0.24f);
+        public static readonly Color Marble = new Color(0.86f, 0.86f, 0.84f);
+        public static readonly Color JerusalemStone = new Color(0.83f, 0.75f, 0.61f);
+        public static readonly Color MuseumWhite = new Color(0.90f, 0.90f, 0.88f);
+        public static readonly Color PalmLeaves = new Color(0.30f, 0.46f, 0.20f);
 
         public static readonly Color[] Buildings =
         {
@@ -130,6 +136,11 @@ namespace FlickCity
             Define(Window, Pattern.Windows, 1f / 6.4f, 0.75f, 0f, 0.6f);
             Define(Roof, Pattern.Concrete, 0.5f, 0.4f, 0.3f, 0.3f);
             Define(WarehouseWall, Pattern.Plaster, 0.5f, 0.3f, 0.18f, 0.3f, 0f, 0.6f);
+            Define(BrickPaving, Pattern.Brick, 1f / 0.6f, 0.7f, 0.2f, 0.3f, 0f, 0.2f);
+            Define(Marble, Pattern.Granite, 1f / 1.5f, 0.25f, 0.08f, 0.5f, 0.3f);
+            Define(JerusalemStone, Pattern.Slabs, 1f / 1.2f, 0.4f, 0.2f, 0.4f, 0.4f, 0.3f);
+            Define(MuseumWhite, Pattern.Plaster, 0.5f, 0.15f, 0.1f, 0.2f, 0f, 0.3f);
+            Define(PalmLeaves, Pattern.Leaves, 1f, 0.6f, 0f, 0.3f);
             foreach (Color c in Buildings) Define(c, Pattern.Plaster, 0.5f, 0.25f, 0.16f, 0.3f, 0f, 0.5f);
             foreach (Color c in Houses) Define(c, Pattern.Plaster, 0.5f, 0.25f, 0.16f, 0.3f, 0f, 0.4f);
         }

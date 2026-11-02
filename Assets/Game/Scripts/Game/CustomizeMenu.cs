@@ -109,16 +109,19 @@ namespace FlickCity
         void BuildRows()
         {
             Wardrobe.Swatch[] cols = Wardrobe.Colors;
+            // a real person comes as they are: the body, face and clothes rows are for building your own
+            Func<SkaterLook, bool> own = l => l.Person == 0;
             var rider = new List<Row>
             {
-                Pick("Body", Full, Wardrobe.Bodies, l => l.Body, (l, i) => l.Body = i),
+                Pick("Person", Full, Wardrobe.People, l => l.Person, (l, i) => l.Person = i),
+                Pick("Body", Full, Wardrobe.Bodies, l => l.Body, (l, i) => l.Body = i, own),
                 Pick("Height", Full, Wardrobe.Heights, l => l.Height, (l, i) => l.Height = i),
-                Pick("Build", Full, Wardrobe.Builds, l => l.Build, (l, i) => l.Build = i),
-                Colour("Skin", FHead, Wardrobe.SkinTones, l => l.Skin, (l, i) => l.Skin = i),
-                Colour("Eyes", FHead, Wardrobe.EyeColors, l => l.Eyes, (l, i) => l.Eyes = i),
-                Pick("Hair", FHead, Wardrobe.HairStyles, l => l.Hair, (l, i) => l.Hair = i),
-                Colour("Hair colour", FHead, Wardrobe.HairColors, l => l.HairColor, (l, i) => l.HairColor = i),
-                Pick("Facial hair", FHead, Wardrobe.FacialHair, l => l.FacialHair, (l, i) => l.FacialHair = i, l => !l.Female),
+                Pick("Build", Full, Wardrobe.Builds, l => l.Build, (l, i) => l.Build = i, own),
+                Colour("Skin", FHead, Wardrobe.SkinTones, l => l.Skin, (l, i) => l.Skin = i, own),
+                Colour("Eyes", FHead, Wardrobe.EyeColors, l => l.Eyes, (l, i) => l.Eyes = i, own),
+                Pick("Hair", FHead, Wardrobe.HairStyles, l => l.Hair, (l, i) => l.Hair = i, own),
+                Colour("Hair colour", FHead, Wardrobe.HairColors, l => l.HairColor, (l, i) => l.HairColor = i, own),
+                Pick("Facial hair", FHead, Wardrobe.FacialHair, l => l.FacialHair, (l, i) => l.FacialHair = i, l => l.Person == 0 && !l.Female),
                 new Row
                 {
                     Label = "Stance", Focus = Full, Count = Wardrobe.Stances.Length, Get = l => l.Stance, Set = (l, i) => l.Stance = i,
@@ -127,17 +130,17 @@ namespace FlickCity
             };
             var clothes = new List<Row>
             {
-                Pick("Headwear", FHead, Wardrobe.Headwear, l => l.Headwear, (l, i) => l.Headwear = i),
-                Colour("Hat colour", FHead, cols, l => l.HatColor, (l, i) => l.HatColor = i, l => l.Headwear != 0),
-                Pick("Top", FTop, Wardrobe.Tops, l => l.Top, (l, i) => l.Top = i),
-                Colour("Top colour", FTop, cols, l => l.TopColor, (l, i) => l.TopColor = i),
-                Colour("Trim colour", FTop, cols, l => l.TopAccent, (l, i) => l.TopAccent = i),
-                Pick("Bottoms", FLegs, Wardrobe.Bottoms, l => l.Bottom, (l, i) => l.Bottom = i),
-                Colour("Bottoms colour", FLegs, cols, l => l.BottomColor, (l, i) => l.BottomColor = i),
-                Colour("Socks", FShoes, cols, l => l.Socks, (l, i) => l.Socks = i, l => l.Bottom == 3),
-                Pick("Shoes", FShoes, Wardrobe.Shoes, l => l.Shoes, (l, i) => l.Shoes = i),
-                Colour("Shoe colour", FShoes, cols, l => l.ShoeColor, (l, i) => l.ShoeColor = i),
-                Colour("Soles", FShoes, Wardrobe.Soles, l => l.Sole, (l, i) => l.Sole = i),
+                Pick("Headwear", FHead, Wardrobe.Headwear, l => l.Headwear, (l, i) => l.Headwear = i, own),
+                Colour("Hat colour", FHead, cols, l => l.HatColor, (l, i) => l.HatColor = i, l => l.Person == 0 && l.Headwear != 0),
+                Pick("Top", FTop, Wardrobe.Tops, l => l.Top, (l, i) => l.Top = i, own),
+                Colour("Top colour", FTop, cols, l => l.TopColor, (l, i) => l.TopColor = i, own),
+                Colour("Trim colour", FTop, cols, l => l.TopAccent, (l, i) => l.TopAccent = i, own),
+                Pick("Bottoms", FLegs, Wardrobe.Bottoms, l => l.Bottom, (l, i) => l.Bottom = i, own),
+                Colour("Bottoms colour", FLegs, cols, l => l.BottomColor, (l, i) => l.BottomColor = i, own),
+                Colour("Socks", FShoes, cols, l => l.Socks, (l, i) => l.Socks = i, l => l.Person == 0 && l.Bottom == 3),
+                Pick("Shoes", FShoes, Wardrobe.Shoes, l => l.Shoes, (l, i) => l.Shoes = i, own),
+                Colour("Shoe colour", FShoes, cols, l => l.ShoeColor, (l, i) => l.ShoeColor = i, own),
+                Colour("Soles", FShoes, Wardrobe.Soles, l => l.Sole, (l, i) => l.Sole = i, own),
             };
             var board = new List<Row>
             {
@@ -161,6 +164,12 @@ namespace FlickCity
             foreach (Row r in tabs[tab])
                 if (r.Shown == null || r.Shown(look)) rows.Add(r);
             selected = Mathf.Clamp(selected, 0, rows.Count - 1);
+        }
+
+        // moves the selection up or down the rows, round the ends (a tab can be empty for a real person)
+        void Step(int d)
+        {
+            if (rows.Count > 0) selected = (selected + d + rows.Count) % rows.Count;
         }
 
         void SelectTab(int t)
@@ -265,8 +274,8 @@ namespace FlickCity
             if (RawInput.HasKeyboard)
             {
                 if (RawInput.Pressed(Key2.Escape) || RawInput.Pressed(Key2.Tab) || RawInput.Pressed(Key2.Enter)) { Close(); return; }
-                if (RawInput.Pressed(Key2.Up)) selected = (selected - 1 + rows.Count) % rows.Count;
-                if (RawInput.Pressed(Key2.Down)) selected = (selected + 1) % rows.Count;
+                if (RawInput.Pressed(Key2.Up)) Step(-1);
+                if (RawInput.Pressed(Key2.Down)) Step(1);
                 if (RawInput.Pressed(Key2.Left)) Change(selected, -1);
                 if (RawInput.Pressed(Key2.Right)) Change(selected, 1);
                 if (RawInput.Pressed(Key2.Q)) SelectTab(tab - 1);
@@ -280,8 +289,8 @@ namespace FlickCity
             if (p.Present)
             {
                 if (p.Cancel) { Close(); return; }
-                if (p.PadUp) selected = (selected - 1 + rows.Count) % rows.Count;
-                if (p.PadDown) selected = (selected + 1) % rows.Count;
+                if (p.PadUp) Step(-1);
+                if (p.PadDown) Step(1);
                 if (p.PadLeft) Change(selected, -1);
                 if (p.PadRight || p.Confirm) Change(selected, 1);
                 if (p.PrevTab) SelectTab(tab - 1);
@@ -433,6 +442,17 @@ namespace FlickCity
                     Text(new Rect(chip.xMax + u * 0.15f, mid.y, mid.xMax - chip.xMax - u * 0.2f, mid.height), name, value, Color.white);
                 }
                 else Text(mid, name, value, Color.white);
+            }
+            if (rows.Count == 0 && rowAll.Count > 0)
+            {
+                Rect note = rowAll[0];
+                note.height *= 3f;
+                small.wordWrap = true;
+                small.alignment = TextAnchor.UpperLeft;
+                Text(note, "This skater wears their own clothes.\nPick \"Build your own\" under Person (Rider) to dress your own.",
+                    small, new Color(1f, 1f, 1f, 0.75f));
+                small.wordWrap = false;
+                small.alignment = TextAnchor.LowerRight;
             }
 
             Fill(randomRect, new Color(1f, 1f, 1f, 0.14f));

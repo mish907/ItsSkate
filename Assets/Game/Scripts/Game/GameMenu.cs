@@ -1,0 +1,301 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace FlickCity
+{
+    /// <summary>
+    /// The menu: the title screen when the game starts and the pause menu after. A list down the left in the HUD's
+    /// condensed capitals over a dark fade, the skater framed on the right while the camera circles them.
+    /// Main: skate (or resume), the map, its spots, the Skater screen, settings, how to play, quit. Map: Flick City
+    /// or World Spots. Spots: every spot on the map. Settings: graphics, camera, sound.
+    /// Taps and clicks are read directly (like the Skater screen), so it works with a finger, a mouse, the keyboard
+    /// (arrows, Enter, Esc) or a controller (d-pad, A, B).
+    /// </summary>
+    public class GameMenu : MonoBehaviour
+    {
+        enum Page { Main, Maps, Spots, Settings }
+
+        struct Item
+        {
+            public string Label, Value;
+            public Action<int> Act;   // 0 = choose it, ±1 = change its value left / right
+        }
+
+        public bool Visible { get; private set; }
+
+        Game game;
+        Page page;
+        int selected, openedFrame;
+        float shown;
+        readonly List<Item> items = new List<Item>();
+        readonly List<Rect> rects = new List<Rect>();
+        readonly List<TouchPoint> touches = new List<TouchPoint>();
+        Vector2 lastMouse;
+        GUIStyle title, item, value, small;
+        int styledFor = -1;
+
+        static readonly string[] PageNames = { "", "MAP", "SPOTS", "SETTINGS" };
+
+        public void Init(Game g) => game = g;
+
+        public void Open()
+        {
+            Visible = true;
+            openedFrame = Time.frameCount;
+            shown = 0f;
+            Go(Page.Main);
+        }
+
+        public void Close() => Visible = false;
+
+        void Go(Page p)
+        {
+            page = p;
+            selected = 0;
+            Build();
+            // on the spot list, start at the spot you're at
+            if (p == Page.Spots) selected = Mathf.Clamp(game.SpotIndex, 0, items.Count - 1);
+        }
+
+        void Add(string label, string val, Action<int> act) => items.Add(new Item { Label = label, Value = val, Act = act });
+
+        // a spot's name without its city ("EMB · SF" → "EMB"), to fit beside a label
+        static string Short(string spot)
+        {
+            int dot = spot.IndexOf(" · ", StringComparison.Ordinal);
+            return (dot > 0 ? spot.Substring(0, dot) : spot).ToUpperInvariant();
+        }
+
+        void Build()
+        {
+            items.Clear();
+            switch (page)
+            {
+                case Page.Main:
+                    Add(game.Started ? "RESUME" : "SKATE", null, d => { if (d == 0) game.Resume(); });
+                    Add("MAP", Game.MapNames[game.Map].ToUpperInvariant(), d =>
+                    {
+                        if (d == 0) Go(Page.Maps);
+                        else
+                        {
+                            game.LoadMap((game.Map + d + Game.MapNames.Length) % Game.MapNames.Length);
+                            Build();
+                        }
+                    });
+                    Add("SPOTS", Short(game.Spots[game.SpotIndex].Name), d => { if (d == 0) Go(Page.Spots); });
+                    Add("SKATER", null, d => { if (d == 0) game.OpenSkaterFromMenu(); });
+                    Add("SETTINGS", null, d => { if (d == 0) Go(Page.Settings); });
+                    Add("HOW TO PLAY", null, d => { if (d == 0) game.OpenHelpFromMenu(); });
+                    Add("QUIT", null, d => { if (d == 0) game.Quit(); });
+                    break;
+                case Page.Maps:
+                    for (int i = 0; i < Game.MapNames.Length; i++)
+                    {
+                        int m = i;
+                        Add(Game.MapNames[i].ToUpperInvariant(), m == game.Map ? "HERE" : null, d =>
+                        {
+                            if (d != 0) return;
+                            game.LoadMap(m);
+                            Go(Page.Main);
+                        });
+                    }
+                    Add("BACK", null, d => { if (d == 0) Go(Page.Main); });
+                    break;
+                case Page.Spots:
+                    for (int i = 0; i < game.Spots.Count; i++)
+                    {
+                        int s = i;
+                        Add(game.Spots[i].Name.ToUpperInvariant(), null, d => { if (d == 0) game.GoToSpot(s); });
+                    }
+                    Add("BACK", null, d => { if (d == 0) Go(Page.Main); });
+                    break;
+                case Page.Settings:
+                    Add("GRAPHICS", game.HighGraphics ? "HIGH" : "LOW", d => { game.ToggleGraphics(); Build(); });
+                    Add("CAMERA", game.LowCamera ? "LOW" : "HIGH", d => { game.ToggleCamera(); Build(); });
+                    Add("SOUND", game.SoundOn ? "ON" : "OFF", d => { game.ToggleSound(); Build(); });
+                    Add("BACK", null, d => { if (d == 0) Go(Page.Main); });
+                    break;
+            }
+            selected = Mathf.Clamp(selected, 0, items.Count - 1);
+        }
+
+        void Back()
+        {
+            if (page != Page.Main) Go(Page.Main);
+            else if (game.Started) game.Resume();
+        }
+
+        void Act(int index, int d)
+        {
+            if (index < 0 || index >= items.Count) return;
+            selected = index;
+            items[index].Act(d);
+        }
+
+        void Step(int d)
+        {
+            if (items.Count > 0) selected = (selected + d + items.Count) % items.Count;
+        }
+
+        // ------------------------------------------------------------------ input
+
+        void Update()
+        {
+            if (!Visible) return;
+            shown += Time.unscaledDeltaTime;
+            if (Time.frameCount == openedFrame) return;   // the press that opened it
+            Layout();
+            int columns = Columns, perColumn = PerColumn;
+
+            RawInput.GetTouches(touches);
+            foreach (TouchPoint t in touches)
+                if (t.Began && Hit(new Vector2(t.Pos.x, Screen.height - t.Pos.y), out int i))
+                {
+                    Act(i, 0);
+                    return;
+                }
+            if (touches.Count == 0 && RawInput.HasMouse)
+            {
+                Vector2 m = RawInput.MousePosition;
+                Vector2 gui = new Vector2(m.x, Screen.height - m.y);
+                if ((m - lastMouse).sqrMagnitude > 4f && Hit(gui, out int hover)) selected = hover;
+                lastMouse = m;
+                if (RawInput.MouseDown(0) && Hit(gui, out int i))
+                {
+                    Act(i, 0);
+                    return;
+                }
+            }
+
+            if (RawInput.HasKeyboard)
+            {
+                if (RawInput.Pressed(Key2.Escape)) { Back(); return; }
+                if (RawInput.Pressed(Key2.Up)) Step(-1);
+                if (RawInput.Pressed(Key2.Down)) Step(1);
+                if (RawInput.Pressed(Key2.Left)) Side(-1, columns, perColumn);
+                if (RawInput.Pressed(Key2.Right)) Side(1, columns, perColumn);
+                if (RawInput.Pressed(Key2.Enter) || RawInput.Pressed(Key2.Space)) { Act(selected, 0); return; }
+            }
+            RawInput.PadState p = RawInput.Pad();
+            if (p.Present)
+            {
+                if (p.Cancel) { Back(); return; }
+                if (p.PadUp) Step(-1);
+                if (p.PadDown) Step(1);
+                if (p.PadLeft) Side(-1, columns, perColumn);
+                if (p.PadRight) Side(1, columns, perColumn);
+                if (p.Confirm) Act(selected, 0);
+            }
+        }
+
+        // left / right: change a setting's value, or move across the spot list's columns
+        void Side(int d, int columns, int perColumn)
+        {
+            if (columns > 1)
+            {
+                int c = Mathf.Clamp(selected / perColumn + d, 0, columns - 1);
+                selected = Mathf.Min(c * perColumn + selected % perColumn, items.Count - 1);
+            }
+            else if (items.Count > 0 && items[selected].Value != null) Act(selected, d);
+        }
+
+        bool Hit(Vector2 gui, out int index)
+        {
+            for (int i = 0; i < rects.Count && i < items.Count; i++)
+                if (rects[i].Contains(gui))
+                {
+                    index = i;
+                    return true;
+                }
+            index = -1;
+            return false;
+        }
+
+        // ------------------------------------------------------------------ drawing
+
+        int Columns => items.Count > 9 ? 2 : 1;
+        int PerColumn => Mathf.CeilToInt(items.Count / (float)Columns);
+        float RowHeight => Ui.Unit * (Columns > 1 ? 1.05f : 1.3f);
+
+        Rect Panel()
+        {
+            Rect safe = Ui.SafeRect();
+            float u = Ui.Unit;
+            float w = Mathf.Min(safe.width * (Columns > 1 ? 0.66f : 0.42f), u * (Columns > 1 ? 26f : 15f));
+            return new Rect(safe.x + u * 0.8f, safe.y, w, safe.height);
+        }
+
+        void Layout()
+        {
+            rects.Clear();
+            Rect panel = Panel();
+            float u = Ui.Unit, rowH = RowHeight;
+            int per = PerColumn;
+            float colW = panel.width / Columns;
+            float top = panel.y + u * 4.6f;
+            for (int i = 0; i < items.Count; i++)
+                rects.Add(new Rect(panel.x + colW * (i / per), top + rowH * (i % per), colW - u * 0.4f, rowH * 0.92f));
+        }
+
+        void EnsureStyles()
+        {
+            if (styledFor == Screen.height && title != null) return;
+            styledFor = Screen.height;
+            float u = Ui.Unit;
+            title = Ui.Style(Mathf.RoundToInt(u * 2.1f), TextAnchor.MiddleLeft, FontStyle.Bold);
+            item = Ui.Style(Mathf.RoundToInt(u * 0.95f), TextAnchor.MiddleLeft, FontStyle.Bold);
+            value = Ui.Style(Mathf.RoundToInt(u * 0.75f), TextAnchor.MiddleRight, FontStyle.Bold);
+            small = Ui.Style(Mathf.RoundToInt(u * 0.5f), TextAnchor.MiddleLeft, FontStyle.Bold);
+        }
+
+        void OnGUI()
+        {
+            if (!Visible) return;
+            EnsureStyles();
+            Layout();
+            float u = Ui.Unit;
+            Rect safe = Ui.SafeRect();
+            Rect panel = Panel();
+            float slide = 1f - Mathf.Pow(1f - Mathf.Clamp01(shown / 0.35f), 3f);
+            float dx = (slide - 1f) * u * 3f;
+
+            Ui.Shade(new Rect(0f, 0f, panel.xMax + u * 6f, Screen.height), 0.72f * slide);
+
+            // the game's name, and where in the menu you are
+            var head = new Rect(panel.x + dx, safe.y + u * 0.9f, panel.width, u * 2.2f);
+            Ui.Text(head, "FLICK CITY", title, new Color(1f, 1f, 1f, slide));
+            Ui.Fill(new Rect(panel.x + dx, head.yMax + u * 0.05f, u * 2.6f, u * 0.13f), Ui.Accent);
+            string sub = page == Page.Main ? Game.MapNames[game.Map].ToUpperInvariant() : PageNames[(int)page];
+            Ui.Text(new Rect(panel.x + dx + u * 2.9f, head.yMax - u * 0.25f, panel.width, u * 0.7f), sub, small, Ui.Accent);
+
+            bool items2 = Columns > 1;
+            GUIStyle itemStyle = item;
+            int keepSize = item.fontSize;
+            if (items2) item.fontSize = Mathf.RoundToInt(u * 0.68f);
+            for (int i = 0; i < items.Count && i < rects.Count; i++)
+            {
+                Rect r = rects[i];
+                r.x += dx;
+                bool on = i == selected;
+                if (on)
+                {
+                    Ui.Fill(new Rect(r.x - u * 0.35f, r.y + r.height * 0.18f, u * 0.13f, r.height * 0.64f), Ui.Accent);
+                    Ui.Fill(new Rect(r.x - u * 0.2f, r.y, r.width + u * 0.2f, r.height), new Color(1f, 1f, 1f, 0.07f));
+                }
+                Ui.Text(r, items[i].Label, itemStyle, on ? Color.white : new Color(1f, 1f, 1f, 0.72f), on ? 1.08f : 1f);
+                if (items[i].Value != null)
+                {
+                    string v = items[i].Value;
+                    if (page == Page.Settings) v = "‹  " + v + "  ›";
+                    Ui.Text(new Rect(r.x, r.y, r.width - u * 0.2f, r.height), v, value, on ? Ui.Accent : new Color(1f, 1f, 1f, 0.55f));
+                }
+            }
+            item.fontSize = keepSize;
+
+            bool keys = RawInput.HasKeyboard && !Application.isMobilePlatform;
+            string hint = keys ? "ARROWS CHOOSE · ENTER SELECT · ESC BACK" : "TAP TO CHOOSE";
+            Ui.Text(new Rect(panel.x + dx, safe.yMax - u * 1.2f, panel.width, u * 0.8f), hint, small, new Color(1f, 1f, 1f, 0.55f));
+        }
+    }
+}

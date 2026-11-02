@@ -74,12 +74,15 @@ namespace FlickCity
         /// <summary>For each bone, the Segment whose rigid body it rides on in a ragdoll.</summary>
         public int[] BoneSegment { get; private set; }
         public SkinnedMeshRenderer Body { get; private set; }
+        /// <summary>The real person worn instead of the code-built body, or null.</summary>
+        public HumanBody Human => human;
         public bool Goofy { get; private set; }
         /// <summary>Which way the rider's chest faces (world, flat).</summary>
         public Vector3 Facing => transform.right * (Goofy ? -1f : 1f);
 
         SkaterLook look;
         BodyDims dims;
+        HumanBody human;
         float hipStand, hipCrouch;
         Mesh bodyMesh;
         BoardBuilder.Parts board;
@@ -295,27 +298,38 @@ namespace FlickCity
         {
             look = l.Clone();
             Goofy = look.Goofy;
-            dims = BodyDims.For(look);
+            Vector3 savedPos = transform.localPosition;
+            Quaternion savedRot = transform.localRotation;
+            transform.localPosition = Vector3.zero;
+            transform.localRotation = Quaternion.identity;
+
+            // a real person brings their own proportions, and the skeleton takes them on
+            if (human != null) human.Destroy();
+            human = look.Person > 0
+                ? HumanBody.Create(transform, look.Person - 1, Wardrobe.HeightScale[look.Height], Body.gameObject.layer)
+                : null;
+            dims = human != null ? human.Dims : BodyDims.For(look);
             float boardTop = PivotY + GripTop;
             hipStand = boardTop + dims.Ankle + dims.LegLength * 0.985f + dims.HipsUp;
             hipCrouch = boardTop + dims.Ankle + dims.LegLength * 0.56f + dims.HipsUp;
             SizeSegments();
 
-            // ----- body: pose the skeleton in its bind pose, build the mesh against it -----
-            Vector3 savedPos = transform.localPosition;
-            Quaternion savedRot = transform.localRotation;
-            transform.localPosition = Vector3.zero;
-            transform.localRotation = Quaternion.identity;
+            // ----- body: pose the skeleton in its bind pose, build the mesh against it (a real person has their own) -----
             BindJoints j = PlaceBindPose();
             CopyPose();
-            Mesh mesh = BodyBuilder.Build(look, dims, j, Goofy);
-            var bind = new Matrix4x4[RigBone.Count];
-            for (int i = 0; i < RigBone.Count; i++)
-                bind[i] = Matrix4x4.TRS(Bones[i].localPosition, Bones[i].localRotation, Vector3.one).inverse;
-            mesh.bindposes = bind;
-            Body.sharedMesh = mesh;
             if (bodyMesh != null) Destroy(bodyMesh);
-            bodyMesh = mesh;
+            bodyMesh = null;
+            if (human == null)
+            {
+                Mesh mesh = BodyBuilder.Build(look, dims, j, Goofy);
+                var bind = new Matrix4x4[RigBone.Count];
+                for (int i = 0; i < RigBone.Count; i++)
+                    bind[i] = Matrix4x4.TRS(Bones[i].localPosition, Bones[i].localRotation, Vector3.one).inverse;
+                mesh.bindposes = bind;
+                bodyMesh = mesh;
+            }
+            Body.sharedMesh = bodyMesh;
+            Body.enabled = human == null;
             transform.localPosition = savedPos;
             transform.localRotation = savedRot;
 
@@ -433,6 +447,12 @@ namespace FlickCity
                 Bones[i].localPosition = lp;
                 Bones[i].localRotation = lr;
             }
+            if (human != null) human.Pose(Bones, Goofy);
+        }
+
+        void OnDestroy()
+        {
+            if (human != null) human.Destroy();
         }
 
         // ---------- posing ----------

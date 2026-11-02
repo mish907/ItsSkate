@@ -96,15 +96,15 @@ namespace FlickCity
 
         void LateUpdate()
         {
-            bool showroom = follow != null && follow.showroom && follow.target != null && follow.target.Rig != null;
+            // the Skater screen and the menu: a portrait of the rider
+            bool showroom = follow != null && (follow.showroom || follow.attract) && follow.target != null && follow.target.Rig != null;
             lens.active = follow != null && follow.lowMode && !showroom && fisheye != 0f;
             if (!showroom)
             {
                 dof.mode.Override(DepthOfFieldMode.Off);
                 return;
             }
-            // the Skater screen: the rider in focus
-            float focus = Vector3.Distance(transform.position, follow.target.Rig.FocusPoint(follow.showFocus));
+            float focus = Vector3.Distance(transform.position, follow.target.Rig.FocusPoint(follow.showroom ? follow.showFocus : 0));
             if (high)
             {
                 dof.mode.Override(DepthOfFieldMode.Bokeh);

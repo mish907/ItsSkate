@@ -11,6 +11,7 @@ namespace FlickCity
     public class SkaterLook
     {
         // rider
+        public int Person = 1;        // Wardrobe.People: 0 builds your own from the fields below, else a real person
         public int Body;              // Wardrobe.Bodies
         public int Height = 1;        // Wardrobe.Heights
         public int Build = 1;         // Wardrobe.Builds
@@ -77,6 +78,7 @@ namespace FlickCity
         /// <summary>Keeps every index inside its list (old saves, lists that got shorter).</summary>
         public void Clamp()
         {
+            Person = Fit(Person, Wardrobe.People.Length);
             Body = Fit(Body, Wardrobe.Bodies.Length);
             Height = Fit(Height, Wardrobe.Heights.Length);
             Build = Fit(Build, Wardrobe.Builds.Length);
@@ -115,6 +117,7 @@ namespace FlickCity
         public void Randomize()
         {
             int R(int n) => UnityEngine.Random.Range(0, n);
+            if (Person > 0) Person = 1 + R(Wardrobe.People.Length - 1);   // another real person, or a new own build
             Body = R(2);
             Height = R(Wardrobe.Heights.Length);
             Build = R(Wardrobe.Builds.Length);
@@ -165,6 +168,12 @@ namespace FlickCity
                 Metallic = metallic;
             }
         }
+
+        /// <summary>0 builds your own; the rest are HumanBody.People, by what they wear.</summary>
+        public static readonly string[] People =
+        {
+            "Build your own", "Jacket & cargos", "Black tee & jeans", "Hoodie & shorts", "Grey tee & jeans",
+        };
 
         public static readonly string[] Bodies = { "Male", "Female" };
         public static readonly string[] Heights = { "Short", "Average", "Tall" };

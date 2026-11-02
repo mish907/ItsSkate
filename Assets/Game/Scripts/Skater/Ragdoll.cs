@@ -100,6 +100,11 @@ namespace FlickCity
         // (chest, hands, hair) ride along on theirs, keeping where they were at the moment of the bail.
         static void SkinBody(SkaterRig rig, Transform root, Rigidbody[] parts)
         {
+            if (rig.Human != null)
+            {
+                rig.Human.SkinOnto(rig, root, parts, RagdollLayer);
+                return;
+            }
             if (rig.Body == null || rig.Body.sharedMesh == null) return;
             var bones = new Transform[rig.Bones.Length];
             for (int b = 0; b < bones.Length; b++)

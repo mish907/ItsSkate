@@ -1,12 +1,13 @@
 # Flick City handoff
 
-Written 2026-10-29, updated 2026-11-02. Last feature commit: "Switch to URP and
-make the skater look and ride more realistically", on the branch
-`realism-update` (made from `main` at `c28dff5`, no remote). It isn't merged
-into `main` yet. The Skate 3 look (below) is on top of it, **not committed
-yet**. The changes to `ProjectSettings/GraphicsSettings.asset`,
-`QualitySettings.asset` and the new `URPProjectSettings.asset` were already
-there before it (the editor wrote them) and aren't part of it.
+Written 2026-10-29, updated 2026-11-02. Everything is on the branch
+`realism-update` (made from `main` at `c28dff5`, no remote), not merged into
+`main` yet. The last three commits: "Switch to URP and make the skater look and
+ride more realistically", "Give the game a Skate 3 style look" (`565b0e6`), and
+**version 0.6**: real people, the World Spots map and the menu (below). The
+changes to `ProjectSettings/GraphicsSettings.asset`, `QualitySettings.asset`
+and the new `URPProjectSettings.asset` were made by the editor before any of
+this and are still uncommitted, on purpose.
 
 ## Where things stand
 
@@ -16,13 +17,13 @@ there before it (the editor wrote them) and aren't part of it.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **An APK of the Skate 3 look is built**: `Builds/Skate3.apk` (34.2 MB,
-  built 2026-11-02, from the uncommitted working tree). The realism update's
-  APK was copied to `Skate3 (before Skate 3 look).apk` first. (The build log's
-  total this time said 691 MB, not ~204, but the APK's size didn't change.)
-  Older builds were renamed by the user: `Skate 0.1.apk`, `Skate 0.2.apk`,
-  `Skate v0.3.apk` (the skater update) and
-  `Skate3 (before skater update).apk`. `Builds/` is git-ignored. Burst now comes in with URP, so a build also leaves a
+- **The APK of version 0.6 is built**: `Builds/Skate v0.6.apk` (44.4 MB,
+  built 2026-11-02). APKs are now named after the version, so the older ones
+  stay: `Skate3.apk` is the Skate 3 look, `Skate3 (before Skate 3 look).apk`
+  the realism update; the user named the rest (`Skate 0.1.apk`,
+  `Skate 0.2.apk`, `Skate v0.3.apk` = the skater update,
+  `Skate3 (before skater update).apk`). `Builds/` is git-ignored. Burst comes
+  in with URP, so a build also leaves a
   `Flick City_BurstDebugInformation_DoNotShip` folder there; it isn't needed.
 - **None of the updates has run on a phone yet.** The "Not verified" lists are
   the work that's left to check.
@@ -37,23 +38,75 @@ there before it (the editor wrote them) and aren't part of it.
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Unity.exe" -batchmode -quit -projectPath "M:/Git/MyProjects/Skate3" -buildTarget Android -executeMethod FlickCity.EditorTools.BuildTools.BuildApkBatch -logFile build.log
   ```
 
-- `BuildTools` runs `ProjectSetup` first, then writes `Builds/Skate3.apk`,
-  **overwriting the last one**. Copy it to a new name first if you want to
-  keep it.
+- `BuildTools` runs `ProjectSetup` first, then writes
+  `Builds/Skate v<version>.apk`. **For a new release, raise `Version` and
+  `VersionCode` in `ProjectSetup.cs`** (they're applied on every setup run),
+  or the build overwrites that version's APK.
 - Look for `[Flick City] APK built:` in the log. The size printed there is
-  Unity's uncompressed total (about 204 MB), not the APK file size.
-- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.1.0`
-  (code 1, fixed by `ProjectSetup`). It's signed with this PC's Android debug
+  Unity's uncompressed total (hundreds of MB), not the APK file size.
+- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.6`
+  (version code 6; it was 0.1.0 / 1 before). It's signed with this PC's Android debug
   key, so a new build installs over an older one built on the same PC. A build
   from another PC has to be uninstalled first.
 - Install by copying the APK to the phone and opening it (allow installing
   unknown apps), or over USB with debugging on:
 
   ```bash
-  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate3.apk"
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.6.apk"
   ```
 
-## The Skate 3 look (uncommitted, on `realism-update`)
+## Version 0.6: real people, World Spots and the menu
+
+The user asked for the player to look and move like a real human, for a second
+city of real-world skate spots (San Francisco, LA, Barcelona and London, the
+East Coast, and Israel), and for a menu. For the skater they chose a real 3D
+person over pushing the code-built body further (asked in this session), and
+approved downloading four Microsoft Rocketbox avatars (MIT licence).
+
+| Area | Files | Summary |
+|---|---|---|
+| People | `Resources/Skaters/<Folder>/` (fbx + 7 PNGs each, `ROCKETBOX_LICENSE.txt`), `Editor/HumanImport.cs` | `Male_Adult_04` (jacket, cargos), `Male_Adult_09` (black tee, jeans), `Female_Adult_12` (hoodie, shorts), `Female_Adult_08` (grey tee, jeans) from github.com/microsoft/Microsoft-Rocketbox. Each file holds one skinned mesh (~8-9k triangles, 80 bones, 3 submeshes: 0 body, 1 head, 2 hair/lash cards with alpha). The 2048² TGAs were shrunk to 1024² PNGs and renamed (`body_color`, `body_normal`, `body_specular`, `head_*`, `opacity_color`), about 7 MB a person. `HumanImport` (an `AssetPostprocessor`, `GetVersion` 2): Generic rig, no animation/materials/cameras/blendshapes, imported normals + Mikk tangents, textures ≤1024, normal maps marked, specular linear |
+| Driving them | `Skater/HumanBody.cs` (new), `Skater/SkaterRig.cs`, `Skater/Ragdoll.cs` | No animation of their own: `HumanBody.Pose` (called at the end of `SkaterRig.CopyPose`) follows the rig's skinned bones, already mirrored for goofy. **Torso**: pelvis, spine, spine1 (half way), spine2, neck (40 %), head take the rig's rotations times offsets measured in the bind pose (the rig's torso and feet stand square to the rig there). The pelvis is moved so the middle of its hip joints sits on the rig's. **Limbs**: two-bone IK from the person's own shoulder/hip to the rig's wrist/ankle, bending toward the rig's elbow/knee (`LookRotation(dir, bend) * offset`, offsets from the bind pose with knees bending forward, elbows back). Feet copy the rig's foot rotation, hands keep their bind wrist. Regular rides the left side in front, goofy the right. At setup the thighs move to the pelvis and the clavicles to Spine2 (the library hangs them off the spine and neck), the fingers are curled a little, and **the rig's `BodyDims` are measured from the person** (`HumanBody.Dims`): so the animation's targets are reachable and the feet stay on the board. Bails: `SkinOnto` re-skins the person's meshes to new bones riding on the ragdoll parts (bone → `RigBone` by name, nearest mapped ancestor for fingers and face) |
+| Look choice | `Skater/SkaterLook.cs`, `Game/CustomizeMenu.cs` | `SkaterLook.Person` (default 1, so old saves get a real person): 0 = build your own, 1-4 = `HumanBody.People`. A **Person** row heads the Rider tab; the body, face, hair and clothes rows only show for "Build your own" (the Clothes tab shows a note otherwise; up/down guard against an empty tab). Height and stance work for both. Random keeps a real person real |
+| Shader | `Shaders/FlickHuman.shader` (new), `Resources/FlickCity_Human.mat` (made by `ProjectSetup`) | URP PBR: colour, normal map, specular read as smoothness (0.12 + spec·0.5). Skin wrap like the character shader on the head (1) and a little on the body (0.25), with a weak backlight glow. `_ALPHATEST_ON` (multi_compile_local, set by `HumanBody`) for the hair/lash cards: cut out, both sides (`_Cull` 0). Own shadow/depth/depth-normals passes. **Hair casts no shadow and no SSAO**: its strand alpha speckled the skin under it |
+| World Spots | `World/WorldSpots.cs` (new), `World/CityBuilder.cs` (helpers now `internal`, `Seed`), `World/Palette.cs` | The same 4×4 grid and streets as Flick City, walls on three sides, a quay wall (grindable) and the sea along the north. One spot per block, built from memory of the layouts, no artworks (no LOVE sculpture). South row: Hollywood High 16 (2.64 m, centre rail), El Toro 20 (3.2 m, rail on one side), Carlsbad gap (4 m over a path onto a bank), Hayarkon skatepark. Then MACBA (white museum, the long marble front ledge, 3 stairs, bump to bar), Southbank (roof slab on pillars, banks, graffiti panels), Love Park (upper plaza, fountain, steps, granite ledges), Brooklyn Banks (brick banks, wall on top, bridge deck). Then Hubba Hideout, Wallenberg 4 (four 0.5 m steps off a 2 m yard), Tel Aviv Museum of Art, Safra Square (Jerusalem stone, palms, stairs with a centre rail). North: Pier 7 (rows of ledges), EMB (brick, platform and steps, fountain of tubes), Tel Aviv Port (wooden deck with rollers, big wooden steps), Rabin Square (city hall on columns, terrace steps, pool). The spot list runs SF, LA, Barcelona, London, East Coast, Israel. New palette surfaces: brick paving, marble, Jerusalem stone, museum white, palm leaves |
+| Menu | `Game/GameMenu.cs` (new), `Game/Ui.cs` (new), `Game/Hud.cs`, `Game/Game.cs`, `Game/SkateCamera.cs`, `Game/PostFX.cs`, `Input/SkateControls.cs` | The game opens on it (title) and `Esc` / Start / the **MENU** button bring it back (pause). Pages: Main (Skate or Resume, Map, Spots, Skater, Settings, How to play, Quit), Map, Spots (two columns), Settings (graphics, camera, sound). Reads taps, clicks, keys and the pad itself; `SkateControls` gives the game an empty frame while it's up. Behind it the camera circles the rider (`SkateCamera.attract`) with the Skater screen's depth of field; the game runs while the rider just stands there, otherwise it's paused. Skater and How to play come back to the menu when closed. `Ui` holds the HUD's condensed outlined text, fills, pills and a gradient fade, shared by both. The HUD's buttons are now MENU, RESET and CAM. `Game` keeps the map and spot (and sound) in PlayerPrefs (`map`, `spot`, `sound`); `LoadMap` switches the old map off, builds the new one, re-renders the reflection probe and unloads unused assets |
+| Version | `Editor/ProjectSetup.cs`, `Editor/BuildTools.cs` | `Version` "0.6" / `VersionCode` 6, applied on every setup run; the APK is `Builds/Skate v0.6.apk` |
+
+### Verification that was done
+
+- The screenshot harness again (Windows, 1600×900; deleted again, a copy is in
+  the session's scratch folder only), now with a side-on and a face camera
+  (set in `RenderPipelineManager.beginCameraRendering`) and `-person`,
+  `-goofy`, `-script tour|body|world` switches:
+  - Two people side on (regular and goofy): standing, three push phases,
+    rolling, heel and toe carves, ollie pop and air, landing, manual, stopped,
+    a bail on the ragdoll, the Skater screen. Feet stay on the board, knees and
+    elbows bend the right way.
+  - The menu's pages, both maps' titles, the pause menu, and every World Spots
+    spot at its start and after a push; Hollywood High 16 ridden off.
+  - Fixed from those: speckled skin (hair-card shadows and SSAO), too strong a
+    backlight glow, long spot names cut off in the banner, Hollywood High's and
+    Safra Square's start points lined up with the centre handrail (the push
+    slammed into it), banding in the menu's fade.
+- Batch builds: Windows and the Android APK, no compile or shader errors.
+
+### Not verified yet
+
+- **On a phone**: frame rate with a real person (8-9k triangles, 3 materials
+  with 3 textures each), memory with four people's textures in Resources,
+  touch on the menu, how long switching maps takes (both maps build in code).
+- The movement is still the rig's procedural animation, now on a real body.
+  There are no motion-capture clips for skating in the Rocketbox library, so
+  truly natural motion would need mocap (for example from Mixamo, which needs
+  the user's Adobe login).
+- Stance and grind/grab poses on the real people were checked in stills only;
+  arms can stretch where the person's arms are shorter than the rig asks for.
+- The World Spots spots are not ridden end to end: gaps, stair heights and
+  run-up lengths are worked out, not tested. The 16 and 20 stairs may need a
+  longer run-up to clear.
+
+## The Skate 3 look (commit `565b0e6`)
 
 The user asked for it to look like EA's *Skate 3*. It's inspired by it, not
 copied: no logos, fonts, names or assets from the game. The changes are the
@@ -406,19 +459,21 @@ customisable skater and make it more lifelike (not import a scanned model).
 
 ## Ideas for next steps
 
-1. Install `Builds/Skate3.apk` on a phone, play it, and work through the "Not
+1. Install `Builds/Skate v0.6.apk` on a phone, play it, and work through the "Not
    verified" lists: frame rate, the Skater screen on a small screen, touch
    thresholds, timing windows and graphics defaults.
 2. An option to mirror the trick stick for goofy riders.
 3. More moves: darkslide, primo, no comply, body varials, reverts on
    quarter-pipe landings, pumping transitions.
 4. A manual and grind balance meter.
-5. Visuals:
+5. Motion capture for the real people (push, ollie, landing, idle) blended
+   with the IK, and more people.
+6. Visuals:
    - Normal maps, or derivative bump, in `FlickWorld.shader`.
    - Window grids on facades.
    - Better cars and trees.
    - Bake the detail textures (and the cloud noise) in the editor to cut
      startup time.
-6. More of the Skate 3 feel: a bone-break readout for slams, a
+7. More of the Skate 3 feel: a bone-break readout for slams, a
    replay/clip button, droppable kickers and rails, a mega ramp, a restyled
    Skater screen in the HUD's condensed capitals.

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -5,19 +6,27 @@ using UnityEngine.Rendering.Universal;
 namespace FlickCity
 {
     /// <summary>
-    /// Starts everything: builds the city, the skater, the camera and the HUD and wires them up.
-    /// It creates itself when any scene loads, so the scene can be empty.
+    /// Starts everything: builds the map (Flick City or World Spots), the skater, the camera, the HUD and the menu,
+    /// and wires them up. The game opens on the menu; it pauses the game again whenever it's up (except while the
+    /// skater is just standing there, so the title screen stays alive). It creates itself when any scene loads, so
+    /// the scene can be empty.
     /// </summary>
     public class Game : MonoBehaviour
     {
         public static Game Instance { get; private set; }
 
+        public static readonly string[] MapNames = { "Flick City", "World Spots" };
+
         City city;
+        int map;
         Skater skater;
         SkateCamera skateCam;
         SkateControls controls;
         Hud hud;
         CustomizeMenu menu;
+        GameMenu gameMenu;
+        bool skaterFromMenu, helpFromMenu;
+        ReflectionProbe reflections;
         SkaterLook look;
         Light sun;
         Material skyMaterial;
@@ -51,9 +60,12 @@ namespace FlickCity
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Time.fixedDeltaTime = 1f / 60f;
             highGraphics = PlayerPrefs.GetInt("gfx", 1) == 1;
+            AudioListener.volume = PlayerPrefs.GetInt("sound", 1) == 1 ? 1f : 0f;
 
             SetupLighting();
-            city = CityBuilder.Build();
+            map = Mathf.Clamp(PlayerPrefs.GetInt("map", 0), 0, MapNames.Length - 1);
+            city = BuildMap(map);
+            spot = Mathf.Clamp(PlayerPrefs.GetInt("spot", 0), 0, city.Spots.Count - 1);
             SetupReflections();
 
             controls = gameObject.AddComponent<SkateControls>();
@@ -69,12 +81,14 @@ namespace FlickCity
             menu.Init(skater, skateCam, look);
             menu.Closed += CloseMenu;
             controls.menu = menu;
+            gameMenu = gameObject.AddComponent<GameMenu>();
+            gameMenu.Init(this);
+            controls.gameMenu = gameMenu;
 
             score.Banked += (pts, text) => hud.ComboEnded(pts, text, true);
             score.Lost += text => hud.ComboEnded(0, text, false);
             RespawnAtSpot();
-
-            if (PlayerPrefs.GetInt("seenHelp", 0) == 0) OpenHelp();
+            OpenGameMenu();
         }
 
         void OnDestroy()
@@ -100,9 +114,20 @@ namespace FlickCity
         {
             ControlFrame f = controls.Current;
             if (menu.Visible) return;
+            if (gameMenu.Visible)
+            {
+                // the world stays alive behind the menu while the skater is just standing there; a ride pauses
+                Time.timeScale = skater.State == SkaterState.Ground && skater.Speed < 0.3f ? 1f : 0f;
+                return;
+            }
             if (hud.HelpVisible)
             {
-                if (Time.unscaledTime > helpOpenedAt + 0.3f && (f.Help || f.AnyPress)) CloseHelp();
+                if (Time.unscaledTime > helpOpenedAt + 0.3f && (f.Help || f.AnyPress || f.Menu)) CloseHelp();
+                return;
+            }
+            if (f.Menu)
+            {
+                OpenGameMenu();
                 return;
             }
             if (f.Help)
@@ -116,24 +141,120 @@ namespace FlickCity
                 return;
             }
             if (f.Reset) RespawnAtSpot();
-            if (f.NextSpot)
-            {
-                spot = (spot + 1) % city.Spots.Count;
-                RespawnAtSpot();
-            }
+            if (f.NextSpot) SetSpot((spot + 1) % city.Spots.Count);
             if (f.CameraToggle)
             {
-                skateCam.lowMode = !skateCam.lowMode;
+                ToggleCamera();
                 hud.Flash(skateCam.lowMode ? "Low camera" : "High camera", "", Color.white);
             }
             if (f.GraphicsToggle)
             {
-                highGraphics = !highGraphics;
-                PlayerPrefs.SetInt("gfx", highGraphics ? 1 : 0);
-                PlayerPrefs.Save();
-                ApplyGraphics();
+                ToggleGraphics();
                 hud.Flash(highGraphics ? "High graphics" : "Low graphics", highGraphics ? "" : "faster on older phones", Color.white);
             }
+        }
+
+        // ------------------------------------------------------------------ maps
+
+        static City BuildMap(int m) => m == 1 ? WorldSpots.Build() : CityBuilder.Build();
+
+        public void LoadMap(int m)
+        {
+            m = Mathf.Clamp(m, 0, MapNames.Length - 1);
+            if (m == map && city != null) return;
+            // switched off now (colliders, grind lines), gone at the end of the frame
+            city.Root.gameObject.SetActive(false);
+            Destroy(city.Root.gameObject);
+            map = m;
+            city = BuildMap(map);
+            PlayerPrefs.SetInt("map", map);
+            SetSpot(0);
+            if (reflections != null) reflections.RenderProbe();
+            Resources.UnloadUnusedAssets();
+        }
+
+        void SetSpot(int s)
+        {
+            spot = Mathf.Clamp(s, 0, city.Spots.Count - 1);
+            PlayerPrefs.SetInt("spot", spot);
+            PlayerPrefs.Save();
+            RespawnAtSpot();
+        }
+
+        // ------------------------------------------------------------------ the menu
+
+        public int Map => map;
+        public IReadOnlyList<City.Spot> Spots => city.Spots;
+        public int SpotIndex => spot;
+        public bool HighGraphics => highGraphics;
+        public bool LowCamera => skateCam.lowMode;
+        public bool SoundOn => AudioListener.volume > 0.5f;
+        /// <summary>False on the title screen, until the player first skates.</summary>
+        public bool Started { get; private set; }
+
+        void OpenGameMenu()
+        {
+            hud.MenuVisible = true;
+            skateCam.attract = true;
+            gameMenu.Open();
+        }
+
+        public void Resume()
+        {
+            gameMenu.Close();
+            hud.MenuVisible = false;
+            skateCam.attract = false;
+            skateCam.Snap();
+            Time.timeScale = 1f;
+            bool first = !Started;
+            Started = true;
+            if (first && PlayerPrefs.GetInt("seenHelp", 0) == 0) OpenHelp();
+            else hud.ShowLocation(city.Spots[spot].Name);
+        }
+
+        public void GoToSpot(int s)
+        {
+            SetSpot(s);
+            Resume();
+        }
+
+        public void OpenSkaterFromMenu()
+        {
+            gameMenu.Close();
+            skateCam.attract = false;
+            skaterFromMenu = true;
+            OpenMenu();
+        }
+
+        public void OpenHelpFromMenu()
+        {
+            gameMenu.Close();
+            hud.MenuVisible = false;
+            helpFromMenu = true;
+            OpenHelp();
+        }
+
+        public void ToggleGraphics()
+        {
+            highGraphics = !highGraphics;
+            PlayerPrefs.SetInt("gfx", highGraphics ? 1 : 0);
+            PlayerPrefs.Save();
+            ApplyGraphics();
+        }
+
+        public void ToggleCamera() => skateCam.lowMode = !skateCam.lowMode;
+
+        public void ToggleSound()
+        {
+            AudioListener.volume = SoundOn ? 0f : 1f;
+            PlayerPrefs.SetInt("sound", SoundOn ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+
+        public void Quit()
+        {
+            PlayerPrefs.Save();
+            Application.Quit();
         }
 
         // High: soft shadows in four cascades (the nearest one sharp enough for the skater's own shadows), 4x MSAA,
@@ -178,6 +299,11 @@ namespace FlickCity
         {
             hud.MenuVisible = false;
             Time.timeScale = 1f;
+            if (skaterFromMenu)
+            {
+                skaterFromMenu = false;
+                OpenGameMenu();
+            }
         }
 
         void OpenHelp()
@@ -193,6 +319,11 @@ namespace FlickCity
             Time.timeScale = 1f;
             PlayerPrefs.SetInt("seenHelp", 1);
             PlayerPrefs.Save();
+            if (helpFromMenu)
+            {
+                helpFromMenu = false;
+                OpenGameMenu();
+            }
         }
 
         public void RespawnAtSpot()
@@ -250,7 +381,7 @@ namespace FlickCity
             QualitySettings.realtimeReflectionProbes = true;
             var go = new GameObject("Reflections");
             go.transform.position = new Vector3(0f, 6f, 20f);
-            var probe = go.AddComponent<ReflectionProbe>();
+            var probe = reflections = go.AddComponent<ReflectionProbe>();
             probe.mode = ReflectionProbeMode.Realtime;
             probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
             probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;

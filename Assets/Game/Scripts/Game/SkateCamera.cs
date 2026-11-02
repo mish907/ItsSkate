@@ -23,6 +23,10 @@ namespace FlickCity
         public Skater target;
         public bool lowMode = true;
 
+        /// <summary>The menu is up: circle the skater slowly, framed right of the menu, like a game's title screen.</summary>
+        public bool attract;
+        float attractAngle = 35f;
+
         [Header("Customising")]
         public bool showroom;
         public int showFocus;          // a SkaterRig.FocusPoint
@@ -59,6 +63,11 @@ namespace FlickCity
             if (showroom && target.Rig != null)
             {
                 Showroom();
+                return;
+            }
+            if (attract && target.Rig != null)
+            {
+                Attract();
                 return;
             }
             float dt = Time.deltaTime;
@@ -127,6 +136,30 @@ namespace FlickCity
 
         static float VerticalFov(float horizontal, float aspect) =>
             2f * Mathf.Atan(Mathf.Tan(horizontal * 0.5f * Mathf.Deg2Rad) / Mathf.Max(aspect, 0.1f)) * Mathf.Rad2Deg;
+
+        // The menu: real time (the game may be paused), a slow circle round the rider at chest height.
+        void Attract()
+        {
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            attractAngle += dt * 7f;
+            Vector3 point = target.Rig.FocusPoint(0) + Vector3.up * 0.25f;
+            Vector3 facing = target.Rig.Facing;
+            facing.y = 0f;
+            if (facing.sqrMagnitude < 0.01f) facing = Vector3.forward;
+            Vector3 dir = Quaternion.Euler(0f, attractAngle, 0f) * facing.normalized;
+            Vector3 desired = point + dir * 4.4f + Vector3.up * 0.9f;
+            Vector3 toCam = desired - point;
+            float len = toCam.magnitude;
+            if (Physics.SphereCast(point, 0.2f, toCam / len, out RaycastHit hit, len, WorldMask, QueryTriggerInteraction.Ignore))
+                desired = point + toCam / len * Mathf.Max(0.8f, hit.distance - 0.05f);
+            transform.position = desired;
+            Vector3 fwd = (point - desired).normalized;
+            Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
+            Vector3 look = point - right * (Vector3.Distance(point, desired) * 0.32f);
+            transform.rotation = Quaternion.LookRotation(look - desired, Vector3.up);
+            if (cam != null) cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 48f, Mathf.Clamp01(dt * 4f));
+            snapped = false;
+        }
 
         // Customising: the game is paused, so this runs on real time. The camera circles the rider at the
         // height of whatever is being changed, and frames it right of centre.

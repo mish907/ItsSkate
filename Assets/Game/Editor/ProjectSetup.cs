@@ -21,10 +21,14 @@ namespace FlickCity.EditorTools
         public const string ScenePath = "Assets/Game/Scenes/Main.unity";
         public const string ProductName = "Flick City";
         public const string AppId = "com.misha.flickcity";
+        /// <summary>The version players see (and the APK is named after); raise VersionCode with it so phones install it over the last one.</summary>
+        public const string Version = "0.6";
+        public const int VersionCode = 6;
         const string ResourcesDir = "Assets/Game/Resources";
         const string BaseMatPath = ResourcesDir + "/FlickCity_Base.mat";
         const string SkyMatPath = ResourcesDir + "/FlickCity_Sky.mat";
         const string CharacterMatPath = ResourcesDir + "/FlickCity_Character.mat";
+        const string HumanMatPath = ResourcesDir + "/FlickCity_Human.mat";
         const string SettingsDir = "Assets/Game/Settings";
         const string PipelinePath = SettingsDir + "/FlickCity_URP.asset";
         const string HighRendererPath = SettingsDir + "/FlickCity_URP_High.asset";
@@ -53,6 +57,11 @@ namespace FlickCity.EditorTools
             // Realistic lighting needs linear colour space (the default is gamma).
             if (PlayerSettings.colorSpace != ColorSpace.Linear) PlayerSettings.colorSpace = ColorSpace.Linear;
             if (force || PlayerSettings.productName != ProductName) ApplyPlayerSettings();
+            if (PlayerSettings.bundleVersion != Version || PlayerSettings.Android.bundleVersionCode != VersionCode)
+            {
+                PlayerSettings.bundleVersion = Version;
+                PlayerSettings.Android.bundleVersionCode = VersionCode;
+            }
             AssetDatabase.SaveAssets();
         }
 
@@ -83,6 +92,10 @@ namespace FlickCity.EditorTools
             Shader character = Shader.Find("FlickCity/Character");
             if (character != null && AssetDatabase.LoadAssetAtPath<Material>(CharacterMatPath) == null)
                 AssetDatabase.CreateAsset(new Material(character) { name = "FlickCity_Character" }, CharacterMatPath);
+            // the real people's materials are made from this one (HumanBody)
+            Shader human = Shader.Find("FlickCity/Human");
+            if (human != null && AssetDatabase.LoadAssetAtPath<Material>(HumanMatPath) == null)
+                AssetDatabase.CreateAsset(new Material(human) { name = "FlickCity_Human" }, HumanMatPath);
             // the cloudy sky (Sky.cs sets its colours, sun and clouds at runtime)
             Shader skyShader = Shader.Find("FlickCity/Sky");
             var skyMat = AssetDatabase.LoadAssetAtPath<Material>(SkyMatPath);
@@ -250,12 +263,12 @@ namespace FlickCity.EditorTools
         {
             PlayerSettings.companyName = "Misha";
             PlayerSettings.productName = ProductName;
-            PlayerSettings.bundleVersion = "0.1.0";
+            PlayerSettings.bundleVersion = Version;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, AppId);
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, AppId);
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            PlayerSettings.Android.bundleVersionCode = 1;
+            PlayerSettings.Android.bundleVersionCode = VersionCode;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;

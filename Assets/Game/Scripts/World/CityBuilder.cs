@@ -29,7 +29,7 @@ namespace FlickCity
     /// </summary>
     public static class CityBuilder
     {
-        const float BlockSize = 48f, Half = 24f, Pitch = 60f, CurbH = 0.15f;
+        internal const float BlockSize = 48f, Half = 24f, Pitch = 60f, CurbH = 0.15f;
 
         // [row, col]; row 0 is the south edge, col 0 the west edge
         static readonly string[,] Layout =
@@ -42,10 +42,13 @@ namespace FlickCity
 
         static System.Random rng;
 
-        static Vector3 BlockCenter(int col, int row) => new Vector3(-90f + Pitch * col, 0f, -90f + Pitch * row);
+        /// <summary>Restarts the random choices (tree shapes, benches ...), so a map comes out the same every time.</summary>
+        internal static void Seed(int seed) => rng = new System.Random(seed);
 
-        static T Pick<T>(T[] items) => items[rng.Next(items.Length)];
-        static float Range(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+        internal static Vector3 BlockCenter(int col, int row) => new Vector3(-90f + Pitch * col, 0f, -90f + Pitch * row);
+
+        internal static T Pick<T>(T[] items) => items[rng.Next(items.Length)];
+        internal static float Range(float a, float b) => a + (float)rng.NextDouble() * (b - a);
 
         public static City Build()
         {
@@ -98,7 +101,7 @@ namespace FlickCity
             return false;
         }
 
-        static void RoadMarkings(Transform root)
+        internal static void RoadMarkings(Transform root)
         {
             var t = new GameObject("Road markings").transform;
             t.SetParent(root, false);
@@ -143,7 +146,7 @@ namespace FlickCity
 
         // ------------------------------------------------------------------ street furniture
 
-        static void Sidewalk(Transform b, Color color)
+        internal static void Sidewalk(Transform b, Color color)
         {
             Shapes.Box(b, "Sidewalk", new Vector3(0f, CurbH * 0.5f, 0f), new Vector3(BlockSize, CurbH, BlockSize), color, 0f, true, 0.08f);
             float e = Half - 0.12f, a = Half - 0.6f;
@@ -158,7 +161,7 @@ namespace FlickCity
             Shapes.Paint(b, "Curb band", new Vector3(Half - 0.2f, CurbH + 0.003f, 0f), 0.4f, BlockSize, Palette.CurbEdge);
         }
 
-        static void Building(Transform b, float x, float z, float sx, float sz, float baseY, float height, Color color)
+        internal static void Building(Transform b, float x, float z, float sx, float sz, float baseY, float height, Color color)
         {
             Shapes.Block(b, "Building", x, z, sx, sz, baseY, height, color);
             // a stone plinth along the street
@@ -178,7 +181,7 @@ namespace FlickCity
         }
 
         /// <summary>A grindable box (bench, ledge, curb block) standing on pos.</summary>
-        static void Ledge(Transform b, Vector3 pos, float yaw, float length, float width, float height, Color color)
+        internal static void Ledge(Transform b, Vector3 pos, float yaw, float length, float width, float height, Color color)
         {
             Shapes.Box(b, "Ledge", pos + Vector3.up * (height * 0.5f), new Vector3(width, height, length), color, yaw);
             Vector3 d = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * (length * 0.5f - 0.1f);
@@ -187,12 +190,12 @@ namespace FlickCity
             Shapes.Box(b, "Ledge edge", top + Vector3.up * 0.004f, new Vector3(width + 0.02f, 0.01f, length), Palette.Metal, yaw, false, 0.6f);
         }
 
-        static void Bench(Transform b, Vector3 pos, float yaw, float length = 2.4f)
+        internal static void Bench(Transform b, Vector3 pos, float yaw, float length = 2.4f)
         {
             Ledge(b, pos, yaw, length, 0.55f, 0.45f, Palette.Wood);
         }
 
-        static void FlatRail(Transform b, Vector3 a, Vector3 c, float height)
+        internal static void FlatRail(Transform b, Vector3 a, Vector3 c, float height)
         {
             Vector3 up = Vector3.up * height;
             Shapes.Bar(b, "Rail", a + up, c + up, 0.06f, Palette.Metal);
@@ -206,7 +209,7 @@ namespace FlickCity
         }
 
         /// <summary>A sloped rail; posts drop <paramref name="postHeight"/> below it (to the steps).</summary>
-        static void Handrail(Transform b, Vector3 top, Vector3 bottom, float postHeight)
+        internal static void Handrail(Transform b, Vector3 top, Vector3 bottom, float postHeight)
         {
             Shapes.Bar(b, "Handrail", top, bottom, 0.06f, Palette.Metal);
             for (int i = 0; i < 3; i++)
@@ -218,7 +221,7 @@ namespace FlickCity
         }
 
         /// <summary>Steps going down from topEdge (its centre, at the top height) toward local -Z.</summary>
-        static void Stairs(Transform b, Vector3 topEdge, float yaw, float width, float rise, float run, float baseY, Color color)
+        internal static void Stairs(Transform b, Vector3 topEdge, float yaw, float width, float rise, float run, float baseY, Color color)
         {
             Quaternion q = Quaternion.Euler(0f, yaw, 0f);
             for (int i = 0; i < 20; i++)
@@ -231,7 +234,7 @@ namespace FlickCity
             }
         }
 
-        static void Planter(Transform b, Vector3 pos, float size, float height, bool tree)
+        internal static void Planter(Transform b, Vector3 pos, float size, float height, bool tree)
         {
             Shapes.Box(b, "Planter", pos + Vector3.up * (height * 0.5f), new Vector3(size, height, size), Palette.LightGranite);
             Shapes.Box(b, "Soil", pos + Vector3.up * (height + 0.005f), new Vector3(size - 0.4f, 0.02f, size - 0.4f), Palette.Grass, 0f, false);
@@ -243,7 +246,7 @@ namespace FlickCity
             if (tree) Tree(b, pos + Vector3.up * height, 0.8f);
         }
 
-        static void Tree(Transform b, Vector3 basePos, float scale)
+        internal static void Tree(Transform b, Vector3 basePos, float scale)
         {
             Shapes.Bar(b, "Trunk", basePos, basePos + Vector3.up * (2.4f * scale), 0.3f * scale, Palette.Trunk);
             // a crown of a few overlapping clumps, so it isn't a perfect ball
@@ -258,13 +261,13 @@ namespace FlickCity
             }
         }
 
-        static void LightPole(Transform b, Vector3 pos)
+        internal static void LightPole(Transform b, Vector3 pos)
         {
             Shapes.Bar(b, "Pole", pos, pos + Vector3.up * 5.5f, 0.16f, Palette.DarkMetal);
             Shapes.Box(b, "Lamp", pos + new Vector3(0f, 5.6f, 0f), new Vector3(0.5f, 0.2f, 0.5f), Palette.Lamp, 0f, false);
         }
 
-        static void Car(Transform b, Vector3 pos, float yaw, Color color)
+        internal static void Car(Transform b, Vector3 pos, float yaw, Color color)
         {
             Quaternion q = Quaternion.Euler(0f, yaw, 0f);
             Shapes.Box(b, "Car", pos + Vector3.up * 0.6f, new Vector3(1.8f, 0.8f, 4.3f), color, yaw, true, 0.6f);
@@ -275,7 +278,7 @@ namespace FlickCity
                         q * Quaternion.Euler(0f, 0f, 90f), new Vector3(0.66f, 0.12f, 0.66f));
         }
 
-        static void PicnicTable(Transform b, Vector3 pos)
+        internal static void PicnicTable(Transform b, Vector3 pos)
         {
             Ledge(b, pos + Vector3.up * 0.67f, 90f, 2.0f, 0.9f, 0.08f, Palette.Wood);
             Shapes.Box(b, "Table legs", pos + Vector3.up * 0.335f, new Vector3(1.6f, 0.67f, 0.12f), Palette.DarkMetal);
@@ -283,7 +286,7 @@ namespace FlickCity
             Shapes.Box(b, "Seat", pos + new Vector3(0f, 0.43f, -0.65f), new Vector3(2.0f, 0.06f, 0.3f), Palette.Wood);
         }
 
-        static void Fountain(Transform b, Vector3 pos)
+        internal static void Fountain(Transform b, Vector3 pos)
         {
             var basin = Shapes.Visual(b, "Fountain", Shapes.Cylinder, Palette.LightGranite, pos + Vector3.up * 0.25f,
                 Quaternion.identity, new Vector3(5f, 0.25f, 5f));
@@ -292,7 +295,7 @@ namespace FlickCity
                 new Vector3(4.4f, 0.03f, 4.4f), 0.8f, false);
         }
 
-        static void StreetFurniture(Transform b)
+        internal static void StreetFurniture(Transform b)
         {
             for (int side = 0; side < 4; side++)
             {

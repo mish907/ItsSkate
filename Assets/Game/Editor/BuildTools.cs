@@ -6,7 +6,7 @@ using UnityEngine;
 namespace FlickCity.EditorTools
 {
     /// <summary>
-    /// "Flick City" menu: build the Android APK (to Builds/Skate3.apk), or build it and
+    /// "Flick City" menu: build the Android APK (to Builds/Skate v0.6.apk for version 0.6), or build it and
     /// install it on a phone plugged in with USB debugging on.
     /// From the command line:
     ///   Unity.exe -batchmode -quit -projectPath . -buildTarget Android
@@ -14,7 +14,8 @@ namespace FlickCity.EditorTools
     /// </summary>
     public static class BuildTools
     {
-        public const string ApkPath = "Builds/Skate3.apk";
+        /// <summary>Named after the version (Builds/Skate v0.6.apk), so a new build never overwrites an older one.</summary>
+        public static string ApkPath => "Builds/Skate v" + ProjectSetup.Version + ".apk";
 
         [MenuItem("Flick City/Build Android APK", priority = 1)]
         public static void BuildApk() => Build(false);

@@ -12,11 +12,7 @@ namespace FlickCity
     /// </summary>
     public class Hud : MonoBehaviour
     {
-        public enum Button { None, Reset, Camera, Spot, Help, Graphics, Customize }
-
-        public static readonly Color Accent = new Color(1f, 0.80f, 0.22f);
-        public static readonly Color BailRed = new Color(1f, 0.36f, 0.30f);
-        const float Condense = 0.8f;
+        public enum Button { None, Reset, Camera, Spot, Help, Graphics, Customize, Menu }
 
         public bool HelpVisible { get; set; }
         /// <summary>The customise screen is up: it draws itself and the HUD stays out of the way.</summary>
@@ -27,7 +23,7 @@ namespace FlickCity
         Skater skater;
         ScoreKeeper score;
         SkateControls controls;
-        readonly Rect[] rects = new Rect[7];
+        readonly Rect[] rects = new Rect[8];
         string flashBig = "", flashSmall = "";
         Color flashColor = Color.white;
         float flashTimer;
@@ -45,7 +41,6 @@ namespace FlickCity
 
         GUIStyle big, smallCentered, button, help, title, trick, points, bannerStyle, label;
         int styledFor = -1;
-        Texture2D white;
 
         public void Init(Skater s, ScoreKeeper sc, SkateControls c)
         {
@@ -80,13 +75,9 @@ namespace FlickCity
             bannerTimer = 3.2f;
         }
 
-        public static Rect SafeGuiRect()
-        {
-            Rect sa = Screen.safeArea;
-            return new Rect(sa.x, Screen.height - sa.yMax, sa.width, sa.height);
-        }
+        public static Rect SafeGuiRect() => Ui.SafeRect();
 
-        static float Unit => Screen.height / 20f;
+        static float Unit => Ui.Unit;
 
         void Layout()
         {
@@ -94,12 +85,10 @@ namespace FlickCity
             float u = Unit, h = u * 1.25f, gap = u * 0.25f;
             float x = safe.xMax - gap * 1.6f;
             float y = safe.y + gap * 1.6f;
-            Place(Button.Help, ref x, y, u * 1.4f, h, gap);
+            // the rest (skater, spots, graphics, help) is in the menu
+            Place(Button.Menu, ref x, y, u * 2.6f, h, gap);
             Place(Button.Reset, ref x, y, u * 2.5f, h, gap);
             Place(Button.Camera, ref x, y, u * 2.1f, h, gap);
-            Place(Button.Spot, ref x, y, u * 2.3f, h, gap);
-            Place(Button.Graphics, ref x, y, u * 2.1f, h, gap);
-            Place(Button.Customize, ref x, y, u * 2.9f, h, gap);
         }
 
         void Place(Button b, ref float right, float y, float w, float h, float gap)
@@ -135,64 +124,20 @@ namespace FlickCity
 
         void EnsureStyles()
         {
-            if (white == null)
-            {
-                white = new Texture2D(1, 1);
-                white.SetPixel(0, 0, Color.white);
-                white.Apply();
-            }
             if (styledFor == Screen.height && big != null) return;
             styledFor = Screen.height;
             float u = Unit;
-            big = Style(Mathf.RoundToInt(u * 1.7f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            title = Style(Mathf.RoundToInt(u * 2.1f), TextAnchor.UpperCenter, FontStyle.Bold);
-            smallCentered = Style(Mathf.RoundToInt(u * 0.55f), TextAnchor.MiddleCenter, FontStyle.Normal);
-            label = Style(Mathf.RoundToInt(u * 0.62f), TextAnchor.MiddleLeft, FontStyle.Bold);
-            button = Style(Mathf.RoundToInt(u * 0.62f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            trick = Style(Mathf.RoundToInt(u * 0.9f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            points = Style(Mathf.RoundToInt(u * 1.3f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            bannerStyle = Style(Mathf.RoundToInt(u * 1.55f), TextAnchor.MiddleLeft, FontStyle.Bold);
-            help = Style(Mathf.RoundToInt(u * 0.42f), TextAnchor.UpperLeft, FontStyle.Normal);
+            big = Ui.Style(Mathf.RoundToInt(u * 1.7f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            title = Ui.Style(Mathf.RoundToInt(u * 2.1f), TextAnchor.UpperCenter, FontStyle.Bold);
+            smallCentered = Ui.Style(Mathf.RoundToInt(u * 0.55f), TextAnchor.MiddleCenter, FontStyle.Normal);
+            label = Ui.Style(Mathf.RoundToInt(u * 0.62f), TextAnchor.MiddleLeft, FontStyle.Bold);
+            button = Ui.Style(Mathf.RoundToInt(u * 0.62f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            trick = Ui.Style(Mathf.RoundToInt(u * 0.9f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            points = Ui.Style(Mathf.RoundToInt(u * 1.3f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            bannerStyle = Ui.Style(Mathf.RoundToInt(u * 1.55f), TextAnchor.MiddleLeft, FontStyle.Bold);
+            help = Ui.Style(Mathf.RoundToInt(u * 0.42f), TextAnchor.UpperLeft, FontStyle.Normal);
             help.wordWrap = true;
             help.richText = true;
-        }
-
-        static GUIStyle Style(int size, TextAnchor anchor, FontStyle fs)
-        {
-            var s = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(10, size), alignment = anchor, fontStyle = fs, wordWrap = false };
-            s.normal.textColor = Color.white;
-            return s;
-        }
-
-        // HUD text: condensed about the side it's anchored to (scale > 1 makes it bigger round the same point),
-        // with a dark outline and a soft drop shadow.
-        void Text(Rect r, string text, GUIStyle style, Color color, float scale = 1f)
-        {
-            if (string.IsNullOrEmpty(text)) return;
-            TextAnchor a = style.alignment;
-            float px = a == TextAnchor.UpperLeft || a == TextAnchor.MiddleLeft || a == TextAnchor.LowerLeft ? r.x
-                : a == TextAnchor.UpperRight || a == TextAnchor.MiddleRight || a == TextAnchor.LowerRight ? r.xMax : r.center.x;
-            Vector2 pivot = new Vector2(px, r.center.y);
-            float sx = Condense * scale, sy = scale;
-            Matrix4x4 old = GUI.matrix;
-            GUI.matrix = old * Matrix4x4.TRS(pivot, Quaternion.identity, new Vector3(sx, sy, 1f)) *
-                         Matrix4x4.TRS(-pivot, Quaternion.identity, Vector3.one);
-            // the rect in the squeezed space that lands back on r
-            var lr = new Rect(pivot.x + (r.x - pivot.x) / sx, pivot.y + (r.y - pivot.y) / sy, r.width / sx, r.height / sy);
-
-            Color keep = style.normal.textColor;
-            float o = Mathf.Max(1f, style.fontSize * 0.055f);
-            style.normal.textColor = new Color(0f, 0f, 0f, color.a * 0.35f);
-            GUI.Label(new Rect(lr.x + o * 1.2f, lr.y + o * 2.2f, lr.width, lr.height), text, style);
-            style.normal.textColor = new Color(0.03f, 0.03f, 0.04f, color.a * 0.85f);
-            GUI.Label(new Rect(lr.x - o, lr.y - o, lr.width, lr.height), text, style);
-            GUI.Label(new Rect(lr.x + o, lr.y - o, lr.width, lr.height), text, style);
-            GUI.Label(new Rect(lr.x - o, lr.y + o, lr.width, lr.height), text, style);
-            GUI.Label(new Rect(lr.x + o, lr.y + o, lr.width, lr.height), text, style);
-            style.normal.textColor = color;
-            GUI.Label(lr, text, style);
-            style.normal.textColor = keep;
-            GUI.matrix = old;
         }
 
         // The old plain shadowed text, for the help screen's small print.
@@ -205,19 +150,6 @@ namespace FlickCity
             style.normal.textColor = color;
             GUI.Label(r, text, style);
             style.normal.textColor = old;
-        }
-
-        void Fill(Rect r, Color c)
-        {
-            GUI.color = c;
-            GUI.DrawTexture(r, white);
-            GUI.color = Color.white;
-        }
-
-        // a rounded box (IMGUI rounds the corners itself)
-        void Pill(Rect r, Color c)
-        {
-            GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0f, c, 0f, r.height * 0.3f);
         }
 
         void OnGUI()
@@ -241,25 +173,22 @@ namespace FlickCity
                 float a = Mathf.Clamp01(flashTimer / 0.4f);
                 float pop = 1f + 0.25f * Mathf.Clamp01((flashTimer - 1.9f) / 0.3f);
                 Color col = new Color(flashColor.r, flashColor.g, flashColor.b, a);
-                Text(new Rect(safe.x, safe.y + safe.height * 0.28f, safe.width, u * 2f), flashBig.ToUpperInvariant(), big, col, pop);
+                Ui.Text(new Rect(safe.x, safe.y + safe.height * 0.28f, safe.width, u * 2f), flashBig.ToUpperInvariant(), big, col, pop);
                 if (!string.IsNullOrEmpty(flashSmall))
-                    Text(new Rect(safe.x, safe.y + safe.height * 0.28f + u * 1.9f, safe.width, u), flashSmall.ToUpperInvariant(),
+                    Ui.Text(new Rect(safe.x, safe.y + safe.height * 0.28f + u * 1.9f, safe.width, u), flashSmall.ToUpperInvariant(),
                         button, new Color(1f, 1f, 1f, a));
             }
 
-            DrawButton(Button.Customize, "SKATER");
-            DrawButton(Button.Graphics, "GFX");
-            DrawButton(Button.Spot, "SPOT");
             DrawButton(Button.Camera, "CAM");
             DrawButton(Button.Reset, "RESET");
-            DrawButton(Button.Help, "?");
+            DrawButton(Button.Menu, "MENU");
 
             if (controls != null) controls.DrawGUI();
 
             if (!HelpVisible && controls != null && !controls.TouchMode)
             {
                 Shadow(new Rect(safe.x, safe.yMax - u * 0.95f, safe.width, u * 0.8f),
-                    "W push · A/D steer · S brake (fast = powerslide) · hold left mouse and flick = tricks · arrows = trick stick · Tab = skater · H = help",
+                    "W push · A/D steer · S brake (fast = powerslide) · hold left mouse and flick = tricks · arrows = trick stick · Esc = menu · H = help",
                     smallCentered, new Color(1f, 1f, 1f, 0.5f));
             }
 
@@ -270,11 +199,11 @@ namespace FlickCity
         void DrawCorner(Rect safe, float u)
         {
             float x = safe.x + u * 0.6f, y = safe.y + u * 0.35f;
-            Text(new Rect(x, y, u * 12f, u * 1.1f), score.Total.ToString("N0"), label, Color.white, 1.45f);
+            Ui.Text(new Rect(x, y, u * 12f, u * 1.1f), score.Total.ToString("N0"), label, Color.white, 1.45f);
             if (skater != null)
             {
                 string spd = Mathf.RoundToInt(skater.Speed * 3.6f) + " KM/H" + (skater.IsFakie ? "  ·  FAKIE" : "");
-                Text(new Rect(x, y + u * 1.05f, u * 12f, u * 0.7f), spd, label, new Color(1f, 1f, 1f, 0.7f), 0.75f);
+                Ui.Text(new Rect(x, y + u * 1.05f, u * 12f, u * 0.7f), spd, label, new Color(1f, 1f, 1f, 0.7f), 0.75f);
             }
         }
 
@@ -286,8 +215,8 @@ namespace FlickCity
             float slide = 1f - Mathf.Pow(1f - Mathf.Clamp01(shown / 0.35f), 3f);
             float a = Mathf.Clamp01(bannerTimer / 0.6f) * Mathf.Clamp01(shown / 0.15f);
             float x = safe.x + u * 0.6f - (1f - slide) * u * 4f, y = safe.y + u * 2.6f;
-            Fill(new Rect(x, y, u * 2.2f * slide, u * 0.14f), new Color(Accent.r, Accent.g, Accent.b, a));
-            Text(new Rect(x, y + u * 0.2f, u * 16f, u * 1.6f), banner.ToUpperInvariant(), bannerStyle, new Color(1f, 1f, 1f, a));
+            Ui.Fill(new Rect(x, y, u * 2.2f * slide, u * 0.14f), new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, a));
+            Ui.Text(new Rect(x, y + u * 0.2f, safe.xMax - x - u * 6f, u * 1.6f), banner.ToUpperInvariant(), bannerStyle, new Color(1f, 1f, 1f, a));
         }
 
         // Low in the middle: the tricks in the combo, and under them the points and multiplier. A trick joining the
@@ -300,9 +229,9 @@ namespace FlickCity
             if (score.HasCombo)
             {
                 float s = 1f + 0.18f * punch * punch;
-                Text(names, score.ComboText.ToUpperInvariant(), trick, Color.white, s);
+                Ui.Text(names, score.ComboText.ToUpperInvariant(), trick, Color.white, s);
                 string mult = score.ComboCount > 1 ? "  X" + score.ComboCount : "";
-                Text(pts, score.ComboValue.ToString("N0") + mult, points, Accent, 1f + 0.1f * punch);
+                Ui.Text(pts, score.ComboValue.ToString("N0") + mult, points, Ui.Accent, 1f + 0.1f * punch);
                 return;
             }
             if (endTimer <= 0f) return;
@@ -310,32 +239,32 @@ namespace FlickCity
             float rise = (1f - Mathf.Clamp01(endTimer / 1.8f)) * u * 0.5f;
             if (endBanked)
             {
-                Text(new Rect(names.x, names.y - rise, names.width, names.height), endText.ToUpperInvariant(), trick,
+                Ui.Text(new Rect(names.x, names.y - rise, names.width, names.height), endText.ToUpperInvariant(), trick,
                     new Color(1f, 1f, 1f, a * 0.85f));
-                Text(new Rect(pts.x, pts.y - rise, pts.width, pts.height), "+" + endValue.ToString("N0"), points,
-                    new Color(Accent.r, Accent.g, Accent.b, a), 1f + 0.15f * Mathf.Clamp01((endTimer - 1.55f) / 0.25f));
+                Ui.Text(new Rect(pts.x, pts.y - rise, pts.width, pts.height), "+" + endValue.ToString("N0"), points,
+                    new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, a), 1f + 0.15f * Mathf.Clamp01((endTimer - 1.55f) / 0.25f));
             }
             else
             {
-                Text(names, endText.ToUpperInvariant(), trick, new Color(BailRed.r, BailRed.g, BailRed.b, a * 0.9f));
-                Fill(new Rect(safe.center.x - u * 3f, names.center.y, u * 6f, Mathf.Max(2f, u * 0.08f)),
-                    new Color(BailRed.r, BailRed.g, BailRed.b, a * 0.8f));
+                Ui.Text(names, endText.ToUpperInvariant(), trick, new Color(Ui.BailRed.r, Ui.BailRed.g, Ui.BailRed.b, a * 0.9f));
+                Ui.Fill(new Rect(safe.center.x - u * 3f, names.center.y, u * 6f, Mathf.Max(2f, u * 0.08f)),
+                    new Color(Ui.BailRed.r, Ui.BailRed.g, Ui.BailRed.b, a * 0.8f));
             }
         }
 
         void DrawButton(Button b, string text)
         {
             Rect r = rects[(int)b];
-            Pill(r, new Color(0.04f, 0.05f, 0.07f, 0.5f));
-            Text(r, text, button, Color.white);
+            Ui.Pill(r, new Color(0.04f, 0.05f, 0.07f, 0.5f));
+            Ui.Text(r, text, button, Color.white);
         }
 
         void DrawHelp(Rect safe, float u)
         {
-            Fill(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.02f, 0.03f, 0.05f, 0.85f));
+            Ui.Fill(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.02f, 0.03f, 0.05f, 0.85f));
             Rect head = new Rect(safe.x, safe.y + u * 0.3f, safe.width, u * 2.2f);
-            Text(head, "FLICK CITY", title, Color.white);
-            Fill(new Rect(safe.center.x - u * 1.6f, head.yMax + u * 0.15f, u * 3.2f, u * 0.12f), Accent);
+            Ui.Text(head, "FLICK CITY", title, Color.white);
+            Ui.Fill(new Rect(safe.center.x - u * 1.6f, head.yMax + u * 0.15f, u * 3.2f, u * 0.12f), Ui.Accent);
 
             float gap = u * 0.6f;
             float colW = Mathf.Min((safe.width - u - gap * 3f) / 4f, u * 11f);
@@ -357,8 +286,8 @@ namespace FlickCity
                 "Space J L K I U O N M: ollie, kickflip, heelflip, shove-its, varials, 360 flip, laser flip\n" +
                 "G hardflip · V inward heel · B impossible · Y double kickflip · P 360 shove-it\n" +
                 "Ctrl + key = nollie · Z/X manuals\n" +
-                "R reset · T spot · C camera · F2 graphics · Tab skater · H help\n\n" +
-                H + "SKATER" + E + " (top right): change your skater, clothes, stance (regular or goofy) and board",
+                "R reset · T spot · C camera · F2 graphics · Tab skater · H help · Esc menu\n\n" +
+                H + "MENU" + E + " (top right): maps, spots, your skater (a real person or your own), stance, board and settings",
                 help);
             GUI.Label(new Rect(x0 + (colW + gap), top, colW, hgt),
                 H + "FLIP TRICKS" + E + " (pull back first)\n" +
@@ -400,7 +329,7 @@ namespace FlickCity
                 "Land tricks in a row for a combo. Roll away to bank it. Bail and it's gone.",
                 help);
 
-            Text(new Rect(safe.x, safe.yMax - u * 1.1f, safe.width, u), "TAP OR PRESS ANY KEY TO SKATE", button, Color.white);
+            Ui.Text(new Rect(safe.x, safe.yMax - u * 1.1f, safe.width, u), "TAP OR PRESS ANY KEY TO SKATE", button, Color.white);
         }
     }
 }
