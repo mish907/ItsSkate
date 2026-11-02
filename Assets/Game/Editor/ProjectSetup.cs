@@ -83,19 +83,15 @@ namespace FlickCity.EditorTools
             Shader character = Shader.Find("FlickCity/Character");
             if (character != null && AssetDatabase.LoadAssetAtPath<Material>(CharacterMatPath) == null)
                 AssetDatabase.CreateAsset(new Material(character) { name = "FlickCity_Character" }, CharacterMatPath);
-            if (AssetDatabase.LoadAssetAtPath<Material>(SkyMatPath) == null)
+            // the cloudy sky (Sky.cs sets its colours, sun and clouds at runtime)
+            Shader skyShader = Shader.Find("FlickCity/Sky");
+            var skyMat = AssetDatabase.LoadAssetAtPath<Material>(SkyMatPath);
+            if (skyShader != null && skyMat == null)
+                AssetDatabase.CreateAsset(new Material(skyShader) { name = "FlickCity_Sky" }, SkyMatPath);
+            else if (skyShader != null && skyMat.shader != skyShader)
             {
-                Shader s = Shader.Find("Skybox/Procedural");
-                if (s != null)
-                {
-                    var sky = new Material(s) { name = "FlickCity_Sky" };
-                    sky.SetFloat("_SunSize", 0.035f);
-                    sky.SetFloat("_AtmosphereThickness", 0.9f);
-                    sky.SetColor("_SkyTint", new Color(0.52f, 0.62f, 0.78f));
-                    sky.SetColor("_GroundColor", new Color(0.42f, 0.42f, 0.42f));
-                    sky.SetFloat("_Exposure", 1.25f);
-                    AssetDatabase.CreateAsset(sky, SkyMatPath);
-                }
+                skyMat.shader = skyShader;
+                EditorUtility.SetDirty(skyMat);
             }
         }
 

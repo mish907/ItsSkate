@@ -3,9 +3,10 @@ using UnityEngine;
 namespace FlickCity
 {
     /// <summary>
-    /// Follow camera. "Low" is the console-style view: close to the board, low and wide.
-    /// "High" is a classic chase camera. It swings round behind the travel direction,
-    /// keeps clear of walls, and follows the ragdoll during bails.
+    /// Follow camera. "Low" is the console skate games' board cam: down near the board, close behind it, looking
+    /// a little up at the rider through a wide lens (PostFX bends it a touch, like a fisheye), and it dips when
+    /// you land. "High" is a classic chase camera. Both swing round behind the travel direction, keep clear of
+    /// walls, and follow the ragdoll during bails.
     /// </summary>
     public class SkateCamera : MonoBehaviour
     {
@@ -14,8 +15,9 @@ namespace FlickCity
             public float Height, Distance, LookHeight, LookAhead, Fov;
         }
 
-        static readonly View Low = new View { Height = 0.85f, Distance = 2.7f, LookHeight = 0.75f, LookAhead = 2.5f, Fov = 76f };
+        static readonly View Low = new View { Height = 0.6f, Distance = 2.3f, LookHeight = 0.85f, LookAhead = 1.4f, Fov = 72f };
         static readonly View High = new View { Height = 2.4f, Distance = 5.2f, LookHeight = 1.0f, LookAhead = 1.5f, Fov = 60f };
+        const float MaxHorizontalFov = 112f;   // on wide phones the vertical view narrows so the sides don't stretch
         const int WorldMask = ~(1 << 2);
 
         public Skater target;
@@ -34,6 +36,8 @@ namespace FlickCity
         Camera cam;
         float yaw, yawVel, focusY, focusYVel;
         bool snapped;
+        SkaterState lastState;
+        float lastY, fallSpeed, dip, dipVel;
         Vector3 showPoint, showPointVel;
         float showDist, showDistVel;
         bool showSnapped;
@@ -66,8 +70,9 @@ namespace FlickCity
             if (!snapped)
             {
                 yaw = travel.sqrMagnitude > 0.01f ? Mathf.Atan2(travel.x, travel.z) * Mathf.Rad2Deg : 0f;
-                focusY = tp.y;
-                yawVel = focusYVel = 0f;
+                focusY = lastY = tp.y;
+                yawVel = focusYVel = fallSpeed = dip = dipVel = 0f;
+                lastState = target.State;
                 snapped = true;
             }
             else if (target.State != SkaterState.Bail && travel.sqrMagnitude > 0.01f)
@@ -80,28 +85,48 @@ namespace FlickCity
             float ySmooth = target.State == SkaterState.Air ? 0.25f : target.State == SkaterState.Bail ? 0.3f : 0.08f;
             focusY = Mathf.SmoothDamp(focusY, tp.y, ref focusYVel, ySmooth);
 
+            // Landing: the camera dips with the impact and springs back, like a filmer's knees.
+            if (dt > 0f)
+            {
+                if (target.State == SkaterState.Air) fallSpeed = Mathf.Max(0f, (lastY - tp.y) / dt);
+                if (lastState == SkaterState.Air && target.State == SkaterState.Ground)
+                    dipVel -= Mathf.Min(fallSpeed, 10f) * 0.3f;
+                dipVel += (-dip * 160f - dipVel * 16f) * dt;
+                dip += dipVel * dt;
+                lastState = target.State;
+                lastY = tp.y;
+            }
+
             Vector3 focus = new Vector3(tp.x, focusY, tp.z);
             Quaternion yr = Quaternion.Euler(0f, yaw, 0f);
             float dist = target.State == SkaterState.Bail ? v.Distance + 1.5f : v.Distance;
             Vector3 pivot = focus + Vector3.up * 1f;
-            Vector3 desired = focus + yr * Vector3.back * dist + Vector3.up * v.Height;
+            Vector3 desired = focus + yr * Vector3.back * dist + Vector3.up * (v.Height + dip);
 
             // don't go through walls
             Vector3 toCam = desired - pivot;
             float len = toCam.magnitude;
             if (len > 0.01f && Physics.SphereCast(pivot, 0.2f, toCam / len, out RaycastHit hit, len, WorldMask,
                     QueryTriggerInteraction.Ignore))
-                desired = pivot + toCam / len * Mathf.Max(0.3f, hit.distance - 0.05f);
+            {
+                float keep = Mathf.Max(0.3f, hit.distance - 0.05f);
+                // pushed in close: rise and look down over the rider's shoulder rather than into their back
+                desired = pivot + toCam / len * keep + Vector3.up * ((1f - keep / len) * 1.2f);
+            }
 
             transform.position = desired;
-            Vector3 look = focus + Vector3.up * v.LookHeight + yr * Vector3.forward * v.LookAhead;
+            Vector3 look = focus + Vector3.up * (v.LookHeight + dip * 0.5f) + yr * Vector3.forward * v.LookAhead;
             if ((look - desired).sqrMagnitude > 0.0001f) transform.rotation = Quaternion.LookRotation(look - desired, Vector3.up);
             if (cam != null)
             {
-                float fov = v.Fov + Mathf.Clamp(target.Speed - 6f, 0f, 12f) * 0.5f;
+                float fov = Mathf.Min(v.Fov, VerticalFov(MaxHorizontalFov, cam.aspect));
+                fov += Mathf.Clamp(target.Speed - 6f, 0f, 12f) * 0.5f;
                 cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, Mathf.Clamp01(dt * 3f));
             }
         }
+
+        static float VerticalFov(float horizontal, float aspect) =>
+            2f * Mathf.Atan(Mathf.Tan(horizontal * 0.5f * Mathf.Deg2Rad) / Mathf.Max(aspect, 0.1f)) * Mathf.Rad2Deg;
 
         // Customising: the game is paused, so this runs on real time. The camera circles the rider at the
         // height of whatever is being changed, and frames it right of centre.

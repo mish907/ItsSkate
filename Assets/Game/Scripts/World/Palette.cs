@@ -331,7 +331,8 @@ namespace FlickCity
                     // four 1.6 m windows per tile, each a slightly different shade, with pale frames between
                     float wu = u * 4f;
                     int win = Mathf.FloorToInt(wu);
-                    float frame = Edge(wu - win, 0.5f, 1, 0, 0.05f);
+                    float f = wu - win;
+                    float frame = Mathf.Clamp01((0.06f - Mathf.Min(f, 1f - f)) / 0.015f);   // crisp mullions
                     float tone = 0.5f + (Hash(win, 1, seed) - 0.5f) * 0.3f + (v - 0.5f) * 0.12f;
                     return new Vector4(Mathf.Lerp(tone, 0.95f, frame), blotch, Mathf.Lerp(0.6f, 0.1f, frame), 0f);
                 }

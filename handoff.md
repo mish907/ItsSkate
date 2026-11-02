@@ -3,7 +3,10 @@
 Written 2026-10-29, updated 2026-11-02. Last feature commit: "Switch to URP and
 make the skater look and ride more realistically", on the branch
 `realism-update` (made from `main` at `c28dff5`, no remote). It isn't merged
-into `main` yet.
+into `main` yet. The Skate 3 look (below) is on top of it, **not committed
+yet**. The changes to `ProjectSettings/GraphicsSettings.asset`,
+`QualitySettings.asset` and the new `URPProjectSettings.asset` were already
+there before it (the editor wrote them) and aren't part of it.
 
 ## Where things stand
 
@@ -13,11 +16,13 @@ into `main` yet.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **An APK of the realism update is built**: `Builds/Skate3.apk` (34.2 MB,
-  built 2026-10-30; URP and its shaders doubled the size). Older builds were
-  renamed by the user: `Skate 0.1.apk`, `Skate 0.2.apk`, `Skate v0.3.apk` (the
-  skater update) and `Skate3 (before skater update).apk`. `Builds/` is
-  git-ignored. Burst now comes in with URP, so a build also leaves a
+- **An APK of the Skate 3 look is built**: `Builds/Skate3.apk` (34.2 MB,
+  built 2026-11-02, from the uncommitted working tree). The realism update's
+  APK was copied to `Skate3 (before Skate 3 look).apk` first. (The build log's
+  total this time said 691 MB, not ~204, but the APK's size didn't change.)
+  Older builds were renamed by the user: `Skate 0.1.apk`, `Skate 0.2.apk`,
+  `Skate v0.3.apk` (the skater update) and
+  `Skate3 (before skater update).apk`. `Builds/` is git-ignored. Burst now comes in with URP, so a build also leaves a
   `Flick City_BurstDebugInformation_DoNotShip` folder there; it isn't needed.
 - **None of the updates has run on a phone yet.** The "Not verified" lists are
   the work that's left to check.
@@ -47,6 +52,44 @@ into `main` yet.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate3.apk"
   ```
+
+## The Skate 3 look (uncommitted, on `realism-update`)
+
+The user asked for it to look like EA's *Skate 3*. It's inspired by it, not
+copied: no logos, fonts, names or assets from the game. The changes are the
+camera, the HUD, the grade, the sky and a little of the city.
+
+| Area | Files | Summary |
+|---|---|---|
+| HUD | `Game/Hud.cs` (largely rewritten), `Game/Game.cs` | Laid out like the console skate games. The **trick line** is low in the middle: the combo in capitals, with the points and `X n` multiplier under it in the accent gold. It punches (scales up) when a trick joins. When a combo ends, `ComboEnded` keeps it on screen: banked rises as `+points` in gold, lost (bail) is red and struck through. A **location banner** (`ShowLocation`, from `Game.RespawnAtSpot`) slides in top left under a gold bar. It replaced the old spot-name flash. The score and speed are small in the top-left corner. Buttons are dark rounded pills (`GUI.DrawTexture` with a border radius). All HUD text goes through `Text()`: **condensed** to 0.8 width with `GUI.matrix` about its anchor (no font asset needed), with an outline and a drop shadow. `Accent`/`BailRed` are public statics. The help screen has gold headings |
+| Camera | `Game/SkateCamera.cs` | Low view: height 0.6 (was 0.85), distance 2.3 (2.7), look height 0.85, look ahead 1.4 (2.5), FOV 72. On aspects wider than ~16:9 the vertical FOV is capped so the horizontal stays ≤ 112° (`MaxHorizontalFov`). Before, 76° vertical on a 20:9 phone was ~120° across. **Landing dip**: a spring (`dip`) kicked by the fall speed when Air → Ground. When a wall pushes the camera in, it now also rises (up to 1.2 m) to look over the rider's shoulder |
+| Post | `Game/PostFX.cs` | Exposure 0.3, contrast 14, saturation 14, temperature 2 (was 7: the concrete looked beige), a cool-shadows / warm-highlights `ShadowsMidtonesHighlights`, bloom 0.5 at threshold 0.95, vignette 0.2. **Film grain removed.** **Lens distortion** −0.2 (barrel, a slight fisheye) only on the low camera, off on the Skater screen |
+| Sky | `Shaders/FlickSky.shader` (new), `World/Sky.cs` (new), `Editor/ProjectSetup.cs`, `Resources/FlickCity_Sky.mat`, `Game/Game.cs` | A URP skybox: a gradient from the zenith blue to the horizon haze, the sun's disc and glow (HDR, so it blooms), and a cloud sheet in perspective from a 256² tileable FBM noise texture made at startup (`Sky.CloudNoise`, R shapes, G detail, contrast-stretched). The clouds drift slowly and thin out at the horizon. `Sky.Setup` instantiates the Resources material (so the shader ships), points `_SunDir` at the sun, and sets the **fog colour to the horizon colour**. Fog is now 50–420 m (was 80–320), so the far city fades into the sky. `ProjectSetup` switches the sky material's shader to `FlickCity/Sky` (it was `Skybox/Procedural`). `Game.OnDestroy` destroys the material and its texture. Sun a little whiter (1, 0.95, 0.86) at 1.5; ambient sky a little bluer |
+| City | `World/CityBuilder.cs`, `World/Palette.cs` | Buildings over 24 m are **glass towers**: 2.5 m window bands every 3.5 m (thin wall between) and a glass lobby. Lower ones keep the 1.3 m bands. The window texture's mullions are crisp now (they were soft ramps). The School spot moved 1.5 m away from the building, so the low camera fits behind the rider |
+
+### Verification that was done
+
+- The temporary screenshot harness again (Windows build, 1600×900, deleted
+  afterwards; a copy is in the session's scratch folder only). It ran the same
+  script before and twice after: idle, push, roll, carve, kickflip pop/air/
+  landing/bank, a kickflip + manual combo and its bank, a bail (an ollie with
+  a ~60° spin → "Landed sideways"), the high camera, all 7 spots, the help
+  screen and the Skater screen.
+- Fixed from those: the help screen's gold bar touched the title; the School
+  spawn put the camera in the rider's back.
+- Batch builds: Windows (no errors) and the Android APK (see "Where things
+  stand").
+
+### Not verified yet
+
+- **On a phone**: the HUD's text sizes and the condensed text's sharpness
+  (IMGUI scales the glyphs sideways); the 112° cap on a 20:9 screen; the cost
+  of the sky (two texture reads per sky pixel) and the startup time of the
+  noise texture (256², ~1.4 M hash calls on the main thread).
+- The landing dip and the over-the-shoulder rise in real play (seen in stills
+  only).
+- The fisheye on Low graphics (it's part of URP's uber post pass, so it should
+  cost almost nothing).
 
 ## The realism update (URP, skater shading, riding posture; branch `realism-update`)
 
@@ -301,8 +344,8 @@ customisable skater and make it more lifelike (not import a scanned model).
   named opposite to the approach side, the way skaters name them.
 - Append to `TrickId` only. Keyboard shortcuts pass it as an int.
 - Building windows are still horizontal glass bands (with frames in the
-  texture). Cars are plain boxes. There are no normal maps or ambient
-  occlusion.
+  texture), taller on the glass towers. Cars are plain boxes. Trees are
+  clumps of spheres.
 - The help screen font is `u * 0.42`. Check it's readable on small phones.
 
 ## Tuning knobs
@@ -318,7 +361,12 @@ customisable skater and make it more lifelike (not import a scanned model).
 - `GrindBook` table: points, rate and friction per grind; `SurfaceFriction`
   per rail kind.
 - `PostFX` fields: exposure (stops), bloom, contrast and saturation (−100..100),
-  temperature, vignette, grain. `Game.SetupLighting`: sun, ambient, fog.
+  temperature, vignette, fisheye. `Game.SetupLighting`: sun, ambient, fog
+  distances. `Sky`: zenith and horizon colours (the horizon is also the fog
+  colour); `FlickSky.shader`: cloud cover, scale and drift.
+- `SkateCamera.Low`: height, distance, look height and ahead, FOV;
+  `MaxHorizontalFov`; the landing dip's kick (0.3 × fall speed) and spring.
+- `Hud`: `Condense` (0.8), `Accent`, the text sizes in `EnsureStyles`.
 - `ProjectSetup.EnsurePipeline`/`EnsureRenderer`: shadows, cascades, MSAA, SSAO.
 - `FlickCharacter.shader`: skin wrap (`wrap`), hair highlight powers, cloth
   bump and crease strengths, sheen. `LookMaterials.Fabric`: the weaves.
@@ -368,5 +416,9 @@ customisable skater and make it more lifelike (not import a scanned model).
 5. Visuals:
    - Normal maps, or derivative bump, in `FlickWorld.shader`.
    - Window grids on facades.
-   - Better cars.
-   - Bake the detail textures in the editor to cut startup time.
+   - Better cars and trees.
+   - Bake the detail textures (and the cloud noise) in the editor to cut
+     startup time.
+6. More of the Skate 3 feel: a bone-break readout for slams, a
+   replay/clip button, droppable kickers and rails, a mega ramp, a restyled
+   Skater screen in the HUD's condensed capitals.

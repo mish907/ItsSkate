@@ -20,6 +20,7 @@ namespace FlickCity
         CustomizeMenu menu;
         SkaterLook look;
         Light sun;
+        Material skyMaterial;
         PostFX post;
         UniversalAdditionalCameraData camData;
         UniversalRenderPipelineAsset pipeline;
@@ -69,7 +70,8 @@ namespace FlickCity
             menu.Closed += CloseMenu;
             controls.menu = menu;
 
-            score.Banked += (pts, text) => hud.Flash("+" + pts.ToString("N0"), text, new Color(1f, 0.85f, 0.3f));
+            score.Banked += (pts, text) => hud.ComboEnded(pts, text, true);
+            score.Lost += text => hud.ComboEnded(0, text, false);
             RespawnAtSpot();
 
             if (PlayerPrefs.GetInt("seenHelp", 0) == 0) OpenHelp();
@@ -79,6 +81,11 @@ namespace FlickCity
         {
             if (Instance == this) Instance = null;
             Time.timeScale = 1f;
+            if (skyMaterial != null)
+            {
+                Destroy(skyMaterial.GetTexture("_CloudTex"));
+                Destroy(skyMaterial);
+            }
             // the graphics setting changes the pipeline asset itself: in the editor, leave it as it was
             if (pipeline != null)
             {
@@ -113,7 +120,6 @@ namespace FlickCity
             {
                 spot = (spot + 1) % city.Spots.Count;
                 RespawnAtSpot();
-                hud.Flash(city.Spots[spot].Name, "", Color.white);
             }
             if (f.CameraToggle)
             {
@@ -131,7 +137,7 @@ namespace FlickCity
         }
 
         // High: soft shadows in four cascades (the nearest one sharp enough for the skater's own shadows), 4x MSAA,
-        // ambient occlusion and film grain. Low is for older phones: hard shadows in two cascades,
+        // ambient occlusion and a finer bloom. Low is for older phones: hard shadows in two cascades,
         // FXAA, no ambient occlusion (the second renderer in the pipeline asset).
         void ApplyGraphics()
         {
@@ -194,7 +200,7 @@ namespace FlickCity
             City.Spot s = city.Spots[spot];
             skater.Respawn(s.Position, s.Yaw);
             skateCam.Snap();
-            hud.SpotName = s.Name;
+            hud.ShowLocation(s.Name);
         }
 
         public void OnBail(string reason)
@@ -212,13 +218,13 @@ namespace FlickCity
 
         void SetupLighting()
         {
-            // Afternoon sun, low enough for long shadows. The camera renders in HDR and the
+            // A clear afternoon, low enough for long shadows. The camera renders in HDR and the
             // post-processing tone maps it, so the sun can be properly bright.
             var sunGo = new GameObject("Sun");
             sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.93f, 0.82f);
-            sun.intensity = 1.45f;
+            sun.color = new Color(1f, 0.95f, 0.86f);
+            sun.intensity = 1.5f;
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.88f;
             sun.shadowNormalBias = 0.3f;
@@ -226,17 +232,16 @@ namespace FlickCity
             RenderSettings.sun = sun;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.50f, 0.56f, 0.65f);
-            RenderSettings.ambientEquatorColor = new Color(0.45f, 0.46f, 0.47f);
-            RenderSettings.ambientGroundColor = new Color(0.27f, 0.25f, 0.22f);
+            RenderSettings.ambientSkyColor = new Color(0.50f, 0.58f, 0.70f);
+            RenderSettings.ambientEquatorColor = new Color(0.46f, 0.48f, 0.50f);
+            RenderSettings.ambientGroundColor = new Color(0.27f, 0.26f, 0.24f);
 
-            var sky = Resources.Load<Material>("FlickCity_Sky");
-            if (sky != null) RenderSettings.skybox = sky;
+            // the cloudy sky, and a haze that fades the far city into its horizon (Sky sets the fog colour)
+            skyMaterial = Sky.Setup(sun);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.70f, 0.78f, 0.87f);
-            RenderSettings.fogStartDistance = 80f;
-            RenderSettings.fogEndDistance = 320f;
+            RenderSettings.fogStartDistance = 50f;
+            RenderSettings.fogEndDistance = 420f;
         }
 
         // One reflection of the whole city, taken at startup, for windows, rails and glossy stone.

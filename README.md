@@ -1,9 +1,10 @@
 # Flick City
 
 An open-world skateboarding game for Android, made with **Unity 6**, that plays
-like the console skate games: a trick stick you **pull back and flick**,
-physics-based riding, a low wide camera, a whole city to skate, and ragdoll
-bails.
+and looks like the console skate games: a trick stick you **pull back and
+flick**, physics-based riding, a low board cam with a wide, slightly fisheye
+lens, a sunny city under a cloudy blue sky, a bare HUD with the trick line low
+in the middle, and ragdoll bails.
 
 Everything is our own: the code, the city, the skater, the sounds (generated in
 code), and the name. No content from EA's *Skate* games or any other game is
@@ -39,17 +40,27 @@ used. "Flick City" is a working title, so rename it if you like (see
 - **Graphics**: Unity's **Universal Render Pipeline (URP)** with physically
   based lighting: soft sun shadows in four cascades (sharp right round the
   skater), screen-space ambient occlusion (soft contact shadows in corners,
-  under benches and round your feet), a sky-lit ambient, reflections, and a
-  camera-like finish: filmic (ACES) tone mapping, bloom, a warm white balance,
-  a vignette and fine film grain. City surfaces have
-  procedural detail and matching bumps (concrete grain, sidewalk joints,
-  asphalt, bricks, wood, brushed metal, window frames). The skater's skin
+  under benches and round your feet), a sky-lit ambient, reflections, and the
+  console skate games' sunny look: a blue sky with drifting clouds that pales
+  into a hazy horizon (the far city fades into it), bright clean concrete,
+  punchy colour with cool shadows and warm highlights, filmic (ACES) tone
+  mapping, bloom round the sun and a light vignette. Downtown towers are glass.
+  City surfaces have procedural detail and matching bumps (concrete grain,
+  sidewalk joints, asphalt, bricks, wood, brushed metal, window frames). The skater's skin
   scatters light (soft, warm shadow edges; ears glow against the sun), hair has
   highlights running across the strands, and clothes have their own weave
   (cotton, denim twill, knitted ribs), creases and a soft sheen. A real
   skateboard with concave, kicks, trucks that steer and spinning wheels.
   **Gfx** switches to a lighter setting for older phones (hard shadows, no
-  ambient occlusion or grain, FXAA instead of MSAA).
+  ambient occlusion, cheaper bloom, FXAA instead of MSAA).
+- **Camera**: the low board cam sits down by the board, close behind it,
+  looking up at the rider through a wide lens that bends a little at the edges,
+  and dips when you land. **Cam** switches to a higher chase camera.
+- **HUD**: nothing on screen while you ride but the trick line, low in the
+  middle (the tricks in your combo in capitals, with the points and multiplier
+  under them; it punches as each trick joins), a banner with the spot's name
+  when you arrive, and the score and speed small in the top-left corner. A
+  banked combo rises in gold, a lost one is struck through in red.
 - **Quarter pipes**: ride straight up and you launch, turn around on the way,
   and land back down the ramp.
 - **Ragdoll bails** with a slam score.
@@ -199,9 +210,11 @@ Assets/Game/Scripts/Skater   Skater.cs (physics and tricks), SkaterRig.cs (posin
                              Ragdoll.cs, SkateAudio.cs
 Assets/Game/Scripts/Input    RawInput.cs (touch/mouse/keyboard/controller), SkateControls.cs
 Assets/Game/Scripts/World    CityBuilder.cs (the city), Shapes.cs (ramps, boxes, rails),
-                             GrindRail.cs, Palette.cs (colours, surfaces, detail textures)
+                             GrindRail.cs, Palette.cs (colours, surfaces, detail textures),
+                             Sky.cs (the sky material, its cloud noise, the haze)
 Assets/Game/Shaders          FlickWorld.shader (city surfaces), FlickCharacter.shader (skin, hair,
-                             cloth and the board's graphics); both URP shaders
+                             cloth and the board's graphics), FlickSky.shader (sky and clouds);
+                             all URP shaders
 Assets/Game/Settings         the URP pipeline asset and its High/Low renderers (made by ProjectSetup)
 Assets/Game/Editor           ProjectSetup.cs (first-time setup, URP settings), BuildTools.cs (APK build)
 ```

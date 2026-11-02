@@ -5,29 +5,31 @@ using UnityEngine.Rendering.Universal;
 namespace FlickCity
 {
     /// <summary>
-    /// The camera's look, as a URP post-processing volume made in code: filmic (ACES) tone mapping so the sunlit
-    /// city doesn't clip, soft bloom, a touch of warmth and contrast, and a vignette, like a real camera. High
-    /// graphics adds fine film grain. On the Skater screen a shallow depth of field keeps the rider sharp and
-    /// softens the street behind. (No motion blur: URP's camera blur would smear the rider the camera follows.)
+    /// The camera's look, as a URP post-processing volume made in code, graded like the console skate games' sunny
+    /// city: filmic (ACES) tone mapping so the sunlit concrete doesn't clip, a clean bright exposure, punchy colour
+    /// and contrast, cool shadows under warm highlights, a soft bloom round the sky and the sun, and a light
+    /// vignette. The low board cam's wide lens bends a little at the edges, like a filmer's fisheye. On the Skater
+    /// screen a shallow depth of field keeps the rider sharp and softens the street behind. (No motion blur: URP's
+    /// camera blur would smear the rider the camera follows.)
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public class PostFX : MonoBehaviour
     {
-        public float exposure = 0.25f;        // stops, before tone mapping
-        public float bloomThreshold = 1.1f;
-        public float bloomIntensity = 0.35f;
-        public float contrast = 8f;           // -100 .. 100
-        public float saturation = 4f;         // -100 .. 100
-        public float temperature = 7f;        // warm afternoon light
-        public float vignette = 0.24f;
-        public float grain = 0.14f;
+        public float exposure = 0.3f;         // stops, before tone mapping
+        public float bloomThreshold = 0.95f;
+        public float bloomIntensity = 0.5f;
+        public float contrast = 14f;          // -100 .. 100
+        public float saturation = 14f;        // -100 .. 100
+        public float temperature = 2f;        // a touch warm, but the concrete stays grey
+        public float vignette = 0.2f;
+        public float fisheye = -0.2f;         // lens distortion on the low camera (negative bulges, like a fisheye)
 
-        /// <summary>Follows the Skater screen's camera to focus the depth of field on the rider.</summary>
+        /// <summary>Follows the game camera: the fisheye goes with the low camera, the depth of field with the Skater screen.</summary>
         public SkateCamera follow;
 
         VolumeProfile profile;
         Bloom bloom;
-        FilmGrain film;
+        LensDistortion lens;
         DepthOfField dof;
         bool high = true;
 
@@ -48,19 +50,23 @@ namespace FlickCity
             WhiteBalance white = profile.Add<WhiteBalance>();
             white.temperature.Override(temperature);
 
+            // shadows lean blue (lit by the sky), highlights a little warm (lit by the sun)
+            ShadowsMidtonesHighlights smh = profile.Add<ShadowsMidtonesHighlights>();
+            smh.shadows.Override(new Vector4(0.94f, 0.98f, 1.08f, 0f));
+            smh.highlights.Override(new Vector4(1.04f, 1.01f, 0.96f, 0f));
+
             bloom = profile.Add<Bloom>();
             bloom.threshold.Override(bloomThreshold);
             bloom.intensity.Override(bloomIntensity);
-            bloom.scatter.Override(0.65f);
+            bloom.scatter.Override(0.72f);
 
             Vignette v = profile.Add<Vignette>();
             v.intensity.Override(vignette);
             v.smoothness.Override(0.45f);
 
-            film = profile.Add<FilmGrain>();
-            film.type.Override(FilmGrainLookup.Thin1);
-            film.intensity.Override(grain);
-            film.response.Override(0.85f);
+            lens = profile.Add<LensDistortion>();
+            lens.intensity.Override(fisheye);
+            lens.scale.Override(1f);
 
             dof = profile.Add<DepthOfField>();
             dof.mode.Override(DepthOfFieldMode.Off);
@@ -79,19 +85,19 @@ namespace FlickCity
             if (profile != null) Destroy(profile);
         }
 
-        /// <summary>Low graphics drops the grain and keeps the bloom cheap.</summary>
+        /// <summary>Low graphics keeps the bloom cheap.</summary>
         public void SetHigh(bool on)
         {
             high = on;
             if (profile == null) return;
             bloom.highQualityFiltering.Override(on);
             bloom.downscale.Override(on ? BloomDownscaleMode.Half : BloomDownscaleMode.Quarter);
-            film.active = on;
         }
 
         void LateUpdate()
         {
             bool showroom = follow != null && follow.showroom && follow.target != null && follow.target.Rig != null;
+            lens.active = follow != null && follow.lowMode && !showroom && fisheye != 0f;
             if (!showroom)
             {
                 dof.mode.Override(DepthOfFieldMode.Off);

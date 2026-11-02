@@ -163,8 +163,17 @@ namespace FlickCity
             Shapes.Block(b, "Building", x, z, sx, sz, baseY, height, color);
             // a stone plinth along the street
             Shapes.Box(b, "Plinth", new Vector3(x, baseY + 0.4f, z), new Vector3(sx + 0.08f, 0.8f, sz + 0.08f), Palette.Granite, 0f, false, 0.3f);
-            for (float y = baseY + 2.6f; y < baseY + height - 1.2f; y += 3.5f)
-                Shapes.Box(b, "Windows", new Vector3(x, y + 0.65f, z), new Vector3(sx + 0.1f, 1.3f, sz + 0.1f), Palette.Window, 0f, false, 0.7f);
+            if (height > 24f)
+            {
+                // a downtown glass tower: windows nearly floor to floor, thin bands of wall between, a glass lobby
+                for (float y = baseY + 1f; y + 2.5f < baseY + height - 0.6f; y += 3.5f)
+                    Shapes.Box(b, "Windows", new Vector3(x, y + 1.25f, z), new Vector3(sx + 0.1f, 2.5f, sz + 0.1f), Palette.Window, 0f, false, 0.7f);
+            }
+            else
+            {
+                for (float y = baseY + 2.6f; y < baseY + height - 1.2f; y += 3.5f)
+                    Shapes.Box(b, "Windows", new Vector3(x, y + 0.65f, z), new Vector3(sx + 0.1f, 1.3f, sz + 0.1f), Palette.Window, 0f, false, 0.7f);
+            }
             Shapes.Box(b, "Roof edge", new Vector3(x, baseY + height + 0.2f, z), new Vector3(sx + 0.3f, 0.4f, sz + 0.3f), Palette.Roof, 0f, false);
         }
 
@@ -438,7 +447,8 @@ namespace FlickCity
             LightPole(b, new Vector3(-20f, CurbH, -21f));
             LightPole(b, new Vector3(20f, CurbH, -21f));
 
-            city.AddSpot("School", b.TransformPoint(new Vector3(0f, top + 0.05f, 6.5f)), 180f);
+            // far enough from the building that the low camera fits behind the rider
+            city.AddSpot("School", b.TransformPoint(new Vector3(0f, top + 0.05f, 5f)), 180f);
         }
 
         static void Parking(Transform b, City city)
