@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace FlickCity
 {
@@ -20,6 +21,10 @@ namespace FlickCity
         SkaterLook look;
         Light sun;
         PostFX post;
+        UniversalAdditionalCameraData camData;
+        UniversalRenderPipelineAsset pipeline;
+        int savedMsaa, savedCascades, savedShadowRes;
+        float savedShadowDistance;
         bool highGraphics;
         readonly ScoreKeeper score = new ScoreKeeper();
         int spot;
@@ -74,6 +79,14 @@ namespace FlickCity
         {
             if (Instance == this) Instance = null;
             Time.timeScale = 1f;
+            // the graphics setting changes the pipeline asset itself: in the editor, leave it as it was
+            if (pipeline != null)
+            {
+                pipeline.msaaSampleCount = savedMsaa;
+                pipeline.shadowCascadeCount = savedCascades;
+                pipeline.mainLightShadowmapResolution = savedShadowRes;
+                pipeline.shadowDistance = savedShadowDistance;
+            }
         }
 
         void Update()
@@ -117,17 +130,34 @@ namespace FlickCity
             }
         }
 
-        // High: soft shadows in two cascades, 4x anti-aliasing and bloom. Low is for older phones.
+        // High: soft shadows in four cascades (the nearest one sharp enough for the skater's own shadows), 4x MSAA,
+        // ambient occlusion and film grain. Low is for older phones: hard shadows in two cascades,
+        // FXAA, no ambient occlusion (the second renderer in the pipeline asset).
         void ApplyGraphics()
         {
-            QualitySettings.shadows = ShadowQuality.All;
-            QualitySettings.shadowResolution = highGraphics ? ShadowResolution.High : ShadowResolution.Medium;
-            QualitySettings.shadowCascades = highGraphics ? 2 : 1;
-            QualitySettings.shadowDistance = highGraphics ? 60f : 40f;
-            QualitySettings.antiAliasing = highGraphics ? 4 : 0;
+            if (pipeline == null && GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
+            {
+                pipeline = urp;
+                savedMsaa = urp.msaaSampleCount;
+                savedCascades = urp.shadowCascadeCount;
+                savedShadowRes = urp.mainLightShadowmapResolution;
+                savedShadowDistance = urp.shadowDistance;
+            }
+            if (pipeline != null)
+            {
+                pipeline.msaaSampleCount = highGraphics ? 4 : 1;
+                pipeline.shadowCascadeCount = highGraphics ? 4 : 2;
+                pipeline.mainLightShadowmapResolution = highGraphics ? 2048 : 1024;
+                pipeline.shadowDistance = highGraphics ? 70f : 45f;
+            }
+            if (camData != null)
+            {
+                camData.SetRenderer(highGraphics ? 0 : 1);
+                camData.antialiasing = highGraphics ? AntialiasingMode.None : AntialiasingMode.FastApproximateAntialiasing;
+            }
             QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
             if (sun != null) sun.shadows = highGraphics ? LightShadows.Soft : LightShadows.Hard;
-            if (post != null) post.bloom = highGraphics;
+            if (post != null) post.SetHigh(highGraphics);
         }
 
         // The Skater screen pauses the game; the skater stands where they were (or at the last flat spot).
@@ -196,7 +226,7 @@ namespace FlickCity
             RenderSettings.sun = sun;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.52f, 0.60f, 0.72f);
+            RenderSettings.ambientSkyColor = new Color(0.50f, 0.56f, 0.65f);
             RenderSettings.ambientEquatorColor = new Color(0.45f, 0.46f, 0.47f);
             RenderSettings.ambientGroundColor = new Color(0.27f, 0.25f, 0.22f);
 
@@ -240,8 +270,12 @@ namespace FlickCity
             cam.nearClipPlane = 0.05f;
             cam.farClipPlane = 450f;
             cam.fieldOfView = 76f;
-            cam.allowHDR = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.DefaultHDR);
+            cam.allowHDR = true;
             cam.allowMSAA = true;
+            camData = cam.GetUniversalAdditionalCameraData();
+            camData.renderPostProcessing = true;
+            camData.renderShadows = true;
+            camData.dithering = true;   // hides banding in the sky
             post = cam.gameObject.AddComponent<PostFX>();
             if (RenderSettings.skybox != null) cam.clearFlags = CameraClearFlags.Skybox;
             else
@@ -251,6 +285,7 @@ namespace FlickCity
             }
             skateCam = cam.gameObject.AddComponent<SkateCamera>();
             skateCam.target = skater;
+            post.follow = skateCam;
         }
     }
 }

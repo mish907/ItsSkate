@@ -997,7 +997,8 @@ namespace FlickCity
                 {
                     bool windup = f.FlickActive && f.Flick.magnitude > 0.6f && Mathf.Abs(f.Flick.y) > 0.5f && !manual;
                     rs.Crouch = windup ? 0.75f : manual ? 0.2f : powersliding ? 0.55f : f.Brake ? 0.3f
-                        : 0.12f + Mathf.Clamp01(Mathf.Abs(speed) / 14f) * 0.2f;
+                        : 0.16f + Mathf.Clamp01(Mathf.Abs(speed) / 12f) * 0.22f;
+                    rs.Windup = windup;
                     rs.Lean = Mathf.Clamp(lean * Mathf.Clamp01(Mathf.Abs(speed) / 4f), -1f, 1f) * (speed < -0.05f ? -1f : 1f);
                     rs.Manual = manual ? (noseManual ? 2 : 1) : 0;
                     rs.ArmsOut = manual ? 0.7f : powersliding ? 0.6f : 0.15f;

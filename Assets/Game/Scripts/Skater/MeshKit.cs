@@ -7,10 +7,14 @@ namespace FlickCity
     /// <summary>
     /// Builds one smooth mesh out of tubes, blobs and sheets, with a colour (linear RGB, A = gloss),
     /// a texture coordinate and bone weights per vertex. Normals are worked out at the end, smoothed
-    /// across seams and repeated rings within a part but not between parts.
+    /// across seams and repeated rings within a part but not between parts. Each colour can be given a
+    /// <see cref="Kind"/> of material, which goes into the second texture coordinate for the shader.
     /// </summary>
     public class MeshKit
     {
+        /// <summary>What a part is made of; FlickCity/Character lights each its own way (keep the numbers in step).</summary>
+        public enum Kind { Plain = 0, Skin = 1, Hair = 2, Cloth = 3, Denim = 4, Eye = 5, Rubber = 6, Knit = 7 }
+
         public struct Ring
         {
             public Vector3 C;          // centre
@@ -28,7 +32,11 @@ namespace FlickCity
         readonly List<BoneWeight> weights = new List<BoneWeight>();
         readonly List<int> partOf = new List<int>();
         readonly List<int> tris = new List<int>();
+        readonly Dictionary<Color, Kind> kinds = new Dictionary<Color, Kind>();
         int part;
+
+        /// <summary>The material for colours that weren't given a kind.</summary>
+        public Kind DefaultKind = Kind.Plain;
 
         public int VertexCount => verts.Count;
 
@@ -41,6 +49,12 @@ namespace FlickCity
             Color l = QualitySettings.activeColorSpace == ColorSpace.Linear ? c.linear : c;
             l.a = Mathf.Min(gloss, 0.68f);
             return l;
+        }
+
+        /// <summary>Everything painted exactly this colour is made of <paramref name="kind"/>. The first one given wins.</summary>
+        public void SetKind(Color c, Kind kind)
+        {
+            if (!kinds.ContainsKey(c)) kinds[c] = kind;
         }
 
         // ------------------------------------------------------------------ bone weights
@@ -359,6 +373,10 @@ namespace FlickCity
             m.normals = outN;
             m.SetColors(colors);
             m.SetUVs(0, uvs);
+            var kindUv = new Vector2[n];
+            for (int i = 0; i < n; i++)
+                kindUv[i] = new Vector2((float)(kinds.TryGetValue(colors[i], out Kind k) ? k : DefaultKind), 0f);
+            m.SetUVs(1, kindUv);
             if (skinned) m.boneWeights = weights.ToArray();
             m.triangles = outT;
             m.RecalculateBounds();

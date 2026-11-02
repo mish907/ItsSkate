@@ -10,9 +10,6 @@ namespace FlickCity
     /// </summary>
     public static class LookMaterials
     {
-        // The fabric texture averages this, so the body material brightens by its inverse.
-        const float FabricMean = 0.935f;
-
         static Material template;
         static Texture2D fabric;
 
@@ -34,7 +31,13 @@ namespace FlickCity
             return m;
         }
 
-        public static Material Body() => Make(Fabric, 1f, 0f, 1f / FabricMean);
+        /// <summary>The body: what each part is made of comes with the mesh (MeshKit.Kind), the weaves from <see cref="Fabric"/>.</summary>
+        public static Material Body()
+        {
+            Material m = Make(Fabric, 1f);
+            m.SetFloat("_Body", 1f);
+            return m;
+        }
 
         // The setup saves a FlickCity/Character material in Resources so the shader ships in the build.
         static Material Template()
@@ -44,29 +47,41 @@ namespace FlickCity
             if (template == null)
             {
                 Shader s = Shader.Find("FlickCity/Character");
-                if (s == null) s = Shader.Find("Standard");
+                if (s == null) s = Shader.Find("Universal Render Pipeline/Lit");
                 template = new Material(s);
             }
             return template;
         }
 
-        /// <summary>A soft cloth weave. The middle texels are exactly the mean: the skin samples only there.</summary>
+        /// <summary>
+        /// The clothes' fabrics as heights round 0.5, which the shader turns into a tone and a bump:
+        /// R cotton jersey, G denim twill, B knitted ribs, A big creases (sampled much larger). It all tiles.
+        /// </summary>
         public static Texture2D Fabric
         {
             get
             {
                 if (fabric != null) return fabric;
-                const int n = 64;
+                const int n = 128;
                 var px = new Color32[n * n];
                 for (int y = 0; y < n; y++)
                     for (int x = 0; x < n; x++)
                     {
-                        float weave = ((x + y) % 4 < 2 ? 1f : 0.5f) * 0.035f + ((x - y + 64) % 6 < 3 ? 0.02f : 0f);
-                        float noise = Mathf.PerlinNoise(x * 0.23f, y * 0.23f) * 0.07f + Hash(x, y) * 0.045f;
-                        float v = Mathf.Clamp01(0.88f + weave + noise);
-                        if (Mathf.Abs(x - n / 2 + 0.5f) < 3f && Mathf.Abs(y - n / 2 + 0.5f) < 3f) v = FabricMean;
-                        byte b = (byte)Mathf.RoundToInt(v * 255f);
-                        px[y * n + x] = new Color32(b, b, b, 255);
+                        float u = (x + 0.5f) / n, v = (y + 0.5f) / n;
+                        float fibre = Hash(x, y) - 0.5f;
+                        // jersey: columns of little loops, a heathered tone
+                        float jersey = 0.5f + (x % 2 == 0 ? 0.08f : -0.08f) * (y % 2 == 0 ? 0.6f : 1f) + fibre * 0.12f
+                                       + (Wrapped(u, v, 8, 8, 3) - 0.5f) * 0.2f;
+                        // 3/1 twill: raised diagonals, and slubs in the warp threads running down the leg
+                        float twill = (x + y) % 4 < 2 ? 0.7f : 0.36f;
+                        float denim = twill + (Wrapped(u, v, 40, 2, 5) - 0.5f) * 0.14f + fibre * 0.08f;
+                        // knit: ribs every 6 texels, rows of stitches across them
+                        float rib = Mathf.Sin((x % 6 + 0.5f) / 6f * Mathf.PI);
+                        float knit = 0.22f + rib * (0.5f + 0.08f * Mathf.Sin(y * Mathf.PI * 0.5f)) + fibre * 0.08f;
+                        // creases: thin valleys along the contours of noise stretched across the limb
+                        float c = Wrapped(u, v, 3, 7, 11) * 0.7f + Wrapped(u, v, 6, 14, 13) * 0.3f;
+                        float crease = MeshKit.Smooth(0.015f, 0.2f, Mathf.Abs(c - 0.5f));
+                        px[y * n + x] = new Color32(Byte(jersey), Byte(denim), Byte(knit), Byte(crease));
                     }
                 fabric = new Texture2D(n, n, TextureFormat.RGBA32, true, true)
                 {
@@ -76,6 +91,19 @@ namespace FlickCity
                 fabric.Apply(true, true);
                 return fabric;
             }
+        }
+
+        static byte Byte(float f) => (byte)Mathf.Clamp(Mathf.RoundToInt(f * 255f), 0, 255);
+
+        // Value noise on a grid of cx × cy cells that wraps round (u, v in 0..1), so the texture tiles.
+        static float Wrapped(float u, float v, int cx, int cy, int seed)
+        {
+            float x = u * cx, y = v * cy;
+            int x0 = Mathf.FloorToInt(x), y0 = Mathf.FloorToInt(y);
+            float fx = MeshKit.Smooth(0f, 1f, x - x0), fy = MeshKit.Smooth(0f, 1f, y - y0);
+            int xa = x0 % cx, xb = (x0 + 1) % cx, ya = y0 % cy, yb = (y0 + 1) % cy;
+            return Mathf.Lerp(Mathf.Lerp(Hash(xa, ya, seed), Hash(xb, ya, seed), fx),
+                Mathf.Lerp(Hash(xa, yb, seed), Hash(xb, yb, seed), fx), fy);
         }
 
         public static float Hash(int x, int y, int seed = 0)

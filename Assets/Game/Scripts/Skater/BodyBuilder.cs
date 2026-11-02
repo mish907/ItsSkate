@@ -152,6 +152,19 @@ namespace FlickCity
             c.Hair = MeshKit.Lin(Wardrobe.HairColors[look.HairColor].Color, HairGloss);
             c.Hat = MeshKit.Lin(Wardrobe.Colors[look.HatColor].Color, look.Headwear == 5 ? 0.55f : ClothGloss);
 
+            // what each colour is made of (anything else, like pockets, cuffs and laces, is cloth)
+            MeshKit kit = c.Kit;
+            kit.DefaultKind = MeshKit.Kind.Cloth;
+            kit.SetKind(c.Skin, MeshKit.Kind.Skin);
+            kit.SetKind(c.Lip, MeshKit.Kind.Skin);
+            kit.SetKind(c.Hair, MeshKit.Kind.Hair);
+            kit.SetKind(c.Bottom, look.Bottom <= 1 ? MeshKit.Kind.Denim : MeshKit.Kind.Cloth);
+            kit.SetKind(c.Sock, MeshKit.Kind.Knit);
+            kit.SetKind(c.Hat, look.Headwear == 1 || look.Headwear == 2 ? MeshKit.Kind.Knit
+                : look.Headwear == 5 ? MeshKit.Kind.Plain : MeshKit.Kind.Cloth);
+            kit.SetKind(c.Shoe, look.Shoes == 1 ? MeshKit.Kind.Plain : MeshKit.Kind.Cloth);   // puffy shoes are leather
+            kit.SetKind(c.Sole, MeshKit.Kind.Rubber);
+
             Torso(c);
             Neck(c);
             Arm(c, true);
@@ -228,9 +241,9 @@ namespace FlickCity
             { 0.57f, 0.012f, 0.108f, 0.092f, 0.168f },
             { 0.68f, 0.010f, 0.110f, 0.095f, 0.172f },
             { 0.78f, 0.000f, 0.100f, 0.097f, 0.175f },
-            { 0.87f, -0.010f, 0.085f, 0.092f, 0.166f },
-            { 0.94f, -0.015f, 0.065f, 0.080f, 0.125f },
-            { 1.00f, -0.015f, 0.052f, 0.058f, 0.068f },
+            { 0.87f, -0.010f, 0.085f, 0.092f, 0.176f },
+            { 0.94f, -0.015f, 0.065f, 0.080f, 0.150f },
+            { 1.00f, -0.015f, 0.052f, 0.058f, 0.072f },
         };
 
         static readonly float[,] TorsoFemale =
@@ -246,9 +259,9 @@ namespace FlickCity
             { 0.57f, 0.020f, 0.122f, 0.085f, 0.148f },
             { 0.66f, 0.015f, 0.118f, 0.088f, 0.150f },
             { 0.76f, 0.005f, 0.098f, 0.088f, 0.152f },
-            { 0.86f, -0.008f, 0.080f, 0.085f, 0.148f },
-            { 0.94f, -0.012f, 0.060f, 0.072f, 0.110f },
-            { 1.00f, -0.012f, 0.047f, 0.052f, 0.060f },
+            { 0.86f, -0.008f, 0.080f, 0.085f, 0.155f },
+            { 0.94f, -0.012f, 0.060f, 0.072f, 0.132f },
+            { 1.00f, -0.012f, 0.047f, 0.052f, 0.064f },
         };
 
         static void TorsoAt(Ctx c, float s, out float cx, out float rf, out float rb, out float rs)
@@ -463,7 +476,7 @@ namespace FlickCity
 
         // One limb segment from a to b with a radius profile (t, front, back, side) and what it's wearing.
         static void Limb(Ctx c, Vector3 a, Vector3 b, Vector3 frontHint, float[,] profile, float scale, float tStart, float tEnd,
-            Garment g, Func<Vector3, float, BoneWeight> weight)
+            Garment g, Func<Vector3, float, BoneWeight> weight, float capBulge = 0.7f)
         {
             Frame(a, b, frontHint, out Vector3 axis, out Vector3 front, out Vector3 side);
             float len = Vector3.Distance(a, b);
@@ -519,7 +532,7 @@ namespace FlickCity
                 prev = rg;
                 prevCol = ring.Col;
             }
-            c.Kit.Tube(rings, 16, (p, t) => weight(p, Vector3.Dot(p - a, axis) / len), true, true, 3f, 0.7f, c.Seed++);
+            c.Kit.Tube(rings, 16, (p, t) => weight(p, Vector3.Dot(p - a, axis) / len), true, true, 3f, capBulge, c.Seed++);
         }
 
         static void Profile(float[,] p, float t, out float rf, out float rb, out float rs)
@@ -571,16 +584,17 @@ namespace FlickCity
             {
                 upper = new Garment
                 {
-                    End = longSleeve ? 9f : 0.42f, Ease = ease, Wrinkle = top == 0 ? 0.06f : 0.03f, Cloth = c.Top,
+                    End = longSleeve ? 9f : 0.42f, Ease = ease, Wrinkle = top == 0 ? 0.04f : 0.025f, Cloth = c.Top,
                     CuffFrom = longSleeve ? 9f : 0.36f, Cuff = c.Accent, SockFrom = 9f,
                 };
             }
-            Limb(c, sh, el, Vector3.right, UpperArmProfile, g, -0.25f, 1.12f, upper, (p, t) =>
+            // the top starts just above the joint, tucked into the torso, so the shoulder slopes instead of bulging
+            Limb(c, sh, el, Vector3.right, UpperArmProfile, g, -0.16f, 1.12f, upper, (p, t) =>
             {
-                float wChest = 1f - MeshKit.Smooth(-0.25f, 0.15f, t);
+                float wChest = 1f - MeshKit.Smooth(-0.16f, 0.15f, t);
                 float wFore = MeshKit.Smooth(0.85f, 1.12f, t);
                 return MeshKit.Weights(RigBone.Chest, wChest, up, 1f - wChest - wFore, fo, wFore);
-            });
+            }, 0.25f);
 
             Garment lower = Garment.Bare;
             if (longSleeve)
@@ -812,6 +826,7 @@ namespace FlickCity
             bool stubble = !c.Female && c.Look.FacialHair == 1;
             Color stubbleCol = Color.Lerp(c.Skin, c.Hair, 0.33f);
             stubbleCol.a = SkinGloss * 0.7f;
+            c.Kit.SetKind(stubbleCol, MeshKit.Kind.Skin);
 
             // the skull and face, rows from chin to crown
             const int rows = 30, segs = 30;
@@ -880,6 +895,11 @@ namespace FlickCity
             brow.a = 0.2f;
             if (c.Look.Hair == 0 && !f) brow = MeshKit.Lin(Wardrobe.HairColors[Mathf.Min(c.Look.HairColor, 2)].Color, 0.2f);
             Color lash = MeshKit.Lin(new Color(0.05f, 0.04f, 0.04f), 0.3f);
+            c.Kit.SetKind(white, MeshKit.Kind.Eye);
+            c.Kit.SetKind(iris, MeshKit.Kind.Eye);
+            c.Kit.SetKind(pupil, MeshKit.Kind.Eye);
+            c.Kit.SetKind(brow, MeshKit.Kind.Hair);
+            c.Kit.SetKind(lash, MeshKit.Kind.Hair);
 
             for (int s = -1; s <= 1; s += 2)
             {
@@ -1178,6 +1198,12 @@ namespace FlickCity
             Color dark = Color.Lerp(main, Color.black, 0.35f);
             dark.a = main.a;
             Color accent = MeshKit.Lin(Wardrobe.Colors[c.Look.TopAccent].Color, main.a);
+            if (hw == 5)
+            {
+                // the helmet is all hard plastic
+                c.Kit.SetKind(dark, MeshKit.Kind.Plain);
+                c.Kit.SetKind(accent, MeshKit.Kind.Plain);
+            }
             BoneWeight wh = MeshKit.W1(RigBone.Head);
             bool afro = c.Look.Hair == 7;
             if (afro) T += 0.02f;

@@ -4,14 +4,16 @@ using UnityEditor.Build;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 namespace FlickCity.EditorTools
 {
     /// <summary>
     /// Sets the project up the first time Unity opens it, so nothing has to be done by hand:
-    /// the main scene, the build scene list, the materials the Android build needs,
-    /// linear colour space, and the Android player settings (landscape, ARM64, IL2CPP).
+    /// the main scene, the build scene list, the materials the Android build needs, the Universal
+    /// Render Pipeline and its settings, linear colour space, and the Android player settings
+    /// (landscape, ARM64, IL2CPP).
     /// </summary>
     [InitializeOnLoad]
     public static class ProjectSetup
@@ -22,8 +24,12 @@ namespace FlickCity.EditorTools
         const string ResourcesDir = "Assets/Game/Resources";
         const string BaseMatPath = ResourcesDir + "/FlickCity_Base.mat";
         const string SkyMatPath = ResourcesDir + "/FlickCity_Sky.mat";
-        const string PostMatPath = ResourcesDir + "/FlickCity_Post.mat";
         const string CharacterMatPath = ResourcesDir + "/FlickCity_Character.mat";
+        const string SettingsDir = "Assets/Game/Settings";
+        const string PipelinePath = SettingsDir + "/FlickCity_URP.asset";
+        const string HighRendererPath = SettingsDir + "/FlickCity_URP_High.asset";
+        const string LowRendererPath = SettingsDir + "/FlickCity_URP_Low.asset";
+        const string PostDataPath = "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset";
 
         static ProjectSetup()
         {
@@ -42,6 +48,7 @@ namespace FlickCity.EditorTools
             EnsureFolder("Assets/Game/Scenes");
             EnsureFolder(ResourcesDir);
             EnsureMaterials();
+            EnsurePipeline();
             EnsureScene();
             // Realistic lighting needs linear colour space (the default is gamma).
             if (PlayerSettings.colorSpace != ColorSpace.Linear) PlayerSettings.colorSpace = ColorSpace.Linear;
@@ -64,7 +71,7 @@ namespace FlickCity.EditorTools
             var baseMat = AssetDatabase.LoadAssetAtPath<Material>(BaseMatPath);
             if (baseMat == null)
             {
-                var m = new Material(world != null ? world : Shader.Find("Standard")) { name = "FlickCity_Base" };
+                var m = new Material(world != null ? world : Shader.Find("Universal Render Pipeline/Lit")) { name = "FlickCity_Base" };
                 m.SetFloat("_Glossiness", 0.1f);
                 AssetDatabase.CreateAsset(m, BaseMatPath);
             }
@@ -73,9 +80,6 @@ namespace FlickCity.EditorTools
                 baseMat.shader = world;
                 EditorUtility.SetDirty(baseMat);
             }
-            Shader post = Shader.Find("Hidden/FlickCity/Post");
-            if (post != null && AssetDatabase.LoadAssetAtPath<Material>(PostMatPath) == null)
-                AssetDatabase.CreateAsset(new Material(post) { name = "FlickCity_Post" }, PostMatPath);
             Shader character = Shader.Find("FlickCity/Character");
             if (character != null && AssetDatabase.LoadAssetAtPath<Material>(CharacterMatPath) == null)
                 AssetDatabase.CreateAsset(new Material(character) { name = "FlickCity_Character" }, CharacterMatPath);
@@ -93,6 +97,127 @@ namespace FlickCity.EditorTools
                     AssetDatabase.CreateAsset(sky, SkyMatPath);
                 }
             }
+        }
+
+        // The Universal Render Pipeline, set up for a phone: HDR, soft sun shadows in four cascades, no extra
+        // lights, one reflection probe. Two renderers: 0 (High) with ambient occlusion, 1 (Low) without. The game
+        // picks the renderer for the Gfx setting and changes the shadows and anti-aliasing at runtime.
+        static void EnsurePipeline()
+        {
+            EnsureFolder(SettingsDir);
+            UniversalRendererData high = EnsureRenderer(HighRendererPath, true);
+            UniversalRendererData low = EnsureRenderer(LowRendererPath, false);
+            var asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelinePath);
+            if (asset == null)
+            {
+                asset = UniversalRenderPipelineAsset.Create(high);
+                AssetDatabase.CreateAsset(asset, PipelinePath);
+            }
+
+            var so = new SerializedObject(asset);
+            SerializedProperty list = so.FindProperty("m_RendererDataList");
+            list.arraySize = 2;
+            list.GetArrayElementAtIndex(0).objectReferenceValue = high;
+            list.GetArrayElementAtIndex(1).objectReferenceValue = low;
+            Set(so, "m_DefaultRendererIndex", 0);
+            Set(so, "m_SupportsHDR", true);
+            Set(so, "m_MSAA", (int)MsaaQuality._4x);
+            Set(so, "m_RenderScale", 1f);
+            Set(so, "m_RequireDepthTexture", false);
+            Set(so, "m_RequireOpaqueTexture", false);
+            Set(so, "m_MainLightRenderingMode", (int)LightRenderingMode.PerPixel);
+            Set(so, "m_MainLightShadowsSupported", true);
+            Set(so, "m_MainLightShadowmapResolution", (int)UnityEngine.Rendering.Universal.ShadowResolution._2048);
+            Set(so, "m_AdditionalLightsRenderingMode", (int)LightRenderingMode.Disabled);
+            Set(so, "m_ReflectionProbeBlending", false);
+            Set(so, "m_ReflectionProbeBoxProjection", false);
+            Set(so, "m_ReflectionProbeAtlas", false);
+            Set(so, "m_ShadowDistance", 70f);
+            Set(so, "m_ShadowCascadeCount", 4);
+            // the first cascade covers the nearest 3 m: sharp shadows on and under the skater
+            so.FindProperty("m_Cascade4Split").vector3Value = new Vector3(0.04f, 0.13f, 0.38f);
+            Set(so, "m_CascadeBorder", 0.15f);
+            Set(so, "m_SoftShadowsSupported", true);
+            Set(so, "m_SoftShadowQuality", (int)UnityEngine.Rendering.Universal.SoftShadowQuality.Medium);
+            Set(so, "m_SupportsLightCookies", false);
+            Set(so, "m_SupportDataDrivenLensFlare", false);
+            Set(so, "m_SupportScreenSpaceLensFlare", false);
+            Set(so, "m_ColorGradingMode", (int)ColorGradingMode.HighDynamicRange);
+            Set(so, "m_UseAdaptivePerformance", false);
+            Set(so, "m_EnableLODCrossFade", false);
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            if (GraphicsSettings.defaultRenderPipeline != asset) GraphicsSettings.defaultRenderPipeline = asset;
+        }
+
+        static UniversalRendererData EnsureRenderer(string path, bool ambientOcclusion)
+        {
+            var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(path);
+            if (data == null)
+            {
+                data = ScriptableObject.CreateInstance<UniversalRendererData>();
+                data.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(PostDataPath);
+                AssetDatabase.CreateAsset(data, path);
+            }
+            else if (data.postProcessData == null)
+            {
+                data.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(PostDataPath);
+                EditorUtility.SetDirty(data);
+            }
+
+            var ssao = data.rendererFeatures.Find(f => f is ScreenSpaceAmbientOcclusion) as ScreenSpaceAmbientOcclusion;
+            if (ambientOcclusion && ssao == null)
+            {
+                ssao = ScriptableObject.CreateInstance<ScreenSpaceAmbientOcclusion>();
+                ssao.name = "Ambient Occlusion";
+                AssetDatabase.AddObjectToAsset(ssao, data);
+                AssetDatabase.TryGetGUIDAndLocalFileIdentifier(ssao, out string _, out long id);
+                var so = new SerializedObject(data);
+                SerializedProperty features = so.FindProperty("m_RendererFeatures");
+                SerializedProperty map = so.FindProperty("m_RendererFeatureMap");
+                features.arraySize++;
+                features.GetArrayElementAtIndex(features.arraySize - 1).objectReferenceValue = ssao;
+                map.arraySize++;
+                map.GetArrayElementAtIndex(map.arraySize - 1).longValue = id;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            if (ssao != null)
+            {
+                // soft contact shadows where things meet: in corners, under benches, round the skater's feet
+                var so = new SerializedObject(ssao);
+                Set(so, "m_Settings.Intensity", 1.4f);
+                Set(so, "m_Settings.Radius", 0.3f);
+                Set(so, "m_Settings.DirectLightingStrength", 0.2f);
+                Set(so, "m_Settings.Falloff", 60f);
+                Set(so, "m_Settings.Downsample", true);
+                Set(so, "m_Settings.Source", 1);        // depth and normals
+                Set(so, "m_Settings.AOMethod", 0);      // blue noise
+                Set(so, "m_Settings.Samples", 1);       // medium
+                Set(so, "m_Settings.BlurQuality", 1);   // gaussian
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            return data;
+        }
+
+        static void Set(SerializedObject so, string name, bool value)
+        {
+            SerializedProperty p = so.FindProperty(name);
+            if (p != null) p.boolValue = value;
+            else Debug.LogWarning("[Flick City] No setting " + name + " on " + so.targetObject.name);
+        }
+
+        static void Set(SerializedObject so, string name, int value)
+        {
+            SerializedProperty p = so.FindProperty(name);
+            if (p != null) p.intValue = value;
+            else Debug.LogWarning("[Flick City] No setting " + name + " on " + so.targetObject.name);
+        }
+
+        static void Set(SerializedObject so, string name, float value)
+        {
+            SerializedProperty p = so.FindProperty(name);
+            if (p != null) p.floatValue = value;
+            else Debug.LogWarning("[Flick City] No setting " + name + " on " + so.targetObject.name);
         }
 
         static void EnsureScene()

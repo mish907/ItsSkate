@@ -36,19 +36,35 @@ used. "Flick City" is a working title, so rename it if you like (see
 - **Physics**: carving that builds up and can only grip so hard at speed,
   spins that wind up, sketchy landings when you come down a bit crooked, grind
   friction that depends on the grind and the surface (metal rails are fast).
-- **Graphics**: linear HDR lighting with filmic tone mapping, bloom and a
-  vignette; city surfaces with procedural detail (concrete grain, sidewalk
-  joints, asphalt, bricks, wood, brushed metal, window frames); reflections;
-  a real skateboard with concave, kicks, trucks that steer and spinning wheels.
-  **Gfx** switches to a lighter setting for older phones.
+- **Graphics**: Unity's **Universal Render Pipeline (URP)** with physically
+  based lighting: soft sun shadows in four cascades (sharp right round the
+  skater), screen-space ambient occlusion (soft contact shadows in corners,
+  under benches and round your feet), a sky-lit ambient, reflections, and a
+  camera-like finish: filmic (ACES) tone mapping, bloom, a warm white balance,
+  a vignette and fine film grain. City surfaces have
+  procedural detail and matching bumps (concrete grain, sidewalk joints,
+  asphalt, bricks, wood, brushed metal, window frames). The skater's skin
+  scatters light (soft, warm shadow edges; ears glow against the sun), hair has
+  highlights running across the strands, and clothes have their own weave
+  (cotton, denim twill, knitted ribs), creases and a soft sheen. A real
+  skateboard with concave, kicks, trucks that steer and spinning wheels.
+  **Gfx** switches to a lighter setting for older phones (hard shadows, no
+  ambient occlusion or grain, FXAA instead of MSAA).
 - **Quarter pipes**: ride straight up and you launch, turn around on the way,
   and land back down the ramp.
 - **Ragdoll bails** with a slam score.
 - **Your own skater**: a modelled person (one smooth skinned body with a face,
-  eyes, hair and clothes) who pushes like a real skater (front foot turns to
-  the nose, back foot pushes off the ground), steps off the board to wait when
-  you stop, breathes, looks around and into turns, and whose ponytail or long
-  hair swings. Tap **Skater** to change it:
+  eyes, hair and clothes) who rides like a real skater: knees bent with the
+  hips back over the heels, front foot angled over the front bolts, shoulders
+  a little open toward the nose, arms loose. Pushes properly (front foot turns
+  to the nose, back foot plants beside it and sweeps back, and pushes again
+  straight away if you keep pushing), sits back into heel-side carves and
+  drives the knees into toe-side ones with the shoulders leading, sets the
+  back foot on the tail and the front foot mid-board when you wind up an
+  ollie, sways to keep balance and soaks up the road buzz through the legs.
+  Steps off the board to wait when you stop, breathes, looks around and into
+  turns, and a ponytail or long hair swings. Tap **Skater** to change it (the
+  Skater screen has a shallow depth of field, like a portrait lens):
   - **Rider**: male or female, height, build, skin tone, eye colour, 8 hair
     styles, hair colour, facial hair, and **stance: regular or goofy** (goofy
     rides right foot forward; tricks, spins and grinds are named for it).
@@ -172,8 +188,8 @@ you wobble and lose speed.
 ## Project layout
 
 ```
-Assets/Game/Scripts/Game     Game.cs (starts everything, lighting), Hud.cs, SkateCamera.cs,
-                             PostFX.cs (bloom, tone mapping, grading), CustomizeMenu.cs (Skater screen)
+Assets/Game/Scripts/Game     Game.cs (starts everything, lighting, graphics settings), Hud.cs, SkateCamera.cs,
+                             PostFX.cs (the URP post-processing volume), CustomizeMenu.cs (Skater screen)
 Assets/Game/Scripts/Skater   Skater.cs (physics and tricks), SkaterRig.cs (posing body and board),
                              SkaterLook.cs (the player's choices and the wardrobe lists),
                              BodyBuilder.cs (the skinned body, face, hair, hats, clothes, shoes),
@@ -184,9 +200,10 @@ Assets/Game/Scripts/Skater   Skater.cs (physics and tricks), SkaterRig.cs (posin
 Assets/Game/Scripts/Input    RawInput.cs (touch/mouse/keyboard/controller), SkateControls.cs
 Assets/Game/Scripts/World    CityBuilder.cs (the city), Shapes.cs (ramps, boxes, rails),
                              GrindRail.cs, Palette.cs (colours, surfaces, detail textures)
-Assets/Game/Shaders          FlickWorld.shader (city surfaces), FlickPost.shader (post-processing),
-                             FlickCharacter.shader (the skater and board graphics)
-Assets/Game/Editor           ProjectSetup.cs (first-time setup), BuildTools.cs (APK build)
+Assets/Game/Shaders          FlickWorld.shader (city surfaces), FlickCharacter.shader (skin, hair,
+                             cloth and the board's graphics); both URP shaders
+Assets/Game/Settings         the URP pipeline asset and its High/Low renderers (made by ProjectSetup)
+Assets/Game/Editor           ProjectSetup.cs (first-time setup, URP settings), BuildTools.cs (APK build)
 ```
 
 Tuning values (push speed, gravity, pop height, spin speed ...) are at the top

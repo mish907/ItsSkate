@@ -1,22 +1,106 @@
 # Flick City handoff
 
-Written 2026-10-29. Last commit: `d88ec3a` "Add more tricks, late flips, grind
-styles, realistic physics and graphics" (on `main`, no remote). The skater and
-customisation update described first below is **not committed yet**.
+Written 2026-10-29, updated 2026-11-02. Last feature commit: "Switch to URP and
+make the skater look and ride more realistically", on the branch
+`realism-update` (made from `main` at `c28dff5`, no remote). It isn't merged
+into `main` yet.
 
 ## Where things stand
 
-- Unity **6000.3.27f1**, built-in render pipeline, Android (ARM64, IL2CPP),
+- Unity **6000.3.27f1**, **Universal Render Pipeline 17.3** (since the realism
+  update; it was the built-in pipeline before), Android (ARM64, IL2CPP),
   **linear colour space** (switched in `d88ec3a`).
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- The project compiles cleanly for Android in batch mode (no errors, no
-  warnings in our code) with the skater update in place.
-- **Neither update has run on a phone yet.** The "Not verified" lists are the
-  work that's left to check.
+- **An APK of the realism update is built**: `Builds/Skate3.apk` (34.2 MB,
+  built 2026-10-30; URP and its shaders doubled the size). Older builds were
+  renamed by the user: `Skate 0.1.apk`, `Skate 0.2.apk`, `Skate v0.3.apk` (the
+  skater update) and `Skate3 (before skater update).apk`. `Builds/` is
+  git-ignored. Burst now comes in with URP, so a build also leaves a
+  `Flick City_BurstDebugInformation_DoNotShip` folder there; it isn't needed.
+- **None of the updates has run on a phone yet.** The "Not verified" lists are
+  the work that's left to check.
 
-## The skater and customisation update (uncommitted)
+## Building and installing the APK
+
+- In the editor: **Flick City → Build Android APK**, or **Build And Run On
+  Phone (USB)**. From the command line (editor closed; about 4 minutes, but
+  the first build after the URP switch took 15 while it compiled the shaders):
+
+  ```bash
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Unity.exe" -batchmode -quit -projectPath "M:/Git/MyProjects/Skate3" -buildTarget Android -executeMethod FlickCity.EditorTools.BuildTools.BuildApkBatch -logFile build.log
+  ```
+
+- `BuildTools` runs `ProjectSetup` first, then writes `Builds/Skate3.apk`,
+  **overwriting the last one**. Copy it to a new name first if you want to
+  keep it.
+- Look for `[Flick City] APK built:` in the log. The size printed there is
+  Unity's uncompressed total (about 204 MB), not the APK file size.
+- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.1.0`
+  (code 1, fixed by `ProjectSetup`). It's signed with this PC's Android debug
+  key, so a new build installs over an older one built on the same PC. A build
+  from another PC has to be uninstalled first.
+- Install by copying the APK to the phone and opening it (allow installing
+  unknown apps), or over USB with debugging on:
+
+  ```bash
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate3.apk"
+  ```
+
+## The realism update (URP, skater shading, riding posture; branch `realism-update`)
+
+The user asked for it to look and ride like real life. They chose to stay in
+Unity and move to URP (not rewrite in Unreal), and to keep the code-built,
+customisable skater and make it more lifelike (not import a scanned model).
+
+| Area | Files | Summary |
+|---|---|---|
+| Pipeline | `Packages/manifest.json`, `Editor/ProjectSetup.cs`, `Game/Settings/*.asset`, `Assets/UniversalRenderPipelineGlobalSettings.asset`, `Assets/DefaultVolumeProfile.asset`, `ProjectSettings/GraphicsSettings.asset` | URP 17.3 (it ships inside the editor, so no download). `ProjectSetup.EnsurePipeline` creates and **re-applies on every run** the pipeline asset: HDR, 4x MSAA, sun shadows 2048 in 4 cascades (splits 0.04/0.13/0.38 of 70 m, so the first covers ~3 m round the skater), soft shadows (medium), no additional lights, no probe atlas/blending, HDR colour grading. Renderer 0 (`_High`) has SSAO (depth+normals, radius 0.3, intensity 1.4, half res); renderer 1 (`_Low`) has none. URP made the global settings and default volume profile at `Assets/` root itself |
+| Graphics toggle | `Game/Game.cs` | High/Low now set the pipeline asset (MSAA, cascades, shadow res and distance), the camera's renderer index and anti-aliasing (none with MSAA / FXAA), the sun's soft/hard shadows and the post. The asset's values are restored in `OnDestroy`, so play mode in the editor doesn't leave it changed |
+| Post | `Game/PostFX.cs` (rewritten); `FlickPost.shader` and `FlickCity_Post.mat` deleted | A global URP `Volume` built in code: ACES, post exposure +0.25, contrast 8, saturation 4, white balance +9 (warm), bloom (threshold 1.1, 0.35), vignette 0.24, film grain (High). On the Skater screen a depth of field focused on the rider (bokeh on High, gaussian on Low). Camera dithering is on (`camData.dithering`) |
+| World shader | `Shaders/FlickWorld.shader`, `World/Palette.cs` | Rewritten for URP (`UniversalFragmentPBR`, so it gets cascaded soft shadows, SSAO, SH ambient, the reflection probe and fog). Same triplanar detail, plus a **bump** from a second generated texture per pattern (`_DetailBump`, the slope of tone minus joints) blended "whiteout" style, strength `_Bump` per pattern (`Palette.BumpStrength`). Joints and wall grime also count as occlusion |
+| Character shader | `Shaders/FlickCharacter.shader`, `Skater/MeshKit.cs`, `Skater/BodyBuilder.cs`, `Skater/BoardBuilder.cs` (`LookMaterials`) | Rewritten for URP with its own lighting per material. `MeshKit.Kind` (Plain, Skin, Hair, Cloth, Denim, Eye, Rubber, Knit) is looked up from each vertex colour (`MeshKit.SetKind`, registered in `BodyBuilder.Build`/`Face`/`Headwear`, default Cloth for the body) and written to **uv2.x**. Only the body material has `_Body = 1`; the board's parts ignore kinds. **Skin**: wrap lighting per channel (red wraps furthest), warm shadow edges, red glow when backlit. **Hair**: strand noise across `uv.x`, two Kajiya-Kay highlights along the strands (the strand direction is the mesh's v direction from screen derivatives). **Cloth/Denim/Knit**: `LookMaterials.Fabric` is now a 128² height atlas (R jersey, G 3/1 twill with warp slubs, B ribs, A creases) used as tone + bump (finite differences), creases as a little occlusion, and a grazing-angle sheen. Tangent frames come from `ddx`/`ddy` because the meshes have no tangents |
+| Shoulders | `Skater/BodyBuilder.cs` (`Arm`, `Limb`) | The upper arm starts lower (t = -0.16, was -0.25) with a flatter cap (0.25), so the top of the arm no longer bulges over the shoulder like a ball |
+| Riding | `Skater/SkaterRig.cs`, `Skater/Skater.cs` | Front foot angled -32° (was -18°). Hips go back over the heels as the knees bend (`-c*0.085`), weight a touch over the back foot, shoulders open 5° toward the nose. Rolling crouch is deeper (0.16 + up to 0.22 with speed). Carving: board rolls 9°/unit (was 6), hips shift and roll more, chest and spine lead into the turn, heel-side sits back (extra crouch), toe-side less so. **Ollie setup** (`RigState.Windup`, set while the trick stick is pulled back): back foot onto the tail kick, front foot back to mid-board (`OllieFront`/`OllieBack`). **Chained pushes**: a push that comes while the foot is still off the board (`pushTimer ≥ 0.75·PushTime`) swings it forward from where it is instead of from the board, so holding push looks like continuous pushing (before, every other push wasn't animated). Road **buzz** (board and body jitter with speed), a slow balance **sway**, drifting hands, elbows a little bent |
+
+### Decisions and why
+
+- **No motion blur.** URP's camera motion blur also blurs the rider the camera
+  follows (it treats everything as static), which looked wrong in tests. Object
+  motion vectors would fix that but cost a pass on phones.
+- Additional lights are disabled in the pipeline and the shaders don't compile
+  `_ADDITIONAL_LIGHTS` (the city has none). Adding street lights would need both.
+- Our shaders declare a small keyword set (main light shadows/cascades, soft
+  shadow qualities, SSAO, fog) to keep variants and build time down. A URP
+  feature that needs another keyword (shadowmask, light layers, forward+) won't
+  show on our materials until it's added.
+- `ProjectSetup` forces the pipeline settings each time it runs, like the
+  colour space. Change them in code, not in the inspector.
+
+### Verification that was done
+
+- Windows builds through a temporary screenshot harness (deleted again), before
+  and after, same scripted run: Skater screen (body, face, legs, board), side-on
+  riding (idle, push phases, roll, toe/heel carves, wind-up, pop, air, landing),
+  the game camera (push, roll, carve, kickflip) and every spot.
+- Fixed from those: crease lines far too strong (hoodie looked striped, jeans
+  plaid), camera motion blur smearing the rider, asphalt too blue (ambient sky
+  colour and white balance), shoulders bulging.
+- Batch builds: Windows and the Android APK, no compile or shader errors (the
+  only shader messages are URP's own terrain shaders missing optional
+  dependencies, which the game doesn't use).
+
+### Not verified yet
+
+- **On a phone**: frame rate with URP High (SSAO, 4 cascades, 4x MSAA, bloom,
+  grain, the character shader's 6 texture reads on cloth). If it's slow, first
+  try SSAO off (renderer 1) or `renderScale` 0.8 in `ApplyGraphics`.
+- Chained pushes and the ollie setup in real play (they were seen in stills only).
+- Goofy with the new posture (the rig mirrors the same rider-space pose, so it
+  should follow).
+
+## The skater and customisation update (`c28dff5`)
 
 | Area | Files | Summary |
 |---|---|---|
@@ -51,7 +135,8 @@ customisation update described first below is **not committed yet**.
 
 ### Verification that was done
 
-- Batch compile for Android: clean.
+- Batch compile for Android: clean. The APK build succeeded, with the
+  `FlickCity/Character` shader compiled into it.
 - A temporary screenshot harness (deleted again) in a Windows build: the
   Skater screen on all three tabs, the goofy stance preview, a lineup of 8
   different looks from the front, at an angle and from behind, face close-ups,
@@ -141,11 +226,9 @@ customisation update described first below is **not committed yet**.
 - **When you add a new world colour, `Define` it**, or it stays flat.
 
 **Post (`PostFX.cs`).**
-- The bloom chain starts at half resolution and goes 4 levels down.
-- The final pass does the Narkowicz ACES fit, saturation, contrast, tint,
-  vignette and dither.
-- Keep `exposure` around 0.7–0.9: at 1.25 everything blew out.
-- Bloom threshold is 1.8, so the HDR sky doesn't put halos around everything.
+- Since the realism update it's a URP `Volume` made in code (see the table at
+  the top). The old bloom chain and `FlickPost.shader` are gone.
+- `exposure` is now URP's post exposure in stops (0.25), not a multiplier.
 
 ## Verification that was done
 
@@ -166,8 +249,9 @@ customisation update described first below is **not committed yet**.
    overrides `SkateControls.Current` from `[DefaultExecutionOrder(-40)]` (after
    input, before the skater), drives the game and saves screenshots.
    - The project has no ScreenCapture or ImageConversion module, so use
-     `Texture2D.ReadPixels` plus a small PNG writer. The old harness had an
-     uncompressed one of about 50 lines.
+     `Texture2D.ReadPixels`. The realism update's harness wrote raw PPM (P6)
+     files and turned them into PNGs and contact sheets with Python and PIL,
+     which is simpler than a PNG writer.
    - For pose checks, call `SkaterRig.Build(t)` and `rig.Animate(0f, state)`
      on standalone transforms. No skater is needed.
    - For stick tests, feed synthetic stick paths into `new FlickStick()`.
@@ -233,18 +317,33 @@ customisation update described first below is **not committed yet**.
 - `FlickStick` fields: `outer`, `center`, `upgradeWindow`, `lateFlickTime`.
 - `GrindBook` table: points, rate and friction per grind; `SurfaceFriction`
   per rail kind.
-- `PostFX` fields: exposure, bloom, contrast, saturation, vignette, tint.
-  `Game.SetupLighting`: sun, ambient, fog.
+- `PostFX` fields: exposure (stops), bloom, contrast and saturation (−100..100),
+  temperature, vignette, grain. `Game.SetupLighting`: sun, ambient, fog.
+- `ProjectSetup.EnsurePipeline`/`EnsureRenderer`: shadows, cascades, MSAA, SSAO.
+- `FlickCharacter.shader`: skin wrap (`wrap`), hair highlight powers, cloth
+  bump and crease strengths, sheen. `LookMaterials.Fabric`: the weaves.
+- `SkaterRig` constants: foot spots and angles (`FrontFoot`, `FrontYaw`,
+  `OllieFront`/`OllieBack`), and in `Animate` the hip offsets, carve crouch,
+  buzz and sway amounts.
 - `Palette.DefineSurfaces`: per-surface tile size, tone, blotches, gloss
   variation, joints, grime, metallic.
 
 ## Gotchas
 
+- URP made `Assets/UniversalRenderPipelineGlobalSettings.asset` and
+  `Assets/DefaultVolumeProfile.asset` itself. Keep them: builds need the global
+  settings.
+- The character shader reads each part's material from **uv2**. A new body part
+  painted a colour nobody registered with `MeshKit.SetKind` is cloth.
+
 - Once, editing C# through a Python heredoc turned `\n` escapes inside strings
   into real newlines. Write edit scripts to a file, or use the editor tools.
 - Batch mode fails if the editor has the project open.
 - `-buildTarget Win64` changes the project's active target. Switch back to
-  Android afterwards.
+  Android afterwards (building the APK does it too).
+- During a build URP's performance-test package writes
+  `Assets/Resources/PerformanceTestRunInfo.json` and removes it again. If a
+  build is killed half way, delete the folder by hand.
 - Statics (`Palette` caches, `GrindRail.All`, `LookMaterials`) reset in
   `SubsystemRegistration`, so play mode with domain reload off still works.
   Keep it that way for any new static cache.
@@ -259,8 +358,9 @@ customisation update described first below is **not committed yet**.
 
 ## Ideas for next steps
 
-1. Build the APK, play on a phone, and tune the touch thresholds, timing
-   windows and graphics defaults.
+1. Install `Builds/Skate3.apk` on a phone, play it, and work through the "Not
+   verified" lists: frame rate, the Skater screen on a small screen, touch
+   thresholds, timing windows and graphics defaults.
 2. An option to mirror the trick stick for goofy riders.
 3. More moves: darkslide, primo, no comply, body varials, reverts on
    quarter-pipe landings, pumping transitions.

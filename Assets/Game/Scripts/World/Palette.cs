@@ -67,6 +67,7 @@ namespace FlickCity
         static readonly Dictionary<int, Surface> surfaces = new Dictionary<int, Surface>();
         static readonly Dictionary<long, Material> cache = new Dictionary<long, Material>();
         static readonly Dictionary<Pattern, Texture2D> textures = new Dictionary<Pattern, Texture2D>();
+        static readonly Dictionary<Pattern, Texture2D> bumps = new Dictionary<Pattern, Texture2D>();
         static Material template;
 
         static readonly int ColorId = Shader.PropertyToID("_Color");
@@ -79,12 +80,15 @@ namespace FlickCity
         static readonly int GlossVarId = Shader.PropertyToID("_GlossVariation");
         static readonly int JointId = Shader.PropertyToID("_JointStrength");
         static readonly int GrimeId = Shader.PropertyToID("_Grime");
+        static readonly int BumpTexId = Shader.PropertyToID("_DetailBump");
+        static readonly int BumpId = Shader.PropertyToID("_Bump");
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
             cache.Clear();
             textures.Clear();
+            bumps.Clear();
             surfaces.Clear();
             template = null;
         }
@@ -157,6 +161,8 @@ namespace FlickCity
                 m.SetFloat(GlossVarId, s.GlossVar);
                 m.SetFloat(JointId, s.Joints);
                 m.SetFloat(GrimeId, s.Grime);
+                m.SetTexture(BumpTexId, Bump(s.Pattern));
+                m.SetFloat(BumpId, BumpStrength(s.Pattern));
             }
             else m.SetFloat(MetallicId, metallic);
             cache[key] = m;
@@ -172,9 +178,7 @@ namespace FlickCity
             Shader world = Shader.Find("FlickCity/World");
             if (template == null || (world != null && template.shader != world))
             {
-                Shader s = world != null ? world : Shader.Find("Standard");
-                if (s == null) s = Shader.Find("Legacy Shaders/Diffuse");
-                template = new Material(s);
+                template = new Material(world != null ? world : Shader.Find("Universal Render Pipeline/Lit"));
             }
             return template;
         }
@@ -185,8 +189,40 @@ namespace FlickCity
 
         static Texture2D Texture(Pattern p)
         {
-            if (textures.TryGetValue(p, out Texture2D t) && t != null) return t;
+            if (!textures.TryGetValue(p, out Texture2D t) || t == null) Make(p);
+            return textures[p];
+        }
+
+        static Texture2D Bump(Pattern p)
+        {
+            if (!bumps.TryGetValue(p, out Texture2D t) || t == null) Make(p);
+            return bumps[p];
+        }
+
+        // How much each surface's pattern stands out as a bump (the shader's _Bump).
+        static float BumpStrength(Pattern p)
+        {
+            switch (p)
+            {
+                case Pattern.Brick: return 1f;
+                case Pattern.Asphalt: return 0.8f;
+                case Pattern.Planks:
+                case Pattern.Grass:
+                case Pattern.Leaves: return 0.7f;
+                case Pattern.Concrete:
+                case Pattern.Slabs: return 0.5f;
+                case Pattern.Plaster:
+                case Pattern.Windows: return 0.4f;
+                case Pattern.Granite: return 0.25f;
+                default: return 0.15f;
+            }
+        }
+
+        // The detail texture, and its bump: the slope of a height made from the tone, with joints sunk in.
+        static void Make(Pattern p)
+        {
             var px = new Color32[Size * Size];
+            var height = new float[Size * Size];
             int seed = 17 + (int)p * 101;
             for (int y = 0; y < Size; y++)
                 for (int x = 0; x < Size; x++)
@@ -194,17 +230,32 @@ namespace FlickCity
                     float u = (x + 0.5f) / Size, v = (y + 0.5f) / Size;
                     Vector4 d = Sample(p, u, v, x, y, seed);
                     px[y * Size + x] = new Color32(B(d.x), B(d.y), B(d.z), B(d.w));
+                    height[y * Size + x] = d.x - d.w * 0.6f;
                 }
-            t = new Texture2D(Size, Size, TextureFormat.RGBA32, true, true)
+            var bp = new Color32[Size * Size];
+            for (int y = 0; y < Size; y++)
+                for (int x = 0; x < Size; x++)
+                {
+                    int xl = (x + Size - 1) % Size, xr = (x + 1) % Size, yd = (y + Size - 1) % Size, yu = (y + 1) % Size;
+                    float sx = (height[y * Size + xl] - height[y * Size + xr]) * 2f;
+                    float sy = (height[yd * Size + x] - height[yu * Size + x]) * 2f;
+                    bp[y * Size + x] = new Color32(B(0.5f + 0.5f * Mathf.Clamp(sx, -1f, 1f)), B(0.5f + 0.5f * Mathf.Clamp(sy, -1f, 1f)), 255, 255);
+                }
+            textures[p] = Upload("Detail " + p, px);
+            bumps[p] = Upload("Bump " + p, bp);
+        }
+
+        static Texture2D Upload(string name, Color32[] px)
+        {
+            var t = new Texture2D(Size, Size, TextureFormat.RGBA32, true, true)
             {
-                name = "Detail " + p,
+                name = name,
                 wrapMode = TextureWrapMode.Repeat,
                 filterMode = FilterMode.Trilinear,
                 anisoLevel = 4,
             };
             t.SetPixels32(px);
             t.Apply(true, true);
-            textures[p] = t;
             return t;
         }
 
