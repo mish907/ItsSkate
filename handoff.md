@@ -3,8 +3,9 @@
 Written 2026-10-29, updated 2026-11-02. Everything is on the branch
 `realism-update` (made from `main` at `c28dff5`, no remote), not merged into
 `main` yet. The last three commits: "Switch to URP and make the skater look and
-ride more realistically", "Give the game a Skate 3 style look" (`565b0e6`), and
-**version 0.6**: real people, the World Spots map and the menu (below). The
+ride more realistically", "Give the game a Skate 3 style look" (`565b0e6`),
+**version 0.6** (`315b210`: real people, the World Spots map and the menu) and
+**version 0.7** (a forgiving trick stick, the fakie push, the trick list). The
 changes to `ProjectSettings/GraphicsSettings.asset`, `QualitySettings.asset`
 and the new `URPProjectSettings.asset` were made by the editor before any of
 this and are still uncommitted, on purpose.
@@ -17,9 +18,9 @@ this and are still uncommitted, on purpose.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.6 is built**: `Builds/Skate v0.6.apk` (44.4 MB,
-  built 2026-11-02). APKs are now named after the version, so the older ones
-  stay: `Skate3.apk` is the Skate 3 look, `Skate3 (before Skate 3 look).apk`
+- **The APK of version 0.7 is built**: `Builds/Skate v0.7.apk` (44.5 MB,
+  built 2026-11-03), and `Skate v0.6.apk` (44.4 MB) is still there. APKs are
+  named after the version, so the older ones stay: `Skate3.apk` is the Skate 3 look, `Skate3 (before Skate 3 look).apk`
   the realism update; the user named the rest (`Skate 0.1.apk`,
   `Skate 0.2.apk`, `Skate v0.3.apk` = the skater update,
   `Skate3 (before skater update).apk`). `Builds/` is git-ignored. Burst comes
@@ -44,16 +45,50 @@ this and are still uncommitted, on purpose.
   or the build overwrites that version's APK.
 - Look for `[Flick City] APK built:` in the log. The size printed there is
   Unity's uncompressed total (hundreds of MB), not the APK file size.
-- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.6`
-  (version code 6; it was 0.1.0 / 1 before). It's signed with this PC's Android debug
+- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.7`
+  (version code 7; 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
   key, so a new build installs over an older one built on the same PC. A build
   from another PC has to be uninstalled first.
 - Install by copying the APK to the phone and opening it (allow installing
   unknown apps), or over USB with debugging on:
 
   ```bash
-  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.6.apk"
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.7.apk"
   ```
+
+## Version 0.7: the trick stick, the fakie push and the trick list
+
+The user played 0.6 on their phone: tricks were hard to do with a thumb (360
+flips sometimes didn't happen at all), pushing while rolling fakie used the
+wrong leg, and they asked for a trick list with a picture of each move, like a
+Skate guide's chart (they sent one).
+
+| Area | Files | Summary |
+|---|---|---|
+| Trick stick | `Skater/FlickStick.cs`, `Editor/FlickStickTests.cs` (new, kept) | Found with the tests: flicks landing a zone wide did nothing or turned into shove-its, a thumb lifting off mid-flick lost the flick (**the release position was ignored**), curved 360 flips that cut inside the rim fell apart, and 360/laser flips only counted from exactly left/right. Now: the release position is tracked like any other (carried on two frames if the thumb was still moving fast), the rim starts at 0.5 (was 0.6), kickflip-family flicks may land up-right **or right** (heelflips up-left or left; varials and hardflips too), a quick half swing from straight back to one side let go within `quickSwing` (0.16 s) is a kickflip/heelflip instead of a shove-it, and 360 flips may start down-left (laser flips down-right), on the swing and on release. The stick's code was split into `Update` and `Track` |
+| Tests | `Editor/FlickStickTests.cs` | 40 thumb paths at 60 fps (clean moves, sloppy ones, and holds that must not fire): **27/35 passed before, 40/40 after**. Menu **Flick City → Test Trick Stick**, or `-executeMethod FlickCity.EditorTools.FlickStickTests.RunBatch` (exit code 1 on a failure; `FLICK_TEST_OUT` env var = report file). Runs in the editor in a minute, no build. Add a case for any gesture that feels wrong on the phone |
+| Fakie push | `Skater/SkaterRig.cs` | `Push()` remembers whether the rider was rolling fakie (`pushFakie`, from the last `RigState.Fakie`). Fakie, the **front foot** steps off, plants and sweeps toward the nose (the push mirrored in Z), the back foot stays and turns to point at the tail (`backYaw` → 64), the hips, spine and chest turn toward the tail and the weight goes back (the `turn` terms × `zs`), and the arms swing the other way. The front foot now has a ground blend like the back foot's (`frontGround`). Chained pushes only chain with the same foot (`lastPusher`) |
+| Trick list | `Game/TrickList.cs` (new), `Game/GameMenu.cs` (`Page.Tricks`), `Game/Ui.cs` | Menu → **TRICK LIST**: tabs Flip tricks (14), Nollie & late (8), Grabs (8), Grinds (9), Slides & manuals (7), four cards across, each a picture plus the name and how. Pictures are 96² textures drawn in code the first time: the stick's ring, the move as gold strokes (lines and arcs in stick angles, 0 = up, clockwise), a dot at the start, arrowheads, or a big dot to hold at. They're written from `FlickStick`'s, `GrabBook`'s and `GrindBook`'s rules, so **change them together**. Long names shrink to fit (`CalcSize`); `Ui.Text` can leave the outline off (dark text on the gold tab) |
+
+### Verification that was done
+
+- The trick stick tests (above), in the editor.
+- The screenshot harness (Windows; deleted again): every trick list tab, the
+  main menu with the new item, a push rolling forward, and six frames of a
+  push rolling fakie (the speed set negative by reflection), side on.
+- The long-name shrink and the tab outline were changed after those shots and
+  only checked by compiling (in the APK build).
+- The APK build: no compile or shader errors.
+
+### Not verified yet
+
+- **On the phone**: whether the stick now feels right with a thumb. The tests
+  model a thumb, they aren't one. If a move still fails, write it down as a
+  path (`To`, `Arc`, `LiftAt`) in `FlickStickTests` and tune against it.
+- Gamepad sticks with the lower rim (0.5): a stick that springs back and
+  overshoots past half way could be read as part of a move. (Pads never send a
+  release, so the release handling doesn't touch them.)
+- The fakie push in real play (only stills, with the speed forced).
 
 ## Version 0.6: real people, World Spots and the menu
 
@@ -459,7 +494,7 @@ customisable skater and make it more lifelike (not import a scanned model).
 
 ## Ideas for next steps
 
-1. Install `Builds/Skate v0.6.apk` on a phone, play it, and work through the "Not
+1. Install `Builds/Skate v0.7.apk` on a phone, play it, and work through the "Not
    verified" lists: frame rate, the Skater screen on a small screen, touch
    thresholds, timing windows and graphics defaults.
 2. An option to mirror the trick stick for goofy riders.

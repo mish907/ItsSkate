@@ -21,9 +21,13 @@ so rename it if you like (see `ProjectSetup.cs`).
 
 - **Menu**: the title screen when the game starts and the pause menu after
   (**MENU** button, `Esc`, controller Start). Skate / Resume, **Map** (Flick
-  City or World Spots), **Spots** (start at any spot on the map), **Skater**,
-  **Settings** (graphics, camera, sound), **How to play**, Quit. The camera
-  circles the skater behind it.
+  City or World Spots), **Spots** (start at any spot on the map), **Trick
+  list**, **Skater**, **Settings** (graphics, camera, sound), **How to play**,
+  Quit. The camera circles the skater behind it.
+- **Trick list** (in the menu): every move with a picture of how to do it on
+  the trick stick, like a game guide: a ring, a dot where your thumb starts and
+  a gold arrow where it goes (or a big dot to hold the stick at). Tabs for flip
+  tricks, nollie and late tricks, grabs, grinds, and slides and manuals.
 - **World Spots**: a second map, one famous spot per block, with the waterfront
   along the north edge:
   - San Francisco: **EMB** (the brick plaza, its steps and the fountain of
@@ -45,7 +49,10 @@ so rename it if you like (see `ProjectSetup.cs`).
 - **Trick stick**: ollie, kickflip, heelflip, double and triple flips,
   shove-its and 360 shove-its, varial flips, hardflip, inward heelflip,
   impossible, 360 flip, laser flip, and nollie/fakie/switch versions. A snappy
-  flick pops higher than a lazy one.
+  flick pops higher than a lazy one. It's forgiving with a thumb: flicks can
+  land a little wide (a kickflip up-right or right), curved swings stay swings,
+  a 360 flip can start down-left, and lifting your thumb off at the end of a
+  flick still counts.
 - **Late tricks**: once the board is caught, flick again in the air for a late
   kickflip, late shove-it, late impossible ... (or any full trick).
 - **Spins** (180, 360 ...), with proper names when combined with a flip
@@ -99,7 +106,8 @@ so rename it if you like (see `ProjectSetup.cs`).
   hips back over the heels, front foot angled over the front bolts, shoulders
   a little open toward the nose, arms loose. Pushes properly (front foot turns
   to the nose, back foot plants beside it and sweeps back, and pushes again
-  straight away if you keep pushing), sits back into heel-side carves and
+  straight away if you keep pushing; rolling fakie it's the front foot that
+  pushes, toward the nose, while the back foot turns along the board), sits back into heel-side carves and
   drives the knees into toe-side ones with the shoulders leading, sets the
   back foot on the tail and the front foot mid-board when you wind up an
   ollie, sways to keep balance and soaks up the road buzz through the legs.
@@ -193,6 +201,8 @@ menu (d-pad chooses, A selects, B back), LB opens the Skater screen (d-pad
 chooses and changes, bumpers switch tabs, B is done).
 
 ### Trick stick moves
+
+**Menu → Trick list** shows all of these as pictures.
 
 | Move | Trick |
 |---|---|

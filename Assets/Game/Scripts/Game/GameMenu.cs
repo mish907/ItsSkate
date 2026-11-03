@@ -7,14 +7,15 @@ namespace FlickCity
     /// <summary>
     /// The menu: the title screen when the game starts and the pause menu after. A list down the left in the HUD's
     /// condensed capitals over a dark fade, the skater framed on the right while the camera circles them.
-    /// Main: skate (or resume), the map, its spots, the Skater screen, settings, how to play, quit. Map: Flick City
-    /// or World Spots. Spots: every spot on the map. Settings: graphics, camera, sound.
+    /// Main: skate (or resume), the map, its spots, the trick list, the Skater screen, settings, how to play, quit.
+    /// Map: Flick City or World Spots. Spots: every spot on the map. Trick list: every move with a picture of how to
+    /// do it on the trick stick (TrickList), a tab per kind. Settings: graphics, camera, sound.
     /// Taps and clicks are read directly (like the Skater screen), so it works with a finger, a mouse, the keyboard
     /// (arrows, Enter, Esc) or a controller (d-pad, A, B).
     /// </summary>
     public class GameMenu : MonoBehaviour
     {
-        enum Page { Main, Maps, Spots, Settings }
+        enum Page { Main, Maps, Spots, Settings, Tricks }
 
         struct Item
         {
@@ -32,10 +33,11 @@ namespace FlickCity
         readonly List<Rect> rects = new List<Rect>();
         readonly List<TouchPoint> touches = new List<TouchPoint>();
         Vector2 lastMouse;
-        GUIStyle title, item, value, small;
+        GUIStyle title, item, value, small, cardName, cardHow, note;
         int styledFor = -1;
+        int trickCat;
 
-        static readonly string[] PageNames = { "", "MAP", "SPOTS", "SETTINGS" };
+        static readonly string[] PageNames = { "", "MAP", "SPOTS", "SETTINGS", "TRICK LIST" };
 
         public void Init(Game g) => game = g;
 
@@ -54,8 +56,9 @@ namespace FlickCity
             page = p;
             selected = 0;
             Build();
-            // on the spot list, start at the spot you're at
+            // on the spot list, start at the spot you're at; on the trick list, at the last tab looked at
             if (p == Page.Spots) selected = Mathf.Clamp(game.SpotIndex, 0, items.Count - 1);
+            if (p == Page.Tricks) selected = trickCat;
         }
 
         void Add(string label, string val, Action<int> act) => items.Add(new Item { Label = label, Value = val, Act = act });
@@ -84,6 +87,7 @@ namespace FlickCity
                         }
                     });
                     Add("SPOTS", Short(game.Spots[game.SpotIndex].Name), d => { if (d == 0) Go(Page.Spots); });
+                    Add("TRICK LIST", null, d => { if (d == 0) Go(Page.Tricks); });
                     Add("SKATER", null, d => { if (d == 0) game.OpenSkaterFromMenu(); });
                     Add("SETTINGS", null, d => { if (d == 0) Go(Page.Settings); });
                     Add("HOW TO PLAY", null, d => { if (d == 0) game.OpenHelpFromMenu(); });
@@ -107,6 +111,14 @@ namespace FlickCity
                     {
                         int s = i;
                         Add(game.Spots[i].Name.ToUpperInvariant(), null, d => { if (d == 0) game.GoToSpot(s); });
+                    }
+                    Add("BACK", null, d => { if (d == 0) Go(Page.Main); });
+                    break;
+                case Page.Tricks:
+                    for (int i = 0; i < TrickList.Categories.Count; i++)
+                    {
+                        int c = i;
+                        Add(TrickList.Categories[i].Name, null, d => { if (d == 0) trickCat = c; });
                     }
                     Add("BACK", null, d => { if (d == 0) Go(Page.Main); });
                     break;
@@ -192,7 +204,8 @@ namespace FlickCity
         // left / right: change a setting's value, or move across the spot list's columns
         void Side(int d, int columns, int perColumn)
         {
-            if (columns > 1)
+            if (page == Page.Tricks) Step(d);
+            else if (columns > 1)
             {
                 int c = Mathf.Clamp(selected / perColumn + d, 0, columns - 1);
                 selected = Mathf.Min(c * perColumn + selected % perColumn, items.Count - 1);
@@ -214,7 +227,7 @@ namespace FlickCity
 
         // ------------------------------------------------------------------ drawing
 
-        int Columns => items.Count > 9 ? 2 : 1;
+        int Columns => page != Page.Tricks && items.Count > 9 ? 2 : 1;
         int PerColumn => Mathf.CeilToInt(items.Count / (float)Columns);
         float RowHeight => Ui.Unit * (Columns > 1 ? 1.05f : 1.3f);
 
@@ -229,6 +242,17 @@ namespace FlickCity
         void Layout()
         {
             rects.Clear();
+            if (page == Page.Tricks)
+            {
+                // tabs along the top, back at the bottom left
+                Rect safe = Ui.SafeRect();
+                float uu = Ui.Unit, x0 = safe.x + uu * 0.8f;
+                int tabs = items.Count - 1;
+                float tw = (safe.width - uu * 1.6f) / Mathf.Max(1, tabs);
+                for (int i = 0; i < tabs; i++) rects.Add(new Rect(x0 + tw * i, safe.y + uu * 2.9f, tw - uu * 0.2f, uu * 1.0f));
+                rects.Add(new Rect(x0, safe.yMax - uu * 1.35f, uu * 3f, uu * 1.0f));
+                return;
+            }
             Rect panel = Panel();
             float u = Ui.Unit, rowH = RowHeight;
             int per = PerColumn;
@@ -247,6 +271,11 @@ namespace FlickCity
             item = Ui.Style(Mathf.RoundToInt(u * 0.95f), TextAnchor.MiddleLeft, FontStyle.Bold);
             value = Ui.Style(Mathf.RoundToInt(u * 0.75f), TextAnchor.MiddleRight, FontStyle.Bold);
             small = Ui.Style(Mathf.RoundToInt(u * 0.5f), TextAnchor.MiddleLeft, FontStyle.Bold);
+            cardName = Ui.Style(Mathf.RoundToInt(u * 0.72f), TextAnchor.UpperLeft, FontStyle.Bold);
+            cardHow = Ui.Style(Mathf.RoundToInt(u * 0.48f), TextAnchor.UpperLeft, FontStyle.Normal);
+            cardHow.wordWrap = true;
+            note = Ui.Style(Mathf.RoundToInt(u * 0.5f), TextAnchor.UpperLeft, FontStyle.Normal);
+            note.wordWrap = true;
         }
 
         void OnGUI()
@@ -260,6 +289,11 @@ namespace FlickCity
             float slide = 1f - Mathf.Pow(1f - Mathf.Clamp01(shown / 0.35f), 3f);
             float dx = (slide - 1f) * u * 3f;
 
+            if (page == Page.Tricks)
+            {
+                DrawTricks(safe, u, slide);
+                return;
+            }
             Ui.Shade(new Rect(0f, 0f, panel.xMax + u * 6f, Screen.height), 0.72f * slide);
 
             // the game's name, and where in the menu you are
@@ -296,6 +330,72 @@ namespace FlickCity
             bool keys = RawInput.HasKeyboard && !Application.isMobilePlatform;
             string hint = keys ? "ARROWS CHOOSE · ENTER SELECT · ESC BACK" : "TAP TO CHOOSE";
             Ui.Text(new Rect(panel.x + dx, safe.yMax - u * 1.2f, panel.width, u * 0.8f), hint, small, new Color(1f, 1f, 1f, 0.55f));
+        }
+
+        // The trick list: a tab per kind of move, and a card per move with its picture on the stick.
+        void DrawTricks(Rect safe, float u, float fade)
+        {
+            List<TrickList.Category> cats = TrickList.Categories;
+            if (selected < cats.Count) trickCat = selected;
+            trickCat = Mathf.Clamp(trickCat, 0, cats.Count - 1);
+            Ui.Fill(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.02f, 0.03f, 0.05f, 0.9f * fade));
+
+            var head = new Rect(safe.x + u * 0.8f, safe.y + u * 0.5f, safe.width, u * 2f);
+            Ui.Text(head, "TRICK LIST", title, Color.white);
+            Ui.Fill(new Rect(head.x, head.yMax - u * 0.1f, u * 2.6f, u * 0.13f), Ui.Accent);
+
+            for (int i = 0; i < cats.Count && i < rects.Count; i++)
+            {
+                Rect r = rects[i];
+                bool on = i == trickCat, sel = i == selected;
+                Ui.Pill(r, on ? new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, 0.95f) : new Color(1f, 1f, 1f, sel ? 0.16f : 0.08f));
+                small.alignment = TextAnchor.MiddleCenter;
+                Ui.Text(r, items[i].Label, small, on ? new Color(0.08f, 0.08f, 0.1f) : Color.white, 1f, !on);
+                small.alignment = TextAnchor.MiddleLeft;
+            }
+
+            TrickList.Category cat = cats[trickCat];
+            float x0 = safe.x + u * 0.8f, w = safe.width - u * 1.6f;
+            GUI.color = new Color(1f, 1f, 1f, 0.75f);
+            GUI.Label(new Rect(x0, safe.y + u * 4.05f, w, u * 1.2f), cat.Note, note);
+            GUI.color = Color.white;
+
+            // the cards, four across
+            const int cols = 4;
+            int rows = Mathf.CeilToInt(cat.Entries.Count / (float)cols);
+            float top = safe.y + u * 5.3f, bottom = safe.yMax - u * 1.6f;
+            float cw = w / cols, ch = Mathf.Min((bottom - top) / Mathf.Max(1, rows), u * 3.4f);
+            for (int i = 0; i < cat.Entries.Count; i++)
+            {
+                TrickList.Entry e = cat.Entries[i];
+                var card = new Rect(x0 + cw * (i % cols), top + ch * (i / cols), cw - u * 0.25f, ch - u * 0.2f);
+                Ui.Pill(card, new Color(1f, 1f, 1f, 0.06f));
+                float s = card.height - u * 0.3f;
+                var icon = new Rect(card.x + u * 0.15f, card.y + u * 0.15f, s, s);
+                Ui.Pill(icon, new Color(0f, 0f, 0f, 0.55f));
+                GUI.DrawTexture(icon, e.Icon, ScaleMode.ScaleToFit, true);
+                float tx = icon.xMax + u * 0.25f, tw = card.xMax - tx - u * 0.15f;
+                // a long name shrinks to fit its card
+                string name = e.Name.ToUpperInvariant();
+                float need = cardName.CalcSize(new GUIContent(name)).x * Ui.Condense;
+                Ui.Text(new Rect(tx, card.y + u * 0.2f, tw, u * 0.9f), name, cardName, Color.white, Mathf.Min(1f, tw / Mathf.Max(1f, need)));
+                GUI.color = new Color(1f, 1f, 1f, 0.7f);
+                GUI.Label(new Rect(tx, card.y + u * 1.05f, tw, card.height - u * 1.1f), e.How, cardHow);
+                GUI.color = Color.white;
+            }
+
+            if (rects.Count > cats.Count)
+            {
+                Rect b = rects[cats.Count];
+                bool sel = selected == cats.Count;
+                Ui.Pill(b, new Color(1f, 1f, 1f, sel ? 0.2f : 0.1f));
+                small.alignment = TextAnchor.MiddleCenter;
+                Ui.Text(b, "BACK", small, Color.white);
+                small.alignment = TextAnchor.MiddleLeft;
+            }
+            bool keys = RawInput.HasKeyboard && !Application.isMobilePlatform;
+            string hint = keys ? "LEFT / RIGHT CHANGE TAB · ESC BACK" : "TAP A TAB";
+            Ui.Text(new Rect(x0 + u * 3.6f, safe.yMax - u * 1.35f, w, u * 1f), hint, small, new Color(1f, 1f, 1f, 0.55f));
         }
     }
 }

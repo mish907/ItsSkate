@@ -51,9 +51,9 @@ namespace FlickCity
 
         /// <summary>
         /// Text condensed about the side it's anchored to (scale > 1 makes it bigger round the same point),
-        /// with a dark outline and a soft drop shadow.
+        /// with a dark outline and a soft drop shadow (left off for dark text on a light box).
         /// </summary>
-        public static void Text(Rect r, string text, GUIStyle style, Color color, float scale = 1f)
+        public static void Text(Rect r, string text, GUIStyle style, Color color, float scale = 1f, bool outline = true)
         {
             if (string.IsNullOrEmpty(text)) return;
             TextAnchor a = style.alignment;
@@ -68,14 +68,17 @@ namespace FlickCity
             var lr = new Rect(pivot.x + (r.x - pivot.x) / sx, pivot.y + (r.y - pivot.y) / sy, r.width / sx, r.height / sy);
 
             Color keep = style.normal.textColor;
-            float o = Mathf.Max(1f, style.fontSize * 0.055f);
-            style.normal.textColor = new Color(0f, 0f, 0f, color.a * 0.35f);
-            GUI.Label(new Rect(lr.x + o * 1.2f, lr.y + o * 2.2f, lr.width, lr.height), text, style);
-            style.normal.textColor = new Color(0.03f, 0.03f, 0.04f, color.a * 0.85f);
-            GUI.Label(new Rect(lr.x - o, lr.y - o, lr.width, lr.height), text, style);
-            GUI.Label(new Rect(lr.x + o, lr.y - o, lr.width, lr.height), text, style);
-            GUI.Label(new Rect(lr.x - o, lr.y + o, lr.width, lr.height), text, style);
-            GUI.Label(new Rect(lr.x + o, lr.y + o, lr.width, lr.height), text, style);
+            if (outline)
+            {
+                float o = Mathf.Max(1f, style.fontSize * 0.055f);
+                style.normal.textColor = new Color(0f, 0f, 0f, color.a * 0.35f);
+                GUI.Label(new Rect(lr.x + o * 1.2f, lr.y + o * 2.2f, lr.width, lr.height), text, style);
+                style.normal.textColor = new Color(0.03f, 0.03f, 0.04f, color.a * 0.85f);
+                GUI.Label(new Rect(lr.x - o, lr.y - o, lr.width, lr.height), text, style);
+                GUI.Label(new Rect(lr.x + o, lr.y - o, lr.width, lr.height), text, style);
+                GUI.Label(new Rect(lr.x - o, lr.y + o, lr.width, lr.height), text, style);
+                GUI.Label(new Rect(lr.x + o, lr.y + o, lr.width, lr.height), text, style);
+            }
             style.normal.textColor = color;
             GUI.Label(lr, text, style);
             style.normal.textColor = keep;
