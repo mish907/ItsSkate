@@ -2,13 +2,16 @@
 
 Written 2026-10-29, updated 2026-11-03. Everything is on the branch
 `realism-update` (made from `main` at `c28dff5`, no remote), not merged into
-`main` yet. The last three commits: "Switch to URP and make the skater look and
-ride more realistically", "Give the game a Skate 3 style look" (`565b0e6`),
-**version 0.6** (`315b210`: real people, the World Spots map and the menu) and
-**version 0.7** (a forgiving trick stick, the fakie push, the trick list). The
-changes to `ProjectSettings/GraphicsSettings.asset`, `QualitySettings.asset`
-and the new `URPProjectSettings.asset` were made by the editor before any of
-this and are still uncommitted, on purpose.
+`main` yet. The commits on it, oldest first: "Switch to URP and make the
+skater look and ride more realistically", "Give the game a Skate 3 style look"
+(`565b0e6`), **version 0.6** (`315b210`: real people, the World Spots map and
+the menu), **version 0.7** (`66920ec`: a forgiving trick stick, the fakie
+push, the trick list) and **version 0.8** (`157f0f8`: tricks as shove-it +
+flip, and a switch button). Each version commit includes the version bump in
+`ProjectSettings/ProjectSettings.asset`. The changes to
+`ProjectSettings/GraphicsSettings.asset`, `QualitySettings.asset` and the new
+`URPProjectSettings.asset` were made by the editor before any of this and are
+still uncommitted, on purpose.
 
 ## Where things stand
 
@@ -59,7 +62,7 @@ this and are still uncommitted, on purpose.
 
 ## Version 0.8: tricks as shove-it + flip, and a switch button
 
-The user drew how combined tricks should go on the stick (three pictures):
+Commit `157f0f8`, APK `Builds/Skate v0.8.apk`. The user drew how combined tricks should go on the stick (three pictures):
 **360 flip** = left, round the bottom to straight back, flick up-right (a 360
 BS shove-it + a kickflip); **"Backside 180 heelflip"** = back, a little round
 to the right, flick up-left (a 180 BS shove-it + a heelflip; the game calls it
@@ -100,6 +103,14 @@ tricks." They also asked for a button to ride switch.
 - A BS shove-it fires as soon as the swing reaches the side. When a kickflip's
   flick clips E on its way to NE, a BS shove-it fires for a frame or two and is
   then upgraded to the kickflip (the board barely starts turning).
+- Fakie → switch swaps which foot is the front one in the rig, so the feet's
+  angles (front -32°, back 4°) jump on that frame. The shots couldn't show it
+  (a ledge hid the feet); there's no hop to cover it, unlike the forward turn.
+- Gamepads: a pad sends no release, so a shove-it swing that springs back to
+  the middle before reaching the side fires nothing (on touch, letting go
+  finishes it). A full swing to the side fires either way.
+- The 360 cards' shortened text on the SHOVE-IT + FLIP tab, and the switch
+  pill's tap target on a real phone.
 
 ## Version 0.7: the trick stick, the fakie push and the trick list
 
@@ -349,18 +360,32 @@ customisable skater and make it more lifelike (not import a scanned model).
 
 ## How the main pieces work
 
-**Trick stick (`FlickStick.cs`).**
+**Trick stick (`FlickStick.cs`, as of 0.8).**
 - The stick has 8 zones (0 = up, clockwise). A gesture is the list of zones
-  visited on the rim (magnitude ≥ 0.6).
+  visited on the rim (magnitude ≥ `outer`, 0.5), each with the stick's
+  unwrapped angle last seen there and the sample it was reached at. The last
+  48 samples are kept in a ring (`path`).
 - A step of 3+ zones, or 2 zones while leaving the rim, is a *flick*.
-  Anything smaller is a *swing*.
-- `Read()` turns the zones into a `Shape`: start zone, how far it swung round
-  from straight down, where it flicked to, any follow-up sweep, and any second
-  flick back.
-- `MatchShape()` is the trick table. Nollie gestures are matched by rotating
-  the zones 180°.
+  Anything smaller is a *swing*. On each new zone `StraightenFlick` looks back
+  for the straight line the stick came along: one that crossed 3+ zones (or 2
+  through the middle) is a flick even if it clipped the rim, and the zones it
+  clipped are removed.
+- `Read()` turns the zones into a `Shape`: start zone and angle, the swing
+  before any flick (in zones and in degrees), where it flicked to, any
+  follow-up sweep, and any second flick back.
+- A trick is a shove-it plus a flip. `ShoveOf` reads the shove-it from the
+  swing (BS round the right, FS round the left; 360 from the far side round
+  the bottom, else 180); the flick target is the flip (NE/E kickflip, NW/W
+  heelflip, N none); `Combine` names the pair. Without a shove-it, a flick
+  from the back is a plain flip (double/triple from the follow-up sweep, an
+  impossible from a flick back down). A pure swing fires the shove-it at the
+  side and the varial / 360 flip at the corner above. `Starts` only lets a
+  move start on a side if it swings down round the bottom.
+- Nollie gestures are matched by rotating the zones (and angles) 180°.
 - After a trick fires, the move is watched for 0.22 s. A new match worth more
   points is reported as `Upgraded`.
+- Letting go mid-swing finishes a shove-it (`ReleaseShape`); still pulled back
+  is an ollie.
 - In the air, a single-zone flick out and back within 0.24 s is a late trick
   (`LateFlick`).
 - Holds report 8-way zones (`HoldZone`), which manuals, grabs and grinds use.
@@ -380,6 +405,13 @@ customisable skater and make it more lifelike (not import a scanned model).
     it a lipslide.
 - `GrindBook.Pick` maps the hold zone to a grind.
 - The body sits `SkaterRig.GrindSink` / `SlideSink` below the rail top.
+- `ToggleSwitch` flips `switchStance` and has the rig stand the other stance's
+  way round. Rolling fakie it also turns `forward` and `speed` round, so the
+  rider ends up rolling forward with the same feet.
+- `StartTrick` names a trick by which foot pops which end: the usual back foot
+  on the trailing end is plain, the front foot on the leading end "Nollie",
+  the back foot on the leading end "Fakie", the front foot on the trailing end
+  "Switch". Riding switch swaps the feet.
 
 **Rig (`SkaterRig.cs`).**
 - Rig space: the origin is at wheel contact, the nose points +Z, the rider
@@ -391,6 +423,12 @@ customisable skater and make it more lifelike (not import a scanned model).
   so the nose or tail sits on the rail.
 - Slides and powerslides move or yaw the rig root (`transform.localPosition` /
   `localRotation`).
+- `Goofy` is `look.Goofy != switched`: riding switch mirrors the rig exactly
+  like the other stance. The real people just pick the other limbs; the
+  code-built body needs a mirrored mesh, cached per way round in
+  `bodyMeshes` (built on the first switch, cleared by `ApplyLook`).
+- `CopyPose(turn, hop)` can spin and lift the whole body over the board (the
+  switch hop-turn, `TurnTime` 0.32 s) without touching the board.
 
 **Surfaces (`Palette.cs` + `FlickWorld.shader`).**
 - Each world colour is mapped (`Define`) to a pattern plus strengths. The
@@ -473,8 +511,11 @@ customisable skater and make it more lifelike (not import a scanned model).
 ## Known limits and conventions
 
 - Frontside = counter-clockwise from above for a regular rider rolling forward;
-  goofy and fakie each flip it (`Skater.IsFrontside`). Lipslides are
-  named opposite to the approach side, the way skaters name them.
+  goofy, switch and fakie each flip it (`Skater.IsFrontside`, through
+  `rig.Goofy`). Lipslides are named opposite to the approach side, the way
+  skaters name them.
+- The trick stick is rider-relative in every stance: kickflip is up-right for
+  goofy and for switch too.
 - Append to `TrickId` only. Keyboard shortcuts pass it as an int.
 - Building windows are still horizontal glass bands (with frames in the
   texture), taller on the glass towers. Cars are plain boxes. Trees are
@@ -490,7 +531,13 @@ customisable skater and make it more lifelike (not import a scanned model).
   - `airGravity`, `popSpeed`, `weakPop`;
   - `spinSpeed`, `spinAccel`, `spinWindup`;
   - bail thresholds.
-- `FlickStick` fields: `outer`, `center`, `upgradeWindow`, `lateFlickTime`.
+- `FlickStick` fields: `outer`, `center`, `fullPull`, `gestureTimeout`,
+  `upgradeWindow`, `lateFlickTime`, `straightness` (how far a flick may bow).
+  In `ShoveOf`: a 360 needs ≥ 50° start on the far side, ≥ 35° swept and
+  ≥ 100° together; a 180 ≥ 30° swept and ≥ 25° past straight back. In
+  `ReleaseShape`: letting go finishes a 360 at ≥ 20° past, a 180 at ≥ 45°.
+  Re-run `FlickStickTests` after any change.
+- `SkaterRig.TurnTime` and the 0.13 m hop in `Animate` (the switch turn).
 - `GrindBook` table: points, rate and friction per grind; `SurfaceFriction`
   per rail kind.
 - `PostFX` fields: exposure (stops), bloom, contrast and saturation (−100..100),
@@ -536,13 +583,25 @@ customisable skater and make it more lifelike (not import a scanned model).
 - The screenshot harness needs `Application.runInBackground = true`, and even
   then the player crawled when its window wasn't in front. If a run stalls,
   run it again or split it into parts.
+- The latest copy of the harness (with `-script switch|tricks|body|world|tour`)
+  is outside the repo, in Claude's temp folder:
+  `C:\Users\Misha\AppData\Local\Temp\claude\M--Git-MyProjects-Skate3\d1d62142-2b5a-4f66-9881-9f70b2c03c06\scratchpad\harness\`
+  (`ShotHarness.cs` goes in `Assets/Game/Scripts/`, `ShotBuild.cs` in
+  `Assets/Game/Editor/`, build with `-executeMethod
+  FlickCity.EditorTools.ShotBuild.Build -shotsOut <folder>`; `sheet.py`
+  makes contact sheets). Temp folders can be cleared, so don't count on it.
+  Delete both files and their `.meta`s before committing.
+- A `Unity` process with no window is Unity Hub's own `unity.exe`, not the
+  editor. Whether the project is open shows in `Temp/UnityLockfile`.
 
 ## Ideas for next steps
 
-1. Install `Builds/Skate v0.7.apk` on a phone, play it, and work through the "Not
-   verified" lists: frame rate, the Skater screen on a small screen, touch
-   thresholds, timing windows and graphics defaults.
-2. An option to mirror the trick stick for goofy riders.
+1. Install `Builds/Skate v0.8.apk` on a phone, play it, and work through the "Not
+   verified" lists: the new shove-it + flip moves with a thumb, the switch
+   button, frame rate, the Skater screen on a small screen, touch thresholds,
+   timing windows and graphics defaults. Any move that comes out wrong goes
+   into `FlickStickTests` as a path first.
+2. An option to mirror the trick stick for goofy riders (and for switch).
 3. More moves: darkslide, primo, no comply, body varials, reverts on
    quarter-pipe landings, pumping transitions.
 4. A manual and grind balance meter.
