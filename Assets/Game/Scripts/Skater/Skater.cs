@@ -89,6 +89,8 @@ namespace FlickCity
         // ground
         Vector3 forward = Vector3.forward, groundNormal = Vector3.up;
         float speed, pushTimer, lean;
+        // a push in progress: once the foot is down the board gains pushLeft more, at pushRate, over pushContact seconds
+        float pushClock = 9f, pushContact, pushLeft, pushRate;
         bool pushQueued, switchStance;
         bool manual, noseManual;
         float manualTime;
@@ -98,6 +100,7 @@ namespace FlickCity
         // air
         Vector3 airUp = Vector3.up, airForward = Vector3.forward, takeoffNormal = Vector3.up;
         float airTime, airSpin, spinVel, autoSpinLeft, autoSpinRate, autoSpinDir, landGrace;
+        float landIn = 9f;              // about how long until the wheels come down
         bool vertLaunch, takeoffFakie, poppedThisAir;
         int airTricks;                  // flip tricks done in this air
         TrickId firstTrick;
@@ -208,7 +211,8 @@ namespace FlickCity
             body.rotation = rot;
             body.linearVelocity = Vector3.zero;
 
-            speed = lean = spinVel = 0f;
+            speed = lean = spinVel = pushLeft = 0f;
+            pushClock = 9f;
             manual = grabbing = trickActive = powersliding = false;
             trickPart = firstTrickPart = -1;
             rail = null;
@@ -336,16 +340,31 @@ namespace FlickCity
             float lateral = Vector3.Dot(g, right);
             forward = (forward + right * (lateral / (Mathf.Max(sp, 1.5f) * dirSign)) * autoCarve * dt).normalized;
 
-            // pushing
+            // Pushing: the foot touches down a moment after you push and speeds the board up while it's on the ground
+            // (the rig keeps it planted there as the board rolls on): a long shove from a standstill, a quick dab when
+            // you're already rolling fast.
             pushTimer -= dt;
             bool wantPush = pushQueued || f.PushHeld;
             pushQueued = false;
             if (wantPush && !manual && !powersliding && pushTimer <= 0f && sp < maxPushSpeed && groundNormal.y > 0.8f)
             {
-                speed += dirSign * pushBoost * (1f - 0.5f * sp / maxPushSpeed);
-                pushTimer = pushInterval;
-                rig.Push();
-                sfx.Push();
+                pushLeft = dirSign * pushBoost * (1f - 0.5f * sp / maxPushSpeed);
+                // as long as it takes the board to roll the leg's stroke, speeding up as it goes
+                pushContact = Mathf.Clamp(SkaterRig.PushStroke * 0.95f / (sp + 0.5f * Mathf.Abs(pushLeft)), 0.09f, 0.32f);
+                pushRate = pushLeft / pushContact;
+                pushClock = 0f;
+                pushTimer = Mathf.Max(pushInterval, SkaterRig.PushReach + pushContact + 0.1f);
+                rig.Push(pushContact);
+            }
+            pushClock += dt;
+            if (manual || powersliding) pushLeft = 0f;
+            if (pushLeft != 0f && pushClock >= SkaterRig.PushReach)
+            {
+                if (pushClock - dt < SkaterRig.PushReach) sfx.Push();   // the foot hits the ground
+                float a = pushRate * dt;
+                if (Mathf.Abs(a) >= Mathf.Abs(pushLeft) || pushClock >= SkaterRig.PushReach + pushContact) a = pushLeft;
+                speed += a;
+                pushLeft -= a;
             }
 
             // Braking: drag a foot when slow; when fast, kick the board sideways into a powerslide.
@@ -414,6 +433,7 @@ namespace FlickCity
             if (State != SkaterState.Ground || manual || powersliding) return;
             bool back = speed < -0.05f;
             switchStance = !switchStance;
+            pushLeft = 0f;   // the push stops (the rig takes the foot back)
             if (back)
             {
                 forward = -forward;
@@ -511,6 +531,9 @@ namespace FlickCity
         {
             EndManual();
             EndPowerslide();
+            // popping in the middle of a push: a foot that was already pushing gives the rest of its shove at once
+            if (pushClock >= SkaterRig.PushReach) speed += pushLeft;
+            pushLeft = 0f;
             takeoffFakie = speed < -0.3f;
             body.linearVelocity = forward * speed + groundNormal * PopHeight(def, power);
             EnterAir(true, true);
@@ -576,6 +599,8 @@ namespace FlickCity
             EndPowerslide();
             if (!popped && State == SkaterState.Ground) takeoffFakie = speed < -0.3f;
             State = SkaterState.Air;
+            pushLeft = 0f;
+            landIn = 9f;
             airTime = 0f;
             airSpin = 0f;
             spinVel = 0f;
@@ -630,6 +655,17 @@ namespace FlickCity
             }
             airForward = Quaternion.AngleAxis(yaw, airUp) * airForward;
 
+            // About when the wheels come down, for the rig to reach the legs out for the ground: falling onto what's
+            // below, or sooner onto something ahead (the sweep below).
+            float g = vertLaunch ? vertGravity : airGravity;
+            landIn = 9f;
+            if (Physics.Raycast(body.position + Vector3.up * 0.2f, Vector3.down, out RaycastHit below, 40f, WorldMask,
+                    QueryTriggerInteraction.Ignore))
+            {
+                float h = Mathf.Max(0f, below.distance - 0.2f);
+                landIn = (v.y + Mathf.Sqrt(v.y * v.y + 2f * g * h)) / g;
+            }
+
             // level out, and line up with whatever we're about to land on
             Vector3 targetUp = vertLaunch ? takeoffNormal : Vector3.up;
             float blend = 2.5f;
@@ -639,6 +675,7 @@ namespace FlickCity
             {
                 targetUp = hit.normal;
                 blend = Mathf.Lerp(10f, 3f, hit.distance / 3f);
+                if (v.y < 0f && hit.normal.y > 0.25f) landIn = Mathf.Min(landIn, Mathf.Max(0f, hit.distance - 0.35f) / Mathf.Max(v.magnitude, 0.5f));
             }
             airUp = Vector3.Slerp(airUp, targetUp, Mathf.Clamp01(blend * dt)).normalized;
             Vector3 fw = Vector3.ProjectOnPlane(airForward, airUp);
@@ -1030,6 +1067,7 @@ namespace FlickCity
                     rs.Crouch = windup ? 0.75f : manual ? 0.2f : powersliding ? 0.55f : f.Brake ? 0.3f
                         : 0.16f + Mathf.Clamp01(Mathf.Abs(speed) / 12f) * 0.22f;
                     rs.Windup = windup;
+                    rs.WindupNollie = windup && f.Flick.y > 0f;
                     rs.Lean = Mathf.Clamp(lean * Mathf.Clamp01(Mathf.Abs(speed) / 4f), -1f, 1f) * (speed < -0.05f ? -1f : 1f);
                     rs.Manual = manual ? (noseManual ? 2 : 1) : 0;
                     rs.ArmsOut = manual ? 0.7f : powersliding ? 0.6f : 0.15f;
@@ -1040,7 +1078,9 @@ namespace FlickCity
                     break;
                 }
                 case SkaterState.Air:
-                    rs.Crouch = trickActive ? 0.85f : grabbing ? 1f : airTime < 0.15f ? 0.25f : 0.45f;
+                    // the knees come up as the board does (the rig's tuck), so the hips only sink a little
+                    rs.Crouch = grabbing ? 1f : 0.22f;
+                    rs.LandIn = landIn;
                     rs.Grab = grabbing ? grabKind : 0;
                     rs.ArmsOut = 0.45f;
                     rs.Fakie = takeoffFakie;

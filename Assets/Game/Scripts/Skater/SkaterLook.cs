@@ -21,6 +21,7 @@ namespace FlickCity
         public int HairColor = 2;     // Wardrobe.HairColors
         public int FacialHair;        // Wardrobe.FacialHair (male only)
         public int Stance;            // Wardrobe.Stances
+        public int Push;              // Wardrobe.PushFeet: 0 the back foot, 1 the front foot (mongo); the same foot in every stance
 
         // clothes
         public int Headwear = 1;      // Wardrobe.Headwear
@@ -49,6 +50,9 @@ namespace FlickCity
 
         public bool Female => Body == 1;
         public bool Goofy => Stance == 1;
+        public bool Mongo => Push == 1;
+        /// <summary>Which foot pushes: the right one for a regular rider, the left for goofy (the other way pushing mongo).</summary>
+        public bool PushesLeft => Goofy != Mongo;
 
         const string PrefsKey = "look";
 
@@ -88,6 +92,7 @@ namespace FlickCity
             HairColor = Fit(HairColor, Wardrobe.HairColors.Length);
             FacialHair = Fit(FacialHair, Wardrobe.FacialHair.Length);
             Stance = Fit(Stance, Wardrobe.Stances.Length);
+            Push = Fit(Push, Wardrobe.PushFeet.Length);
             Headwear = Fit(Headwear, Wardrobe.Headwear.Length);
             HatColor = Fit(HatColor, Wardrobe.Colors.Length);
             Top = Fit(Top, Wardrobe.Tops.Length);
@@ -181,6 +186,7 @@ namespace FlickCity
         public static readonly string[] Builds = { "Slim", "Average", "Strong" };
         public static readonly float[] BuildScale = { 0.9f, 1f, 1.1f };
         public static readonly string[] Stances = { "Regular", "Goofy" };
+        public static readonly string[] PushFeet = { "Back foot", "Front foot (mongo)" };
 
         public static readonly Swatch[] SkinTones =
         {

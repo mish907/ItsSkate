@@ -110,19 +110,36 @@ so rename it if you like (see `ProjectSetup.cs`).
 - **Your own skater**: a modelled person (one smooth skinned body with a face,
   eyes, hair and clothes) who rides like a real skater: knees bent with the
   hips back over the heels, front foot angled over the front bolts, shoulders
-  a little open toward the nose, arms loose. Pushes properly (front foot turns
-  to the nose, back foot plants beside it and sweeps back, and pushes again
-  straight away if you keep pushing; rolling fakie it's the front foot that
-  pushes, toward the nose, while the back foot turns along the board), sits back into heel-side carves and
+  a little open toward the nose, arms loose. Pushes properly: the foot on the
+  board pivots to point the way you're rolling and the knee bends to let the
+  other reach the ground; that foot plants and stays where it touched down
+  while the board rolls away (a long shove from a standstill, a quick dab at
+  speed), comes up onto the ball of the foot, lifts heel first and swings back
+  onto the board, or straight into the next push if you keep pushing. The board
+  speeds up while the foot is on the ground. **You always push with the same
+  foot** (the left one for a goofy rider), riding switch and rolling fakie too:
+  when that's the foot at the front of the way you're going, you push mongo,
+  standing on the back bolts and pushing from the heel side. Sits back into heel-side carves and
   drives the knees into toe-side ones with the shoulders leading, sets the
   back foot on the tail and the front foot mid-board when you wind up an
-  ollie, sways to keep balance and soaks up the road buzz through the legs.
+  ollie (the other way round for a nollie), sways to keep balance and soaks up the road buzz through the legs.
+  **Ollies and flips** move the legs the way a real one does: the back foot
+  snaps the tail down, the front foot slides up the board on the side of the
+  shoe and levels it, the board comes up under the feet and the knees tuck,
+  then the legs reach down for the ground and bend to soak up the landing
+  (deeper the bigger the drop). Flipping, the feet come off the board: a
+  kickflip is flicked off the heel-side corner of the nose (the board's toe
+  edge comes up first), a heelflip with the heel off the toe side, a shove-it
+  scooped round with the back foot, an impossible wrapped round it; the feet
+  come back down to catch the board.
   Steps off the board to wait when you stop, breathes, looks around and into
   turns, and a ponytail or long hair swings. Open **Menu → Skater** to change it (the
   Skater screen has a shallow depth of field, like a portrait lens):
   - **Rider**: male or female, height, build, skin tone, eye colour, 8 hair
-    styles, hair colour, facial hair, and **stance: regular or goofy** (goofy
-    rides right foot forward; tricks, spins and grinds are named for it).
+    styles, hair colour, facial hair, **stance: regular or goofy** (goofy
+    rides right foot forward; tricks, spins and grinds are named for it), and
+    **push with**: your back foot, or your front foot (mongo). It's named by
+    the foot (left or right), since that foot pushes in every stance.
   - **Clothes**: beanie, pom beanie, cap, cap backwards or helmet; hoodie,
     T-shirt, striped tee, long sleeve or tank top; jeans, baggy jeans, slim
     pants or shorts (with socks); low vulc, puffy or high-top shoes; soles; all

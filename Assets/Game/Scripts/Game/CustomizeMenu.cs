@@ -28,6 +28,7 @@ namespace FlickCity
             public Func<int, string> Name;
             public Func<int, Color> Swatch;          // null: no colour chip
             public Func<SkaterLook, bool> Shown;     // null: always
+            public Func<SkaterLook, string> Tip;     // null: no note when it changes
             public bool Stance;
         }
 
@@ -127,6 +128,13 @@ namespace FlickCity
                     Label = "Stance", Focus = Full, Count = Wardrobe.Stances.Length, Get = l => l.Stance, Set = (l, i) => l.Stance = i,
                     Name = i => i == 0 ? "Regular · left foot fwd" : "Goofy · right foot fwd", Stance = true,
                 },
+                // named by the foot itself, since that's the foot that pushes riding switch or fakie too
+                new Row
+                {
+                    Label = "Push with", Focus = Full, Count = Wardrobe.PushFeet.Length, Get = l => l.Push, Set = (l, i) => l.Push = i,
+                    Name = i => (look.Goofy != (i == 1) ? "Left foot" : "Right foot") + (i == 1 ? " · mongo" : ""),
+                    Tip = l => "You push with your " + (l.PushesLeft ? "left" : "right") + " foot, riding switch and fakie too.",
+                },
             };
             var clothes = new List<Row>
             {
@@ -199,6 +207,7 @@ namespace FlickCity
                 cam.showFocus = Full;
                 Toast(look.Goofy ? "Goofy: right foot forward. Tricks and grinds turn the other way." : "Regular: left foot forward.");
             }
+            if (r.Tip != null) Toast(r.Tip(look));
             int keep = selected;
             RefreshRows();
             selected = Mathf.Min(keep, rows.Count - 1);

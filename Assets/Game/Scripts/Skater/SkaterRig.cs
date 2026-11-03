@@ -43,7 +43,14 @@ namespace FlickCity
             public float SpinRate;    // deg/s in the air, + = clockwise from above
             public int Showroom;      // 0 skating, 1 standing beside the board (customising), 2 standing on it to show the stance
             public bool Windup;       // set for an ollie: back foot on the tail, front foot in the middle
+            public bool WindupNollie; // ... for a nollie: front foot on the nose, back foot in the middle
+            public float LandIn;      // in the air: seconds until the wheels come down (about), 9 if nothing's below
         }
+
+        /// <summary>From tapping push to the pushing foot touching down; the board speeds up while it's down.</summary>
+        public const float PushReach = 0.16f;
+        /// <summary>How far the board can roll under a planted foot before the leg runs out (m).</summary>
+        public const float PushStroke = 0.62f;
 
         /// <summary>How far the rig's origin sits below a rail's top while grinding on the trucks.</summary>
         public const float GrindSink = 0.03f;
@@ -52,18 +59,23 @@ namespace FlickCity
 
         const float PivotY = BoardBuilder.PivotY, AxleZ = BoardBuilder.AxleZ;
         const float GripTop = BoardBuilder.DeckBottom + BoardBuilder.DeckThick + 0.002f;
-        const float PushTime = 0.6f, WobbleTime = 0.6f, TurnTime = 0.32f;
+        const float PushRecover = 0.3f, WobbleTime = 0.6f, TurnTime = 0.32f;
         // where the shoes stand on the board (rider space), and how they're turned: the front foot over the
         // front bolts angled toward the nose, the back foot across the back bolts
         static readonly Vector3 FrontFoot = new Vector3(-0.045f, GripTop, 0.19f);
         static readonly Vector3 BackFoot = new Vector3(-0.04f, GripTop, -0.2f);
         const float FrontYaw = -32f, BackYaw = 4f;
         // set up for an ollie: the ball of the back foot on the tail, the front foot just behind the front bolts
+        // (a nollie the other way round)
         static readonly Vector3 OllieFront = new Vector3(-0.035f, GripTop, 0.09f);
         static readonly Vector3 OllieBack = new Vector3(-0.025f, GripTop + BoardBuilder.Kick(0.3f), -0.3f);
         const float OllieFrontYaw = -50f, OllieBackYaw = -8f;
-        // standing still, the back foot rests on the ground beside the board
-        static readonly Vector3 IdleSpot = new Vector3(0.24f, 0f, -0.06f);
+        // popping, the other foot slides up the board to just short of the kick
+        const float SlideZ = 0.25f;
+        // in the air the board comes up under the feet (m); flipping, the feet also lift clear of it
+        const float OllieTuck = 0.17f, FlipClear = 0.1f;
+        // the ball and heel of the foot, ahead of and behind the ankle (× BodyDims.Foot), and half the sole's width
+        const float BallX = 0.14f, HeelX = -0.06f, SoleHalf = 0.045f;
 
         // mirror for goofy: points x → -x; bones R → Rx(180)·R·Rz(180) (they're built mirrored too); the board R → M·R·M
         static readonly Quaternion QX = new Quaternion(1f, 0f, 0f, 0f), QZ = new Quaternion(0f, 0f, 1f, 0f);
@@ -100,12 +112,17 @@ namespace FlickCity
         float crouch, lean, armsOut, grabBlend, look_, spinTwist;
         int grab;
         bool flipping, nollieFlip;
-        float flipAmount, shoveAmount, wrapAmount, flipDuration, flipTime;
-        float popTimer = 9f, pushTimer = 9f, landTimer = 9f, wobbleTimer = 9f, turnTimer = 9f, landSquash, wobbleSide, setup;
-        // a push straight after the last one starts from where the foot is, not from the board
-        bool pushChained, pushFakie;
-        Vector3 pushFrom, lastPusher;
-        float lastPusherGround;
+        float flipAmount, shoveAmount, wrapAmount, flipDuration, flipTime, flickDelay;
+        float popTimer = 9f, pushTimer = 9f, wobbleTimer = 9f, turnTimer = 9f, wobbleSide, setup, setupNollie;
+        // the legs as springs: squash is extra crouch soaking up a landing (or, negative, the legs snapping straight to
+        // pop), tuck how far the board has come up toward the hips in the air
+        float squash, squashVel, tuck, tuckVel;
+        // Pushing: the foot touches down PushReach after the push, stays put on the ground for pushContact while the board
+        // rolls on (pushTravel so far) and lifts off at pushLift. A push straight after the last one starts from where
+        // the foot is, not from the board. pushFront: the front foot (rider space) pushes; pushW fades the push out.
+        bool pushChained, pushFakie, pushFront;
+        float pushContact = 0.25f, pushTravel, pushW, pushGround, pushTurn;
+        Vector3 pushFrom, pushLift, lastPusher;
         float wheelSpeed, wheelAngle, slideYaw;
         float clock, idleTime, idle;
         Vector3 hairTip, hairVel;
@@ -134,7 +151,12 @@ namespace FlickCity
 
         public void StartFlip(float flip, float shove, float wrap, float duration, bool nollie, bool pop)
         {
-            if (pop) popTimer = 0f;
+            if (pop)
+            {
+                popTimer = 0f;
+                // the legs snap straight as the tail goes down
+                squashVel = Mathf.Min(squashVel, -4.5f);
+            }
             nollieFlip = nollie;
             flipping = duration > 0f;
             flipAmount = flip;
@@ -142,6 +164,8 @@ namespace FlickCity
             wrapAmount = wrap;
             flipDuration = Mathf.Max(0.05f, duration);
             flipTime = 0f;
+            // popped, the board only starts turning once the foot flicks it, a moment after the tail hits
+            flickDelay = pop ? 0.05f : 0f;
         }
 
         /// <summary>The flip turned into a bigger one just after it started (kickflip → double kickflip).</summary>
@@ -156,24 +180,39 @@ namespace FlickCity
         }
 
         public void EndFlip() => flipping = false;
-        public void Push()
+
+        /// <summary>
+        /// The pushing foot (rider space): the rider's own pushing foot in every stance. That's the back foot riding
+        /// your natural way (the front one if you push mongo), and the other one riding switch, where the rig stands
+        /// mirrored, so a goofy rider pushes with the left foot whether natural, switch or fakie.
+        /// </summary>
+        bool PushesWithFront => switched != (look != null && look.Mongo);
+
+        /// <summary>
+        /// A push: the foot touches down <see cref="PushReach"/> after this and pushes for <paramref name="contact"/>
+        /// seconds (the Skater speeds the board up meanwhile), staying where it touched the ground as the board rolls on.
+        /// </summary>
+        public void Push(float contact)
         {
-            if (pushTimer < PushTime * 0.75f) return;
-            // Rolling fakie (tail first) the front foot pushes instead, toward the nose: always the foot at the back of
-            // the way you're going.
-            bool fakie = last.Fakie;
-            // still off the board from the last push (with the same foot): swing it forward again from there
-            pushChained = pushTimer < PushTime && lastPusherGround > 0.3f && fakie == pushFakie;
+            bool fakie = last.Fakie, front = PushesWithFront;
+            float recover = pushTimer - PushReach - pushContact;
+            // still off the board from the last push (the same foot, the same way): swing it forward again from there
+            pushChained = recover >= 0f && recover < PushRecover * 0.8f && fakie == pushFakie && front == pushFront;
             pushFrom = lastPusher;
             pushFakie = fakie;
+            pushFront = front;
+            pushContact = Mathf.Max(0.05f, contact);
+            pushTravel = 0f;
             pushTimer = 0f;
         }
 
         /// <param name="wobble">0 for a clean landing, else how sketchy it was (sign = which way).</param>
         public void Land(float impact, float wobble)
         {
-            landTimer = 0f;
-            landSquash = Mathf.Clamp(impact / 12f, 0.15f, 0.55f);
+            // the knees give: the harder the landing, the deeper they bend before the legs spring back
+            squashVel = Mathf.Max(squashVel, 0f) + Mathf.Clamp(impact * 1.6f, 3f, 16f);
+            tuck = Mathf.Min(tuck, 0.04f);
+            tuckVel = 0f;
             if (Mathf.Abs(wobble) > 0.01f)
             {
                 wobbleTimer = 0f;
@@ -197,6 +236,7 @@ namespace FlickCity
             look_ = -look_;
             pushTimer = 9f;
             pushChained = false;
+            pushW = 0f;
             turnTimer = turn ? 0f : 9f;
         }
 
@@ -204,8 +244,9 @@ namespace FlickCity
         {
             flipping = false;
             grabBlend = 0f;
-            popTimer = pushTimer = landTimer = wobbleTimer = turnTimer = 9f;
-            setup = 0f;
+            popTimer = pushTimer = wobbleTimer = turnTimer = 9f;
+            setup = setupNollie = 0f;
+            squash = squashVel = tuck = tuckVel = pushW = 0f;
             pushChained = false;
             poseR = Quaternion.identity;
             poseT = rigOffset = Vector3.zero;
@@ -517,9 +558,39 @@ namespace FlickCity
         // ---------- posing ----------
 
         static float Ease(float p) => p * p * (3f - 2f * p);
+        // 0 before a, easing up to 1 at b
+        static float Smooth(float a, float b, float t) => Ease(Mathf.Clamp01((t - a) / (b - a)));
+        // 0 before a, up to 1 at b, back to 0 by c
+        static float Bump(float t, float a, float b, float c) => Smooth(a, b, t) * (1f - Smooth(b, c, t));
+        static Quaternion Yaw(float deg) => Quaternion.Euler(0f, deg, 0f);
+        static Vector3 ZMirror(Vector3 v) => new Vector3(v.x, v.y, -v.z);
+
+        // A damped spring pulling x toward target: w how stiff (rad/s), zeta the damping (1 settles without overshoot).
+        static void Spring(ref float x, ref float v, float target, float w, float zeta, float dt)
+        {
+            if (dt <= 0f) return;
+            dt = Mathf.Min(dt, 0.05f);
+            int n = Mathf.CeilToInt(dt / 0.01f);
+            float h = dt / n;
+            for (int i = 0; i < n; i++)
+            {
+                v += (-w * w * (x - target) - 2f * zeta * w * v) * h;
+                x += v * h;
+            }
+        }
 
         // Where a rig-space point on the unposed board ends up.
         Vector3 Posed(Vector3 x) => poseR * (popPivot + popQ * (x - popPivot)) + poseT;
+
+        // The ankle of a foot whose sole stands at `sole` (the point under the ankle) turned `flat`, tipped up onto the
+        // ball of the foot (pitch < 0), back onto the heel (pitch > 0) or onto one edge (roll), pivoting there.
+        Vector3 Ankle(Vector3 sole, Quaternion flat, float pitch, float roll)
+        {
+            float f = dims.Foot;
+            var pivot = new Vector3((pitch < 0f ? BallX : HeelX) * f, 0f, (roll > 0f ? SoleHalf : -SoleHalf) * f);
+            var ankle = new Vector3(0f, dims.Ankle, 0f);
+            return sole + flat * (pivot + Quaternion.Euler(roll, 0f, pitch) * (ankle - pivot));
+        }
 
         public void Animate(float dt, RigState s)
         {
@@ -535,19 +606,22 @@ namespace FlickCity
             }
 
             // rider space: + lean is toward the toes, yaws turn the other way for goofy
-            crouch = Mathf.Lerp(crouch, s.Crouch, k);
+            // (straight after a pop the legs come out of the crouch fast)
+            float kc = dt <= 0f ? 1f : 1f - Mathf.Exp(-dt * (popTimer < 0.15f ? 28f : 12f));
+            crouch = Mathf.Lerp(crouch, s.Crouch, kc);
             lean = Mathf.Lerp(lean, s.Lean * st, k);
             armsOut = Mathf.Lerp(armsOut, s.ArmsOut, k);
             float fakieSign = s.Fakie ? -1f : 1f;
             look_ = Mathf.Lerp(look_, (s.Fakie ? 65f : -65f) + fakieSign * lean * 18f, k * 0.6f);
             spinTwist = Mathf.Lerp(spinTwist, Mathf.Clamp(s.SpinRate * st * 0.05f, -28f, 28f), k);
-            setup = dt <= 0f ? (s.Windup ? 1f : 0f) : Mathf.MoveTowards(setup, s.Windup ? 1f : 0f, dt * (s.Windup ? 6f : 3f));
+            bool ollieSet = s.Windup && !s.WindupNollie, nollieSet = s.Windup && s.WindupNollie;
+            setup = dt <= 0f ? (ollieSet ? 1f : 0f) : Mathf.MoveTowards(setup, ollieSet ? 1f : 0f, dt * (ollieSet ? 6f : 3f));
+            setupNollie = dt <= 0f ? (nollieSet ? 1f : 0f) : Mathf.MoveTowards(setupNollie, nollieSet ? 1f : 0f, dt * (nollieSet ? 6f : 3f));
             if (s.Grab > 0) grab = s.Grab;
             grabBlend = dt <= 0f ? (s.Grab > 0 ? 1f : 0f) : Mathf.MoveTowards(grabBlend, s.Grab > 0 ? 1f : 0f, dt * 7f);
 
             popTimer += dt;
             pushTimer += dt;
-            landTimer += dt;
             wobbleTimer += dt;
             turnTimer += dt;
 
@@ -593,136 +667,251 @@ namespace FlickCity
             float sway = (Mathf.PerlinNoise(clock * 0.6f, 5.1f) - 0.5f) * 2f * (1f - idle);
             float swayFast = (Mathf.PerlinNoise(clock * 1.9f, 9.7f) - 0.5f) * 2f;
 
+            // ----- the legs as springs -----
+            bool airborne = !s.Rolling && s.Grind < 0;
+            float tuckWant = 0f;
+            if (airborne)
+            {
+                // The board comes up under the feet and the knees come up with it, then the legs reach back down for
+                // the ground just before it. Rolling off a drop without popping there's hardly any.
+                float most = flipping || popTimer < 1.5f ? OllieTuck : 0.05f;
+                tuckWant = most * Smooth(0.06f, 0.26f, s.LandIn);
+            }
+            Spring(ref tuck, ref tuckVel, tuckWant, 22f, 1f, dt);
+            // squash bends the knees when a landing comes in, and springs back with a little give
+            Spring(ref squash, ref squashVel, 0f, 13f, 0.7f, dt);
+
             // ----- board -----
-            float popPitch = popTimer < 0.28f ? (nollieFlip ? 1f : -1f) * 26f * Mathf.Sin(Mathf.PI * popTimer / 0.28f) : 0f;
+            // the ollie: the back foot snaps the tail down so the nose comes up, then the front foot levels it
+            float popPitch = (nollieFlip ? 1f : -1f) * 24f * Smooth(0f, 0.06f, popTimer) * (1f - Smooth(0.11f, 0.28f, popTimer));
             popQ = Quaternion.Euler(popPitch, 0f, 0f);
             popPivot = new Vector3(0f, 0f, nollieFlip ? AxleZ : -AxleZ);
-            float flipP = 0f;
+            float flipP = 0f, flipE = 0f;
             if (flipping)
             {
                 flipTime += dt;
                 flipP = Mathf.Clamp01(flipTime / flipDuration);
-                if (flipP >= 1f) flipping = false;
+                // flicked, the board turns fast at once and slows as the feet come down to catch it
+                float q = Mathf.Clamp01((flipTime - flickDelay) / Mathf.Max(0.05f, flipDuration - flickDelay));
+                flipE = 1.5f * q - 0.5f * q * q * q;
+                if (flipP >= 1f)
+                {
+                    flipping = false;
+                    squashVel += 1.5f;   // caught: the feet stamp down on it
+                }
             }
-            float trickLift = flipping ? Mathf.Sin(Mathf.PI * flipP) * 0.2f : 0f;
             float grabLift = grabBlend * 0.42f;
+            float lift = Mathf.Max(tuck, grabLift);
 
             Quaternion leanQ = Quaternion.Euler(0f, 0f, -bodyLean * 9f + swayFast * buzz * 0.6f);
             Quaternion flipQ = Quaternion.identity;
+            Vector3 wrapShift = Vector3.zero;
             if (flipping)
             {
-                float e = Ease(flipP);
-                flipQ = Quaternion.AngleAxis(shoveAmount * e, Vector3.up) * Quaternion.AngleAxis(flipAmount * e, Vector3.forward)
-                        * Quaternion.AngleAxis(wrapAmount * e, Vector3.right);
+                // an impossible wraps the board round the popping foot, end over end the way the pop tipped it
+                Quaternion wrapQ = Quaternion.AngleAxis(wrapAmount * flipE * (nollieFlip ? 1f : -1f), Vector3.right);
+                flipQ = Quaternion.AngleAxis(shoveAmount * flipE, Vector3.up) * Quaternion.AngleAxis(flipAmount * flipE, Vector3.forward)
+                        * wrapQ;
+                var around = new Vector3(0f, GripTop, nollieFlip ? -BackFoot.z : BackFoot.z);
+                wrapShift = around - wrapQ * around;
             }
             Quaternion poseQ = poseR * popQ;
-            Vector3 boardPos = Posed(new Vector3(0f, PivotY + trickLift + grabLift + jitter, 0f));
+            Vector3 boardPos = Posed(new Vector3(0f, PivotY + lift + jitter, 0f)) + poseQ * (leanQ * wrapShift);
             Quaternion boardRot = poseQ * leanQ * flipQ;
             SetBoard(boardPos, boardRot);
 
             // ----- feet follow the board's pop, tilt and grind angle, not its flips -----
-            Vector3 feetRest = new Vector3(0f, PivotY + grabLift + jitter, 0f);
-            float feetLift = flipping ? Mathf.Sin(Mathf.PI * flipP) * 0.26f : 0f;
-            // popping, the front foot slides up toward the nose
-            float slideUp = popTimer < 0.3f ? Mathf.Sin(Mathf.PI * popTimer / 0.3f) : 0f;
-            float su = Ease(setup);
-            Vector3 frontOnBoard = Vector3.Lerp(FrontFoot, OllieFront, su) + new Vector3(0f, 0.015f, nollieFlip ? -0.06f : 0.06f) * slideUp;
-            Vector3 front = Posed(feetRest + leanQ * frontOnBoard) + Vector3.up * feetLift;
-            Vector3 boardBack = Posed(feetRest + leanQ * Vector3.Lerp(BackFoot, OllieBack, su)) + Vector3.up * feetLift;
-            Vector3 back = boardBack;
-            float frontYaw = Mathf.Lerp(FrontYaw, OllieFrontYaw, su), backYaw = Mathf.Lerp(BackYaw, OllieBackYaw, su), backGround = 0f;
-            Quaternion feetRot = poseQ * leanQ;
-            Vector3 boardUp = feetRot * Vector3.up;
-
-            // idle: back foot down on the ground, turned toward the nose
-            float turn = 0f;
-            if (idle > 0.001f)
+            Vector3 feetRest = new Vector3(0f, PivotY + lift + jitter, 0f);
+            float su = Ease(setup), sn = Ease(setupNollie);
+            Vector3 frontSpot = Vector3.Lerp(Vector3.Lerp(FrontFoot, OllieFront, su), ZMirror(OllieBack), sn);
+            Vector3 backSpot = Vector3.Lerp(Vector3.Lerp(BackFoot, OllieBack, su), ZMirror(OllieFront), sn);
+            float frontYaw = Mathf.Lerp(Mathf.Lerp(FrontYaw, OllieFrontYaw, su), -OllieBackYaw, sn);
+            float backYaw = Mathf.Lerp(Mathf.Lerp(BackYaw, OllieBackYaw, su), -OllieFrontYaw, sn);
+            float frontPitch = 0f, backPitch = 0f, frontRoll = 0f, backRoll = 0f;
+            // Popping, the other foot slides up the board on the side of the shoe, turning along it, to level the nose
+            // (the tail for a nollie), while the popping foot's ankle snaps the kick down.
+            float slide = Smooth(0.02f, 0.13f, popTimer) * (1f - Smooth(0.24f, 0.5f, popTimer));
+            float snap = Bump(popTimer, 0f, 0.03f, 0.12f);
+            if (nollieFlip)
             {
-                float q = Ease(idle);
-                back = Vector3.Lerp(back, IdleSpot, q) + Vector3.up * (Mathf.Sin(q * Mathf.PI) * 0.1f);
-                backYaw = Mathf.Lerp(backYaw, -55f, q);
-                backGround = q;
-                turn = 0.45f * q;
-            }
-
-            // pushing: the foot that stays on pivots to point the way you're rolling, the other steps down beside it,
-            // sweeps back and comes back up onto the board (or swings forward again for the next push). Rolling
-            // forward the back foot pushes toward the tail; fakie the front foot pushes toward the nose (zs = -1).
-            float pushCrouch = 0f, armSwing = 0f, frontGround = 0f;
-            bool fakiePush = pushFakie && pushTimer < PushTime;
-            float zs = fakiePush ? -1f : 1f;
-            if (pushTimer < PushTime)
-            {
-                float p = pushTimer / PushTime;
-                float tp = (pushChained ? 1f : Ease(Mathf.Clamp01(p / 0.2f))) * (1f - Ease(Mathf.Clamp01((p - 0.78f) / 0.22f)));
-                turn = Mathf.Max(turn, tp);
-                Vector3 home = fakiePush ? front : boardBack;
-                Vector3 foot = fakiePush ? front : back;
-                float ground = fakiePush ? 0f : backGround;
-                Vector3 plant = new Vector3(0.2f, 0f, 0.14f * zs), end = new Vector3(0.18f, 0f, -0.52f * zs);
-                if (p < 0.22f)
-                {
-                    float q = Ease(p / 0.22f);
-                    foot = Vector3.Lerp(pushChained ? pushFrom : foot, plant, q) + Vector3.up * (Mathf.Sin(q * Mathf.PI) * 0.07f);
-                    ground = pushChained ? 1f : Mathf.Max(ground, q);
-                }
-                else if (p < 0.66f)
-                {
-                    foot = Vector3.Lerp(plant, end, Ease((p - 0.22f) / 0.44f));
-                    ground = 1f;
-                }
-                else
-                {
-                    float q = Ease((p - 0.66f) / 0.34f);
-                    foot = Vector3.Lerp(end, home, q) + Vector3.up * (Mathf.Sin(q * Mathf.PI) * 0.12f);
-                    ground = 1f - q;
-                }
-                // the pushing foot points the way you're rolling
-                if (fakiePush)
-                {
-                    front = foot;
-                    frontGround = ground;
-                    frontYaw = Mathf.Lerp(frontYaw, 82f, tp);
-                }
-                else
-                {
-                    back = foot;
-                    backGround = ground;
-                    backYaw = Mathf.Lerp(backYaw, -82f, tp);
-                }
-                lastPusher = foot;
-                lastPusherGround = ground;
-                pushCrouch = Mathf.Sin(Mathf.Clamp01(p * 1.15f) * Mathf.PI) * 0.45f;
-                armSwing = Mathf.Sin(Mathf.Clamp01((p - 0.15f) / 0.6f) * Mathf.PI);
-            }
-            else lastPusherGround = 0f;
-            // the foot that stays turns along the board (toward the nose, or the tail fakie) and sits further on
-            if (fakiePush)
-            {
-                backYaw = Mathf.Lerp(backYaw, 64f, turn);
-                back += feetRot * new Vector3(0.035f, 0f, 0.04f) * turn;
+                backSpot = Vector3.Lerp(backSpot, new Vector3(-0.03f, GripTop, -SlideZ), slide);
+                backYaw = Mathf.Lerp(backYaw, 72f, slide);
+                backRoll = -28f * slide;
+                frontPitch = -14f * snap;
             }
             else
             {
-                frontYaw = Mathf.Lerp(frontYaw, -64f, turn);
-                front += feetRot * new Vector3(0.035f, 0f, -0.04f) * turn;
+                frontSpot = Vector3.Lerp(frontSpot, new Vector3(-0.03f, GripTop, SlideZ), slide);
+                frontYaw = Mathf.Lerp(frontYaw, -72f, slide);
+                frontRoll = 28f * slide;
+                backPitch = -14f * snap;
+            }
+            Vector3 front = Posed(feetRest + leanQ * frontSpot);
+            Vector3 back = Posed(feetRest + leanQ * backSpot);
+            Quaternion feetRot = poseQ * leanQ;
+
+            // Flip tricks: the feet leave the board so it can turn under them, the front one flicking it off the corner
+            // of the nose (off the heel side for a kickflip, with the heel off the toe side for a heelflip; the back foot
+            // off the tail for a nollie) and the popping one scooping a shove-it round. They come back down on it to
+            // catch it.
+            if (flipping)
+            {
+                float tf = flipTime, ze = nollieFlip ? -1f : 1f;
+                bool wraps = Mathf.Abs(wrapAmount) > 1f, kick = flipAmount > 0f;
+                float off = Smooth(0.03f, 0.11f, tf) * (1f - Smooth(0.8f, 0.97f, flipP));
+                float flick = Mathf.Abs(flipAmount) > 1f ? Bump(tf, 0.02f, 0.09f, 0.2f) : 0f;
+                float scoop = Mathf.Abs(shoveAmount) > 1f ? Bump(tf, 0.01f, 0.07f, 0.18f) : 0f;
+                // an impossible wraps round the popping foot, so that one stays on and the other gets well out of the way
+                Vector3 flickOff = new Vector3(kick ? -0.15f : 0.16f, 0.02f, ze * 0.12f) * flick
+                                   + new Vector3(0f, FlipClear * (wraps ? 2f : 1f), wraps ? ze * 0.1f : 0f) * off;
+                Vector3 popOff = new Vector3(-Mathf.Sign(shoveAmount) * ze * 0.1f, 0f, -ze * 0.04f) * scoop
+                                 + Vector3.up * (FlipClear * (wraps ? 0.15f : 0.85f) * off);
+                // the toes hang a little once off the board; the flick is on the side of the shoe, or the heel
+                float flickRoll = (kick ? 30f : -12f) * ze * flick, flickPitch = (kick ? 0f : 24f) * flick - 12f * off;
+                if (nollieFlip)
+                {
+                    back += feetRot * flickOff;
+                    front += feetRot * popOff;
+                    backRoll += flickRoll;
+                    backPitch += flickPitch;
+                    frontPitch -= 12f * off;
+                }
+                else
+                {
+                    front += feetRot * flickOff;
+                    back += feetRot * popOff;
+                    frontRoll += flickRoll;
+                    frontPitch += flickPitch;
+                    backPitch -= 12f * off;
+                }
             }
 
-            float squash = landTimer < 0.35f ? landSquash * (1f - landTimer / 0.35f) : 0f;
+            // ----- standing still and pushing -----
+            // Both are the rider's own pushing foot, whichever way they ride (PushesWithFront). With the foot at the back
+            // of the way you're rolling (the back foot rolling forward, the front one fakie) it's an ordinary push from
+            // the toe side, standing on the leading bolts. With the one at the front of it (riding switch, or fakie in
+            // your natural stance) it's mongo: from the heel side, standing on the trailing bolts.
+            float pushEnd = PushReach + pushContact + PushRecover;
+            // the board leaving the ground (or a manual, or a powerslide) cuts a push short: the foot goes straight back
+            // on (pushW fades it out)
+            if (pushTimer < pushEnd && !(s.Rolling && s.Grind < 0 && s.Manual == 0 && s.Powerslide == 0f)) pushTimer = 9f;
+            bool pushing = pushTimer < pushEnd;
+            pushW = pushing ? 1f : dt <= 0f ? 0f : Mathf.MoveTowards(pushW, 0f, dt * 9f);
+            bool pf = pushing || pushW > 0f ? pushFront : PushesWithFront;
+            float zs = (pushing || pushW > 0f) && pushFakie ? -1f : 1f;
+            bool mongo = pf == zs > 0f;
+            float sideX = mongo ? -1f : 1f;   // the side of the board the pushing foot goes down on
+            Vector3 pFoot = pf ? front : back, pHome = pFoot, stFoot = pf ? back : front;
+            float pYaw = pf ? frontYaw : backYaw, stYaw = pf ? backYaw : frontYaw, pGround = 0f, pPitch = 0f;
+            float stZ = (pf ? backSpot : frontSpot).z;
+            float turn = 0f;
+            // standing still for a while, the pushing foot steps down beside the board, turned toward the nose
+            if (idle > 0.001f)
+            {
+                float q = Ease(idle);
+                var spot = new Vector3(mongo ? -0.26f : 0.24f, 0f, stZ + (mongo ? 0.22f : -0.25f) * zs);
+                pFoot = Vector3.Lerp(pFoot, spot, q) + Vector3.up * (Mathf.Sin(q * Mathf.PI) * 0.1f);
+                pYaw = Mathf.Lerp(pYaw, -55f * zs, q);
+                pGround = q;
+                turn = 0.45f * q;
+            }
+
+            // Pushing: the foot that stays on pivots to point the way you're rolling and takes the weight, bending to
+            // let the other reach the ground. That one touches down beside it, stays where it touched down while the
+            // board rolls on (the leg sweeping back, the faster you go the further), pushes off the ball of the foot and
+            // lifts, the heel kicking up behind, then comes forward onto the board again (or down for the next push).
+            float pushCrouch = 0f, armSwing = 0f;
+            if (pushing)
+            {
+                float t = pushTimer, contactEnd = PushReach + pushContact;
+                float tp = (pushChained ? 1f : Ease(Mathf.Clamp01(t / PushReach)))
+                           * (1f - Smooth(pushEnd - PushRecover * 0.45f, pushEnd, t));
+                turn = Mathf.Max(turn, tp);
+                // it touches down beside the standing foot; mongo, well ahead of it (under the hips), and pushes back past it
+                var plant = new Vector3(0.2f * sideX, 0f, stZ + (mongo ? 0.3f : -0.03f) * zs);
+                Vector3 foot;
+                float ground, down;
+                if (t < PushReach)
+                {
+                    // reaching down beside the board, toes first
+                    float q = Ease(t / PushReach);
+                    foot = Vector3.Lerp(pushChained ? pushFrom : pFoot, plant, q) + Vector3.up * (Mathf.Sin(q * Mathf.PI) * (pushChained ? 0.05f : 0.07f));
+                    ground = pushChained ? 1f : Mathf.Max(pGround, q);
+                    pPitch = -16f * Mathf.Sin(q * Mathf.PI);
+                    down = q;
+                    pushTravel = 0f;
+                    pushLift = plant;
+                }
+                else if (t < contactEnd)
+                {
+                    pushTravel += Mathf.Abs(s.WheelSpeed) * dt;
+                    float u = (t - PushReach) / pushContact;
+                    foot = plant - Vector3.forward * (zs * Mathf.Min(pushTravel, PushStroke));
+                    ground = 1f;
+                    pPitch = -36f * Smooth(0.45f, 1f, u);
+                    down = 1f;
+                    pushLift = foot;
+                }
+                else
+                {
+                    float q = (t - contactEnd) / PushRecover, e = Ease(q);
+                    Vector3 mid = Vector3.Lerp(pushLift, pHome, 0.3f) + Vector3.up * 0.26f;
+                    foot = (1f - e) * (1f - e) * pushLift + 2f * e * (1f - e) * mid + e * e * pHome;
+                    ground = 1f - Ease(Mathf.Clamp01(q * 1.6f));
+                    pPitch = -36f * (1f - Smooth(0.1f, 0.6f, q));
+                    down = 1f - e;
+                }
+                lastPusher = foot;
+                pushGround = ground;
+                pushTurn = tp;
+                pFoot = foot;
+                pGround = ground;
+                // the pushing foot points the way you're rolling
+                pYaw = Mathf.Lerp(pYaw, -82f * zs, tp);
+                pushCrouch = 0.42f * down;
+                armSwing = Mathf.Sin(Mathf.Clamp01((t - PushReach * 0.6f) / (pushContact + PushRecover * 0.4f)) * Mathf.PI);
+            }
+            else if (pushW > 0f)
+            {
+                // finished or cut short: back onto the board from wherever it got to
+                float w = Ease(pushW);
+                pFoot = Vector3.Lerp(pFoot, lastPusher, w);
+                pGround = Mathf.Lerp(pGround, pushGround, w);
+                pYaw = Mathf.Lerp(pYaw, -82f * zs, pushTurn * w);
+                turn = Mathf.Max(turn, pushTurn * w);
+            }
+            // the foot that stays on pivots on its ball to point along the board, the way you're rolling
+            float stYawNow = Mathf.Lerp(stYaw, (mongo ? -56f : -64f) * zs, turn);
+            var ball = new Vector3(BallX * dims.Foot, 0f, 0f);
+            stFoot += feetRot * (Yaw(stYaw) * ball - Yaw(stYawNow) * ball);
+            float frontGround = 0f, backGround = 0f;
+            if (pf)
+            {
+                front = pFoot; frontYaw = pYaw; frontGround = pGround; frontPitch += pPitch;
+                back = stFoot; backYaw = stYawNow;
+            }
+            else
+            {
+                back = pFoot; backYaw = pYaw; backGround = pGround; backPitch += pPitch;
+                front = stFoot; frontYaw = stYawNow;
+            }
+
             // carving: heel-side the rider sits back into it, toe-side the knees drive forward
             float carveCrouch = Mathf.Max(0f, -bodyLean) * 0.16f + Mathf.Max(0f, bodyLean) * 0.08f;
-            float c = Mathf.Clamp01(crouch + pushCrouch + grabBlend * 0.3f + squash + carveCrouch + su * 0.05f - idle * 0.05f);
+            float c = Mathf.Clamp01(crouch + pushCrouch + grabBlend * 0.3f + squash + carveCrouch + (su + sn) * 0.05f - idle * 0.05f);
             float breath = Mathf.Sin(clock * Mathf.PI * 2f * 0.24f);
 
             // ----- body: the hips ride over wherever the board has been posed -----
             Vector3 boardShift = Posed(feetRest) - feetRest;
             float noseUp = (poseR * Vector3.forward).y;   // + when the nose is up (manual, 5-0 ...)
-            float hipY = Mathf.Lerp(hipStand, hipCrouch, c) + grabLift * 0.25f + feetLift * 0.35f + boardShift.y * 0.8f + breath * 0.002f
-                         + jitter * 0.35f;
-            // weight a touch over the back foot, more so set up for an ollie
-            float hipZ = Mathf.Clamp(-noseUp * 0.42f, -0.2f, 0.2f) + boardShift.z * 0.5f + turn * 0.07f * zs - 0.012f - su * 0.04f;
+            float hipY = Mathf.Lerp(hipStand, hipCrouch, c) + Mathf.Max(grabLift * 0.25f, tuck * 0.15f) + boardShift.y * 0.8f
+                         + breath * 0.002f + jitter * 0.35f;
+            // Weight a touch over the back foot, more so set up for an ollie (over the front one for a nollie); with a
+            // foot off the board, over the one that's on it.
+            float hipZ = Mathf.Clamp(-noseUp * 0.42f, -0.2f, 0.2f) + boardShift.z * 0.5f + turn * 0.08f * (pf ? -1f : 1f) - 0.012f
+                         - su * 0.04f + sn * 0.05f;
             // the knees go forward over the toes as the rider sinks, so the hips go back over the heels to balance
-            float hipX = bodyLean * 0.1f - c * 0.085f - grabBlend * 0.05f + boardShift.x * 0.6f - 0.02f + turn * 0.03f + sway * 0.01f;
+            float hipX = bodyLean * 0.1f - c * 0.085f - grabBlend * 0.05f + boardShift.x * 0.6f - 0.02f + turn * 0.03f * sideX + sway * 0.01f;
             hips.localPosition = new Vector3(hipX, hipY, hipZ);
             // pushing (or standing with a foot down) the hips turn toward the way you're rolling
             float hipYaw = -turn * 38f * zs - slideR * 0.3f + bodyLean * 4f;
@@ -744,16 +933,13 @@ namespace FlickCity
 
             Vector3 rideRight = transform.right, rideFwd = transform.forward, rideUp = transform.up;
 
-            // legs
+            // legs: each foot flat on the board (or the ground), tipped onto its ball, heel or side
             Quaternion rootRot = transform.rotation;
-            Quaternion frontRot = Quaternion.Slerp(rootRot * feetRot * Quaternion.Euler(0f, frontYaw, 0f),
-                rootRot * Quaternion.Euler(0f, frontYaw, 0f), frontGround);
-            Quaternion backRot = Quaternion.Slerp(rootRot * feetRot * Quaternion.Euler(0f, backYaw, 0f),
-                rootRot * Quaternion.Euler(0f, backYaw, 0f), backGround);
-            Vector3 frontUp = Vector3.Slerp(boardUp, Vector3.up, frontGround);
-            Vector3 backUp = Vector3.Slerp(boardUp, Vector3.up, backGround);
-            PoseLegs(transform.TransformPoint(front + frontUp * dims.Ankle), frontRot,
-                transform.TransformPoint(back + backUp * dims.Ankle), backRot, rideRight, rideFwd);
+            Quaternion flatF = Quaternion.Slerp(feetRot * Yaw(frontYaw), Yaw(frontYaw), frontGround);
+            Quaternion flatB = Quaternion.Slerp(feetRot * Yaw(backYaw), Yaw(backYaw), backGround);
+            PoseLegs(transform.TransformPoint(Ankle(front, flatF, frontPitch, frontRoll)), rootRot * flatF * Quaternion.Euler(frontRoll, 0f, frontPitch),
+                transform.TransformPoint(Ankle(back, flatB, backPitch, backRoll)), rootRot * flatB * Quaternion.Euler(backRoll, 0f, backPitch),
+                rideRight, rideFwd, frontYaw - FrontYaw, backYaw - BackYaw);
 
             // arms: relaxed, out for balance, swinging with a push, or reaching for a grab
             Vector3 shF = chest.TransformPoint(0f, dims.ShoulderY - dims.ChestY, dims.ShoulderHalf);
@@ -766,14 +952,14 @@ namespace FlickCity
             Vector3 balB = chest.TransformPoint(new Vector3(0.02f, 0.08f * dims.K, -0.76f * dims.K));
             Vector3 handFt = Vector3.Lerp(relaxF, balF, arms);
             Vector3 handBt = Vector3.Lerp(relaxB, balB, arms);
-            // counterbalance the lean, and swing the other arm the way you're rolling as the pushing leg sweeps back
-            // (the back arm, or the front one pushing fakie)
+            // counterbalance the lean, and swing the arm on the pushing leg's side the way you're rolling as the leg
+            // sweeps back
             Vector3 counter = -rideRight * (bodyLean * 0.1f);
             Vector3 rolling = rideFwd * zs;
-            Vector3 bigSwing = rolling * (armSwing * 0.3f) + rideRight * (armSwing * 0.12f) + rideUp * (armSwing * 0.08f);
-            Vector3 smallSwing = -rolling * (armSwing * 0.12f) + rideRight * (armSwing * 0.05f);
-            handFt += counter + (fakiePush ? bigSwing : smallSwing);
-            handBt += counter + (fakiePush ? smallSwing : bigSwing);
+            Vector3 bigSwing = rolling * (armSwing * 0.3f) + rideRight * (armSwing * 0.12f * sideX) + rideUp * (armSwing * 0.08f);
+            Vector3 smallSwing = -rolling * (armSwing * 0.12f) + rideRight * (armSwing * 0.05f * sideX);
+            handFt += counter + (pf ? bigSwing : smallSwing);
+            handBt += counter + (pf ? smallSwing : bigSwing);
             // the hands drift as the body balances, a little more the faster it goes
             float drift = (1f - grabBlend) * (0.6f + buzz * 0.4f);
             handFt += (rideUp * (Mathf.Sin(clock * 1.7f) * 0.01f) + rideRight * (sway * 0.025f) + rideFwd * (swayFast * buzz * 0.012f)) * drift;
@@ -822,12 +1008,16 @@ namespace FlickCity
             BoardPivot.localRotation = rot;
         }
 
-        void PoseLegs(Vector3 ankF, Quaternion rotF, Vector3 ankB, Quaternion rotB, Vector3 rideRight, Vector3 rideFwd)
+        // turnF/turnB: how far each foot has turned from where it stands riding (degrees); the knee turns with it, over
+        // the toes
+        void PoseLegs(Vector3 ankF, Quaternion rotF, Vector3 ankB, Quaternion rotB, Vector3 rideRight, Vector3 rideFwd,
+            float turnF = 0f, float turnB = 0f)
         {
             Vector3 hipF = hips.TransformPoint(new Vector3(0f, -dims.HipsUp, dims.HipHalf));
             Vector3 hipB = hips.TransformPoint(new Vector3(0f, -dims.HipsUp, -dims.HipHalf));
-            SolveLimb(thighF, shinF, hipF, ankF, dims.Thigh, dims.Shin, rideRight + rideFwd * 0.35f);
-            SolveLimb(thighB, shinB, hipB, ankB, dims.Thigh, dims.Shin, rideRight - rideFwd * 0.35f);
+            Vector3 up = transform.up;
+            SolveLimb(thighF, shinF, hipF, ankF, dims.Thigh, dims.Shin, Quaternion.AngleAxis(turnF * 0.8f, up) * (rideRight + rideFwd * 0.35f));
+            SolveLimb(thighB, shinB, hipB, ankB, dims.Thigh, dims.Shin, Quaternion.AngleAxis(turnB * 0.8f, up) * (rideRight - rideFwd * 0.35f));
             // the IK may not reach: keep each foot on the end of its shin
             footF.SetPositionAndRotation(shinF.TransformPoint(0f, -dims.Shin, 0f), rotF);
             footB.SetPositionAndRotation(shinB.TransformPoint(0f, -dims.Shin, 0f), rotB);

@@ -12,9 +12,9 @@ namespace FlickCity
     {
         public string Name;
         public int Points;
-        public float Flip;      // board roll around its nose-tail axis, degrees
+        public float Flip;      // board roll around its nose-tail axis, degrees: + brings the toe edge up first (kickflips)
         public float Shove;     // board spin around its up axis, degrees
-        public float Wrap;      // board tumbling end over end (impossibles), degrees
+        public float Wrap;      // board tumbling end over end (impossibles), degrees, the way the pop tipped it
         public float Duration;  // seconds until the board is caught (0 = nothing to catch)
         public float Pop;       // pop height multiplier
 
@@ -30,25 +30,25 @@ namespace FlickCity
         static readonly TrickDef[] defs =
         {
             new TrickDef("Ollie", 100, 0f, 0f, 0f, 0f, 1.00f),
-            new TrickDef("Kickflip", 300, -360f, 0f, 0f, 0.42f, 1.03f),
-            new TrickDef("Heelflip", 300, 360f, 0f, 0f, 0.42f, 1.03f),
+            new TrickDef("Kickflip", 300, 360f, 0f, 0f, 0.42f, 1.03f),
+            new TrickDef("Heelflip", 300, -360f, 0f, 0f, 0.42f, 1.03f),
             new TrickDef("FS Pop Shove-it", 250, 0f, -180f, 0f, 0.36f, 0.96f),
             new TrickDef("BS Pop Shove-it", 250, 0f, 180f, 0f, 0.36f, 0.96f),
-            new TrickDef("Varial Kickflip", 500, -360f, 180f, 0f, 0.48f, 1.05f),
-            new TrickDef("Varial Heelflip", 500, 360f, -180f, 0f, 0.48f, 1.05f),
-            new TrickDef("360 Flip", 800, -360f, 360f, 0f, 0.56f, 1.08f),
-            new TrickDef("Laser Flip", 800, 360f, -360f, 0f, 0.56f, 1.08f),
-            new TrickDef("Double Kickflip", 600, -720f, 0f, 0f, 0.55f, 1.06f),
-            new TrickDef("Double Heelflip", 600, 720f, 0f, 0f, 0.55f, 1.06f),
-            new TrickDef("Triple Kickflip", 1000, -1080f, 0f, 0f, 0.66f, 1.08f),
-            new TrickDef("Triple Heelflip", 1000, 1080f, 0f, 0f, 0.66f, 1.08f),
+            new TrickDef("Varial Kickflip", 500, 360f, 180f, 0f, 0.48f, 1.05f),
+            new TrickDef("Varial Heelflip", 500, -360f, -180f, 0f, 0.48f, 1.05f),
+            new TrickDef("360 Flip", 800, 360f, 360f, 0f, 0.56f, 1.08f),
+            new TrickDef("Laser Flip", 800, -360f, -360f, 0f, 0.56f, 1.08f),
+            new TrickDef("Double Kickflip", 600, 720f, 0f, 0f, 0.55f, 1.06f),
+            new TrickDef("Double Heelflip", 600, -720f, 0f, 0f, 0.55f, 1.06f),
+            new TrickDef("Triple Kickflip", 1000, 1080f, 0f, 0f, 0.66f, 1.08f),
+            new TrickDef("Triple Heelflip", 1000, -1080f, 0f, 0f, 0.66f, 1.08f),
             new TrickDef("FS 360 Shove-it", 550, 0f, -360f, 0f, 0.48f, 1.00f),
             new TrickDef("BS 360 Shove-it", 550, 0f, 360f, 0f, 0.48f, 1.00f),
-            new TrickDef("Hardflip", 650, -360f, -180f, 0f, 0.50f, 1.05f),
-            new TrickDef("Inward Heelflip", 650, 360f, 180f, 0f, 0.50f, 1.05f),
+            new TrickDef("Hardflip", 650, 360f, -180f, 0f, 0.50f, 1.05f),
+            new TrickDef("Inward Heelflip", 650, -360f, 180f, 0f, 0.50f, 1.05f),
             new TrickDef("Impossible", 700, 0f, 0f, 360f, 0.50f, 1.04f),
-            new TrickDef("360 Hardflip", 900, -360f, -360f, 0f, 0.58f, 1.09f),
-            new TrickDef("360 Inward Heelflip", 900, 360f, 360f, 0f, 0.58f, 1.09f),
+            new TrickDef("360 Hardflip", 900, 360f, -360f, 0f, 0.58f, 1.09f),
+            new TrickDef("360 Inward Heelflip", 900, -360f, 360f, 0f, 0.58f, 1.09f),
         };
 
         public static TrickDef Get(TrickId id) => defs[(int)id];

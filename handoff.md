@@ -6,8 +6,9 @@ Written 2026-10-29, updated 2026-11-03. Everything is on the branch
 skater look and ride more realistically", "Give the game a Skate 3 style look"
 (`565b0e6`), **version 0.6** (`315b210`: real people, the World Spots map and
 the menu), **version 0.7** (`66920ec`: a forgiving trick stick, the fakie
-push, the trick list) and **version 0.8** (`157f0f8`: tricks as shove-it +
-flip, and a switch button). Each version commit includes the version bump in
+push, the trick list), **version 0.8** (`157f0f8`: tricks as shove-it +
+flip, and a switch button) and **version 0.9** (the legs: pushing, ollies and
+flips, and the same pushing foot in every stance). Each version commit includes the version bump in
 `ProjectSettings/ProjectSettings.asset`. The editor's own URP changes to
 `ProjectSettings/GraphicsSettings.asset` (linear light intensity and colour
 temperature), `QualitySettings.asset` (4x MSAA, no LOD cross-fade) and the new
@@ -22,9 +23,10 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.8 is built**: `Builds/Skate v0.8.apk` (44.5 MB,
-  built 2026-11-03; tricks as shove-it + flip, and the switch button), and
-  `Skate v0.7.apk` / `Skate v0.6.apk` are still there. APKs are
+- **The APK of version 0.9 is built**: `Builds/Skate v0.9.apk` (44.5 MB,
+  built 2026-11-03; the legs: pushing, ollies and flips, the same pushing foot
+  in every stance), and `Skate v0.8.apk` (tricks as shove-it + flip, the switch
+  button), `Skate v0.7.apk` and `Skate v0.6.apk` are still there. APKs are
   named after the version, so the older ones stay: `Skate3.apk` is the Skate 3 look, `Skate3 (before Skate 3 look).apk`
   the realism update; the user named the rest (`Skate 0.1.apk`,
   `Skate 0.2.apk`, `Skate v0.3.apk` = the skater update,
@@ -50,16 +52,75 @@ after 0.8, at the user's request.
   or the build overwrites that version's APK.
 - Look for `[Flick City] APK built:` in the log. The size printed there is
   Unity's uncompressed total (hundreds of MB), not the APK file size.
-- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.8`
-  (version code 8; 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
+- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.9`
+  (version code 9; 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
   key, so a new build installs over an older one built on the same PC. A build
   from another PC has to be uninstalled first.
 - Install by copying the APK to the phone and opening it (allow installing
   unknown apps), or over USB with debugging on:
 
   ```bash
-  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.8.apk"
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.9.apk"
   ```
+
+## Version 0.9: the legs (pushing, ollies, flips) and the pushing foot
+
+APK `Builds/Skate v0.9.apk` (built 2026-11-03). The user asked for "more
+realistic physics" for the legs: how the rider pushes, jumps and flips. They also asked: "if user is goofy and push with left feet that logic
+should apply also when he is switch or fakie". That was read as **the same
+physical foot pushes in every stance**.
+
+| Area | Files | Summary |
+|---|---|---|
+| Pushing foot | `Skater/SkaterRig.cs` (`PushesWithFront`), `Skater/SkaterLook.cs` (`Push`, `Mongo`, `PushesLeft`, `Wardrobe.PushFeet`), `Game/CustomizeMenu.cs` | In rider space the pushing foot is the back one riding your natural way and the front one riding switch (the rig is mirrored then), XOR the new **Push with** option (back foot / front foot "mongo", shown as "Left foot" / "Right foot · mongo" for the rider's stance; `Row.Tip` toasts "You push with your left foot, riding switch and fakie too."). When that foot is the **leading** one (switch rolling forward, natural rolling fakie) the push is **mongo**: standing on the trailing bolts, the foot goes down on the **heel side**, ahead of the standing foot (under the hips, `stZ + 0.3`), and pushes back past it. Otherwise it's the ordinary push from the toe side beside the standing foot. Standing still, the same foot steps down (heel side for mongo). The body, hips and the arm on the pushing side turn the way you're rolling in all four cases. 0.7's fakie push (front foot from the toe side) is now what you get riding **switch fakie** |
+| Push physics | `Skater/Skater.cs` (`pushClock`, `pushLeft`, `pushRate`, `pushContact`), `Skater/SkaterRig.cs` (`Push(contact)`) | The boost is no longer instant: the foot touches down `SkaterRig.PushReach` (0.16 s) after the push and the board gains the boost **while it's down**, over `pushContact` = `PushStroke·0.95 / (speed + boost/2)` clamped 0.09–0.32 s (a long shove from a standstill, a quick dab at speed). The push sound plays at touch-down. Popping mid-push gives the rest at once if the foot was already down; leaving the ground otherwise, switching, a manual or a powerslide drops it. The push interval is at least reach + contact + 0.1 |
+| Push legs | `Skater/SkaterRig.cs` | Reach (toes first, the standing knee bending, `pushCrouch` 0.42), **contact**: the foot stays where it touched down in world space while the board rolls on (`pushTravel` from the wheel speed, capped at `PushStroke` 0.62 m), rising onto the ball of the foot (pitch −36°) in the second half; **recovery** (`PushRecover` 0.3 s): a Bézier up (0.26 control) and forward onto the board, toes down, or straight into the next push (`pushChained`). The standing foot pivots on its ball (`BallX`) to point the way you're rolling. A push cut short fades back (`pushW`). Knee directions now turn with the feet (`PoseLegs(..., turnF, turnB)`, 0.8 × the foot's yaw away from its riding angle) |
+| Feet | `Skater/SkaterRig.cs` (`Ankle`) | Each foot can tip onto its ball (pitch < 0), heel (pitch > 0) or an edge (roll), pivoting there rather than at the ankle; the foot bones carry the tilt, and the real people's feet copy it |
+| Ollie | `Skater/SkaterRig.cs`, `Skater/Skater.cs` (`WindupNollie`) | The tail snap: board pitch 24° by 0.06 s, levelled by 0.28 s; the popping foot's ankle snaps (−14°); the other foot **slides up** to just short of the kick (`SlideZ` 0.25) rolled 28° onto the side of the shoe and turned along the board (−72°). The nollie set-up is now its own (front foot on the nose, back foot mid-board, `setupNollie`), from pushing the stick up |
+| Legs as springs | `Skater/SkaterRig.cs` (`Spring`, `tuck`, `squash`), `Skater/Skater.cs` (`landIn`) | In the air the **board comes up under the feet** (`tuck`, 0.17 m after a pop, 0.05 rolling off a drop) instead of the hips sinking (the Skater's air crouch is 0.22 now, was 0.25–0.85), and the legs **reach down for the ground** as it comes: the Skater works out `landIn` (a ray straight down and the sweep along the velocity) and the tuck goes with `Smooth(0.06, 0.26, landIn)`. **Landing**: `squash` is a damped spring (ω 13, ζ 0.7) kicked by 1.6 × the impact speed (3–16), so the knees give deeper for bigger drops and spring back; popping kicks it the other way (legs snapping straight), catching a flip stamps it a little. Replaces `landSquash`/`landTimer` |
+| Flips | `Skater/SkaterRig.cs`, `Skater/TrickBook.cs` | **The flip direction was backwards** (kickflips brought the toe edge down first, like a real heelflip): every `Flip` in `TrickBook` is negated, + now brings the toe edge up first (a regular kickflip turns counter-clockwise seen from the tail). The feet lift clear (`FlipClear` 0.1 m) while the board turns under them: the front foot flicks off the heel-side corner of the nose (kickflips, rolled onto the side of the shoe) or off the toe side with the heel (heelflips); the back foot for nollies; the popping foot scoops a shove-it toward the side the tail goes. They come down to catch it from 80 % to 97 % of the trick. The board starts turning 0.05 s after a pop (`flickDelay`), fast at once and slowing into the catch (`1.5q − 0.5q³`, was smoothstep). **Impossibles** wrap round the popping foot, end over end the way the pop tipped it (they turned nose-down about the middle before); the other foot lifts well clear |
+
+### Verification that was done
+
+- Compiles with no errors or warnings in our code; the trick stick tests still
+  pass, 60/60 (the stick wasn't changed).
+- The screenshot harness with a new `legs` script (slow motion at
+  `Time.timeScale` 0.2, shots at set game times, speed and state written to
+  `log.txt`; a close side-on camera and one behind the tail), on a Windows
+  build. Three runs: a real person goofy (twice, before and after the fixes
+  below) and the built body regular. Checked: a push from standing (the foot
+  stays put, the speed rises only between 0.17 and 0.48 s), one rolling at
+  6.6 m/s (a 0.1 s dab, toe-off behind the tail), the ollie from the stick's
+  set-up (tail snap, front foot slide, board level under bent knees, legs
+  reaching down at 0.6 s, knees giving on landing), kickflip (the graphic
+  shows to the toe side first), heelflip (the grip does), BS shove-it,
+  impossible (wraps round the back foot), nollie kickflip, standing still
+  (the pushing foot down), and pushes rolling fakie, riding switch and switch
+  fakie: in all of them the goofy rider pushes with the left foot and faces
+  the way they're rolling, mongo from the heel side where it should be.
+- Fixed from those: mongo pushes planted beside the standing foot and
+  over-reached at the end of the stroke (now ahead of it); the front knee came
+  up too high in flips (clearance 0.12 → 0.1).
+- Not seen in shots: the view from behind the tail (the run had rolled into
+  the skatepark and that camera was inside a ramp), the built body's ollie
+  set-up (a ledge was in the way).
+
+### Not verified yet
+
+- **On the phone**, all of it. In particular the push now takes effect 0.16 s
+  after the tap (the foot has to reach the ground). If that feels laggy, lower
+  `PushReach` (the rig and the Skater both use it).
+- A tap on push during the push interval is still dropped, as before (the
+  harness ran into it). On the phone, dragging up holds push, so it may not
+  matter.
+- Gamepad: the nollie set-up comes from the stick being pushed up, which a pad
+  does when it springs back past the middle. Watch for the feet jumping to
+  the nollie spots.
+- Grinds, grabs and manuals weren't re-checked; their poses weren't changed,
+  but the board's air height (`tuck`) and the landing spring now feed into
+  them on the way in and out.
+- The flip direction change is from how real kickflips turn. The trick stick
+  and the trick list pictures didn't depend on it.
 
 ## Version 0.8: tricks as shove-it + flip, and a switch button
 
@@ -430,6 +491,15 @@ customisable skater and make it more lifelike (not import a scanned model).
   `bodyMeshes` (built on the first switch, cleared by `ApplyLook`).
 - `CopyPose(turn, hop)` can spin and lift the whole body over the board (the
   switch hop-turn, `TurnTime` 0.32 s) without touching the board.
+- Pushing is the rider's own foot in every stance (`PushesWithFront`); with
+  the foot at the front of the way you're rolling it's a mongo push from the
+  heel side. The planted foot stays put in world space during the contact, and
+  the Skater speeds the board up only then (`SkaterRig.PushReach`,
+  `PushStroke`).
+- The legs have two springs: `tuck` (the board up toward the hips in the air,
+  let out as `RigState.LandIn` runs down) and `squash` (extra crouch from a
+  landing, negative for a pop). Feet tip about their ball, heel or edge
+  (`Ankle`).
 
 **Surfaces (`Palette.cs` + `FlickWorld.shader`).**
 - Each world colour is mapped (`Define`) to a pattern plus strengths. The
@@ -517,6 +587,11 @@ customisable skater and make it more lifelike (not import a scanned model).
   skaters name them.
 - The trick stick is rider-relative in every stance: kickflip is up-right for
   goofy and for switch too.
+- A kickflip brings the board's toe edge up first (`TrickDef.Flip` > 0), a
+  heelflip the heel edge; shove-its: + is backside (the tail goes behind the
+  rider); impossibles wrap the way the pop tipped the board.
+- The pushing foot is a physical foot (the left one for goofy, unless mongo):
+  it pushes riding switch and fakie too.
 - Append to `TrickId` only. Keyboard shortcuts pass it as an int.
 - Building windows are still horizontal glass bands (with frames in the
   texture), taller on the glass towers. Cars are plain boxes. Trees are
@@ -552,8 +627,13 @@ customisable skater and make it more lifelike (not import a scanned model).
 - `FlickCharacter.shader`: skin wrap (`wrap`), hair highlight powers, cloth
   bump and crease strengths, sheen. `LookMaterials.Fabric`: the weaves.
 - `SkaterRig` constants: foot spots and angles (`FrontFoot`, `FrontYaw`,
-  `OllieFront`/`OllieBack`), and in `Animate` the hip offsets, carve crouch,
+  `OllieFront`/`OllieBack`, `SlideZ`), and in `Animate` the hip offsets, carve crouch,
   buzz and sway amounts.
+- The legs: `PushReach` (tap to touch-down, also the Skater's), `PushStroke`,
+  `PushRecover`; `OllieTuck`, `FlipClear`; the landing spring's kick
+  (1.6 × impact in `Land`) and its ω/ζ (13, 0.7) in `Animate`; the pop's
+  pitch curve (24°, 0.06/0.11/0.28 s) and slide timings; the flick and scoop
+  offsets in the flip block.
 - `Palette.DefineSurfaces`: per-surface tile size, tone, blotches, gloss
   variation, joints, grime, metallic.
 
@@ -573,6 +653,9 @@ customisable skater and make it more lifelike (not import a scanned model).
 - During a build URP's performance-test package writes
   `Assets/Resources/PerformanceTestRunInfo.json` and removes it again. If a
   build is killed half way, delete the folder by hand.
+- The 0.9 APK build once crashed with `D3D12Fence::Wait ... Device removal`
+  (the graphics driver dropped the GPU; exit code 21, no APK). It wasn't our
+  code: deleting `Assets/Resources` (above) and building again worked.
 - Statics (`Palette` caches, `GrindRail.All`, `LookMaterials`) reset in
   `SubsystemRegistration`, so play mode with domain reload off still works.
   Keep it that way for any new static cache.
@@ -584,9 +667,10 @@ customisable skater and make it more lifelike (not import a scanned model).
 - The screenshot harness needs `Application.runInBackground = true`, and even
   then the player crawled when its window wasn't in front. If a run stalls,
   run it again or split it into parts.
-- The latest copy of the harness (with `-script switch|tricks|body|world|tour`)
-  is outside the repo, in Claude's temp folder:
-  `C:\Users\Misha\AppData\Local\Temp\claude\M--Git-MyProjects-Skate3\d1d62142-2b5a-4f66-9881-9f70b2c03c06\scratchpad\harness\`
+- The latest copy of the harness (with `-script legs|switch|tricks|body|world|tour`;
+  `legs` adds views 4, close side on, and 5, behind the tail, and slow-motion
+  `Marks`) is outside the repo, in Claude's temp folder:
+  `C:\Users\Misha\AppData\Local\Temp\claude\M--Git-MyProjects-Skate3\e7acb196-43b0-4347-8337-4977a3b70b68\scratchpad\harness\`
   (`ShotHarness.cs` goes in `Assets/Game/Scripts/`, `ShotBuild.cs` in
   `Assets/Game/Editor/`, build with `-executeMethod
   FlickCity.EditorTools.ShotBuild.Build -shotsOut <folder>`; `sheet.py`
@@ -597,8 +681,9 @@ customisable skater and make it more lifelike (not import a scanned model).
 
 ## Ideas for next steps
 
-1. Install `Builds/Skate v0.8.apk` on a phone, play it, and work through the "Not
-   verified" lists: the new shove-it + flip moves with a thumb, the switch
+1. Install `Builds/Skate v0.9.apk` on a phone, play it, and work through the "Not
+   verified" lists: the push's feel now that it takes effect when the foot
+   touches down, the new legs, the shove-it + flip moves with a thumb, the switch
    button, frame rate, the Skater screen on a small screen, touch thresholds,
    timing windows and graphics defaults. Any move that comes out wrong goes
    into `FlickStickTests` as a path first.
