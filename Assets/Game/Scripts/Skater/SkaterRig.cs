@@ -127,6 +127,12 @@ namespace FlickCity
         float clock, idleTime, idle;
         Vector3 hairTip, hairVel;
         bool hairSnap = true;
+        // The hands on their springs (rig-local, rider space, off where the pose puts them) and how fast they swing;
+        // where each real shoulder was and how fast it was going (world); each hand last frame and its speed on the
+        // board (rig-local), for the wrists.
+        Vector3 swingF, swingB, swingVelF, swingVelB, shPrevF, shPrevB, shVelF, shVelB, handPrevF, handPrevB, handVelF, handVelB;
+        int swingSettle = 2;
+        float landTimer = 9f, openArms;
         RigState last = new RigState { Crouch = 0.1f, ArmsOut = 0.15f, Grind = -1, NearSide = 1, Rolling = true };
 
         // The board's pose (manuals, grinds, grab tweaks) as a rigid move in rider space: x → poseR·x + poseT.
@@ -213,6 +219,7 @@ namespace FlickCity
             squashVel = Mathf.Max(squashVel, 0f) + Mathf.Clamp(impact * 1.6f, 3f, 16f);
             tuck = Mathf.Min(tuck, 0.04f);
             tuckVel = 0f;
+            landTimer = 0f;
             if (Mathf.Abs(wobble) > 0.01f)
             {
                 wobbleTimer = 0f;
@@ -238,15 +245,24 @@ namespace FlickCity
             pushChained = false;
             pushW = 0f;
             turnTimer = turn ? 0f : 9f;
+            // the real body is now mirrored the other way: the hands start swinging afresh
+            StillHands();
+        }
+
+        void StillHands()
+        {
+            swingF = swingB = swingVelF = swingVelB = handVelF = handVelB = Vector3.zero;
+            swingSettle = 2;
         }
 
         public void ResetPose()
         {
             flipping = false;
             grabBlend = 0f;
-            popTimer = pushTimer = wobbleTimer = turnTimer = 9f;
+            popTimer = pushTimer = wobbleTimer = turnTimer = landTimer = 9f;
             setup = setupNollie = 0f;
-            squash = squashVel = tuck = tuckVel = pushW = 0f;
+            squash = squashVel = tuck = tuckVel = pushW = openArms = 0f;
+            StillHands();
             pushChained = false;
             poseR = Quaternion.identity;
             poseT = rigOffset = Vector3.zero;
@@ -624,6 +640,7 @@ namespace FlickCity
             pushTimer += dt;
             wobbleTimer += dt;
             turnTimer += dt;
+            landTimer += dt;
 
             // standing still for a moment, the back foot steps off onto the ground
             bool still = s.Rolling && Mathf.Abs(s.WheelSpeed) < 0.15f && s.Grind < 0 && s.Manual == 0 && s.Showroom != 2;
@@ -941,17 +958,60 @@ namespace FlickCity
                 transform.TransformPoint(Ankle(back, flatB, backPitch, backRoll)), rootRot * flatB * Quaternion.Euler(backRoll, 0f, backPitch),
                 rideRight, rideFwd, frontYaw - FrontYaw, backYaw - BackYaw);
 
-            // arms: relaxed, out for balance, swinging with a push, or reaching for a grab
+            // ----- arms: relaxed, out for balance, swinging with a push, thrown up with a pop, or reaching for a grab -----
             Vector3 shF = chest.TransformPoint(0f, dims.ShoulderY - dims.ChestY, dims.ShoulderHalf);
             Vector3 shB = chest.TransformPoint(0f, dims.ShoulderY - dims.ChestY, -dims.ShoulderHalf);
             float side = dims.HipHalf + 0.13f * dims.K;
             // relaxed arms hang with the elbows a little bent, hands by the front of the thighs
             Vector3 relaxF = hips.TransformPoint(new Vector3(0.12f, -0.035f * dims.K, side));
             Vector3 relaxB = hips.TransformPoint(new Vector3(0.07f, -0.06f * dims.K, -side));
-            Vector3 balF = chest.TransformPoint(new Vector3(0.05f, 0.12f * dims.K, 0.76f * dims.K));
-            Vector3 balB = chest.TransformPoint(new Vector3(0.02f, 0.08f * dims.K, -0.76f * dims.K));
+            // balancing: out along the board, a little below the shoulders and a touch in front, elbows soft
+            Vector3 balF = chest.TransformPoint(new Vector3(0.1f, 0.07f * dims.K, 0.68f * dims.K));
+            Vector3 balB = chest.TransformPoint(new Vector3(0.05f, 0.03f * dims.K, -0.68f * dims.K));
+            // a flip or a landing brings them out too
+            arms = Mathf.Max(arms, flipping ? 0.62f : 0f, 0.55f * (1f - Smooth(0.1f, 0.55f, landTimer)));
             Vector3 handFt = Vector3.Lerp(relaxF, balF, arms);
             Vector3 handBt = Vector3.Lerp(relaxB, balB, arms);
+            // Setting up an ollie the arms drop and go back behind the hips, loading up. With the jump they open out
+            // wide, one toward the nose and one toward the tail, thrown up a little past the shoulders by the pop, and
+            // stay open about shoulder height for balance until the landing.
+            float load = Mathf.Max(su, sn) * (popTimer < 0.6f ? 1f - Smooth(0f, 0.12f, popTimer) : 1f);
+            handFt = Vector3.Lerp(handFt, hips.TransformPoint(new Vector3(-0.08f, -0.08f * dims.K, side + 0.04f)), load * 0.75f);
+            handBt = Vector3.Lerp(handBt, hips.TransformPoint(new Vector3(-0.12f, -0.06f * dims.K, -side - 0.04f)), load * 0.75f);
+            openArms = dt <= 0f ? (airborne ? 1f : 0f) : Mathf.MoveTowards(openArms, airborne ? 1f : 0f, dt * (airborne ? 8f : 2.5f));
+            if (openArms > 0.001f)
+            {
+                float thrown = Bump(popTimer, 0f, 0.1f, 0.4f);
+                Vector3 openF = chest.TransformPoint(new Vector3(0.1f, (0.17f + 0.12f * thrown) * dims.K, 0.68f * dims.K));
+                Vector3 openB = chest.TransformPoint(new Vector3(0.05f, (0.14f + 0.1f * thrown) * dims.K, -0.68f * dims.K));
+                float o = Ease(openArms);
+                handFt = Vector3.Lerp(handFt, openF, o);
+                handBt = Vector3.Lerp(handBt, openB, o);
+            }
+            // spinning, the arms lead the way round
+            if (Mathf.Abs(spinTwist) > 0.1f)
+            {
+                Quaternion leadQ = Quaternion.AngleAxis(spinTwist * 0.9f, rideUp);
+                Vector3 mid = chest.position;
+                handFt = mid + leadQ * (handFt - mid);
+                handBt = mid + leadQ * (handBt - mid);
+            }
+            // a sketchy landing: the arms wheel round to catch the balance
+            if (wobbleTimer < WobbleTime)
+            {
+                float a = wobbleTimer * 15f * Mathf.Sign(wobbleSide), r = 0.17f * Mathf.Abs(wobbleSide) * (1f - wobbleTimer / WobbleTime);
+                Vector3 wheel = (rideRight * (Mathf.Cos(a) - 1f) + rideUp * Mathf.Sin(a)) * r;
+                handFt += wheel;
+                handBt += wheel;
+            }
+            // balancing a manual or a grind, the arms see-saw and sway a little, catching it
+            if (s.Manual > 0 || s.Grind >= 0)
+            {
+                float see = (Mathf.PerlinNoise(clock * 0.8f, 2.3f) - 0.5f) * 0.22f * arms;
+                float fore = (Mathf.PerlinNoise(4.7f, clock * 0.7f) - 0.5f) * 0.14f * arms;
+                handFt += rideUp * see + rideRight * fore;
+                handBt += -rideUp * see + rideRight * fore;
+            }
             // counterbalance the lean, and swing the arm on the pushing leg's side the way you're rolling as the leg
             // sweeps back
             Vector3 counter = -rideRight * (bodyLean * 0.1f);
@@ -964,13 +1024,37 @@ namespace FlickCity
             float drift = (1f - grabBlend) * (0.6f + buzz * 0.4f);
             handFt += (rideUp * (Mathf.Sin(clock * 1.7f) * 0.01f) + rideRight * (sway * 0.025f) + rideFwd * (swayFast * buzz * 0.012f)) * drift;
             handBt += (rideUp * (Mathf.Sin(clock * 1.3f + 1f) * 0.01f) + rideRight * (sway * 0.03f) - rideFwd * (swayFast * buzz * 0.012f)) * drift;
+
+            // The hands swing with the body: each hangs on its arm like a weight on a spring, and the shoulder's
+            // acceleration throws it about (it trails as a push takes off, dips as you pop, floats as you fall and
+            // flings down as you land). A grab holds on.
+            if (dt <= 0f || dt > 0.1f) swingSettle = 2;
+            Vector3 accF = ShoulderAccel(shF, ref shPrevF, ref shVelF, dt);
+            Vector3 accB = ShoulderAccel(shB, ref shPrevB, ref shVelB, dt);
+            if (swingSettle > 0 && dt > 0f) swingSettle--;
+            Swing(ref swingF, ref swingVelF, accF, dt);
+            Swing(ref swingB, ref swingVelB, accB, dt);
+            float loose = 1f - grabBlend;
+            handFt += transform.TransformVector(swingF) * loose;
+            handBt += transform.TransformVector(swingB) * loose;
             if (grabBlend > 0.001f)
             {
                 Vector3 g = transform.TransformPoint(boardPos + boardRot * GrabPoint(grab));
                 if (BackHandGrab(grab)) handBt = Vector3.Lerp(handBt, g, grabBlend);
                 else handFt = Vector3.Lerp(handFt, g, grabBlend);
             }
-            PoseArms(shF, handFt, shB, handBt, rideRight, rideFwd, rideUp, grabBlend > 0.5f ? grab : 0, Mathf.Max(arms, grabBlend));
+            // how fast each hand is going on the board, for the wrists to flop with
+            Vector3 hlF = transform.InverseTransformPoint(handFt), hlB = transform.InverseTransformPoint(handBt);
+            if (dt > 0f && swingSettle == 0)
+            {
+                handVelF = Vector3.Lerp(handVelF, (hlF - handPrevF) / dt, 0.35f);
+                handVelB = Vector3.Lerp(handVelB, (hlB - handPrevB) / dt, 0.35f);
+            }
+            else handVelF = handVelB = Vector3.zero;
+            handPrevF = hlF;
+            handPrevB = hlB;
+            PoseArms(shF, handFt, shB, handBt, rideRight, rideFwd, rideUp, grabBlend > 0.5f ? grab : 0, Mathf.Max(arms, grabBlend, openArms),
+                transform.TransformVector(handVelF) * loose, transform.TransformVector(handVelB) * loose);
 
             PoseHair(dt, s.WheelSpeed);
             // Turning round to ride switch: a hop, spinning the body (not the board) half a turn, chest first past the
@@ -1023,20 +1107,68 @@ namespace FlickCity
             footB.SetPositionAndRotation(shinB.TransformPoint(0f, -dims.Shin, 0f), rotB);
         }
 
-        // out = 0: arms hang, elbows pointing back; 1: held out along the board, elbows out and back
+        // out = 0: arms hang, elbows pointing back; 1: held out along the board, elbows out and back. velF/velB: how fast
+        // each hand is moving (world), which flops it at the wrist the other way.
         void PoseArms(Vector3 shF, Vector3 tF, Vector3 shB, Vector3 tB, Vector3 rideRight, Vector3 rideFwd, Vector3 rideUp, int grabbing,
-            float out_)
+            float out_, Vector3 velF = default, Vector3 velB = default)
         {
             float reach = dims.ForeArm;
             float wide = Mathf.Lerp(0.15f, 0.6f, out_);
             Vector3 hint = -rideRight * Mathf.Lerp(0.8f, 0.4f, out_) - rideUp * 0.3f;
             SolveLimb(upperF, foreF, shF, tF, dims.UpperArm, reach, hint + rideFwd * wide);
             SolveLimb(upperB, foreB, shB, tB, dims.UpperArm, reach, hint - rideFwd * wide);
-            // wrists relaxed, a little cocked back; gripping the board, flexed toward it
-            float flexF = grabbing > 0 && !BackHandGrab(grabbing) ? 25f : 8f;
-            float flexB = grabbing > 0 && BackHandGrab(grabbing) ? 25f : 8f;
+            // wrists relaxed, a little cocked back; gripping the board, flexed toward it. A loose hand lags behind the
+            // way the arm moves: + flex tips it toward the forearm's -X (the side the elbow bends to).
+            float flexF = grabbing > 0 && !BackHandGrab(grabbing) ? 25f : 8f + Mathf.Clamp(Vector3.Dot(velF, foreF.right) * 18f, -25f, 25f);
+            float flexB = grabbing > 0 && BackHandGrab(grabbing) ? 25f : 8f + Mathf.Clamp(Vector3.Dot(velB, foreB.right) * 18f, -25f, 25f);
             handF.SetPositionAndRotation(foreF.TransformPoint(0f, -reach, 0f), foreF.rotation * Quaternion.Euler(0f, 0f, -flexF));
             handB.SetPositionAndRotation(foreB.TransformPoint(0f, -reach, 0f), foreB.rotation * Quaternion.Euler(0f, 0f, -flexB));
+        }
+
+        // How a point on the rider-space skeleton is accelerating, as a rig-local, rider-space vector. It's worked out
+        // where the real body is (mirrored for goofy), so pulls across the board go the right way round. swingSettle
+        // counts down the frames it needs after a reset or a jump in time: one to know where the point was, one to know
+        // how fast it was going.
+        Vector3 ShoulderAccel(Vector3 riderWorld, ref Vector3 prev, ref Vector3 vel, float dt)
+        {
+            Vector3 l = transform.InverseTransformPoint(riderWorld);
+            if (Goofy) l.x = -l.x;
+            Vector3 p = transform.TransformPoint(l);
+            if (swingSettle > 1 || dt <= 0f)
+            {
+                prev = p;
+                vel = Vector3.zero;
+                return Vector3.zero;
+            }
+            Vector3 v = (p - prev) / dt;
+            Vector3 a = swingSettle > 0 ? Vector3.zero : (v - vel) / dt;
+            prev = p;
+            vel = v;
+            a = transform.InverseTransformDirection(a);
+            if (Goofy) a.x = -a.x;
+            // a pop or a landing changes the speed in a frame or two: don't let that snap the arms about
+            return Vector3.ClampMagnitude(a, 150f);
+        }
+
+        // A hand on its spring (rider space, off where the pose puts it): the arm pulls it back (w, loosely damped) and
+        // the shoulder's acceleration throws it the other way.
+        static void Swing(ref Vector3 off, ref Vector3 vel, Vector3 acc, float dt)
+        {
+            if (dt <= 0f) return;
+            const float w = 11f, zeta = 0.5f, give = 0.35f, most = 0.25f;
+            dt = Mathf.Min(dt, 0.05f);
+            int n = Mathf.CeilToInt(dt / 0.01f);
+            float h = dt / n;
+            for (int i = 0; i < n; i++)
+            {
+                vel += (-w * w * off - 2f * zeta * w * vel - acc * give) * h;
+                off += vel * h;
+            }
+            if (off.sqrMagnitude > most * most)
+            {
+                off = off.normalized * most;
+                vel *= 0.5f;
+            }
         }
 
         // A ponytail or long hair swings on a damped spring, worked out relative to the rig so riding along
@@ -1079,6 +1211,7 @@ namespace FlickCity
             flipping = false;
             grabBlend = 0f;
             idle = 1f;
+            StillHands();
             wheelSpeed = 0f;
             SpinWheels(0f, 0f);
             float breath = Mathf.Sin(clock * Mathf.PI * 2f * 0.24f);

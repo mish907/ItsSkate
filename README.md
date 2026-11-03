@@ -132,6 +132,15 @@ so rename it if you like (see `ProjectSetup.cs`).
   edge comes up first), a heelflip with the heel off the toe side, a shove-it
   scooped round with the back foot, an impossible wrapped round it; the feet
   come back down to catch the board.
+  **Arms and hands** move like a skater's too: they drop and go back as you
+  set up an ollie, and when you jump they open out wide (one toward the
+  nose, one toward the tail, thrown up past the shoulders by the pop) and
+  stay open in the air until you land. They come out for balance on
+  landings and in manuals and grinds (see-sawing to hold it), lead the
+  way round a spin and wheel round to save a sketchy landing. They also hang
+  like weights on springs: the body's own motion swings them, so they trail
+  as a push takes off, dip as you pop, float as you fall and fling down as
+  you land, and the hands flop at the wrists.
   Steps off the board to wait when you stop, breathes, looks around and into
   turns, and a ponytail or long hair swings. Open **Menu → Skater** to change it (the
   Skater screen has a shallow depth of field, like a portrait lens):

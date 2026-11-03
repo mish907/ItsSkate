@@ -33,6 +33,7 @@ namespace FlickCity
             public Transform A, B, C;
             public float La, Lb;
             public Quaternion OffA, OffB, OffC;
+            public Quaternion LocalC;   // the end's own rotation off its parent in the bind pose
         }
 
         public GameObject Root { get; private set; }
@@ -205,6 +206,7 @@ namespace FlickCity
                 OffA = Quaternion.Inverse(Quaternion.LookRotation(b.position - a.position, bend)) * a.rotation,
                 OffB = Quaternion.Inverse(Quaternion.LookRotation(c.position - b.position, bend)) * b.rotation,
                 OffC = Quaternion.Inverse(rig.rotation) * c.rotation,
+                LocalC = c.localRotation,
             };
         }
 
@@ -270,8 +272,14 @@ namespace FlickCity
             Vector3 end = root + dir * dist;
             l.A.rotation = Quaternion.LookRotation(mid - root, bend) * l.OffA;
             l.B.rotation = Quaternion.LookRotation(end - mid, bend) * l.OffB;
-            // feet copy the rig's (standing square in its bind pose too); hands keep their wrist straight
+            // feet copy the rig's (standing square in its bind pose too); hands bend at the wrist as much as the rig's
+            // do off their forearm (straight off it in the rig's bind pose)
             if (foot) l.C.rotation = bones[upper + 2].rotation * l.OffC;
+            else
+            {
+                l.C.localRotation = l.LocalC;
+                l.C.rotation = bones[upper + 2].rotation * Quaternion.Inverse(bones[upper + 1].rotation) * l.C.rotation;
+            }
         }
 
         /// <summary>

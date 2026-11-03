@@ -7,8 +7,9 @@ skater look and ride more realistically", "Give the game a Skate 3 style look"
 (`565b0e6`), **version 0.6** (`315b210`: real people, the World Spots map and
 the menu), **version 0.7** (`66920ec`: a forgiving trick stick, the fakie
 push, the trick list), **version 0.8** (`157f0f8`: tricks as shove-it +
-flip, and a switch button) and **version 0.9** (the legs: pushing, ollies and
-flips, and the same pushing foot in every stance). Each version commit includes the version bump in
+flip, and a switch button), **version 0.9** (`47bd295`: the legs: pushing,
+ollies and flips, and the same pushing foot in every stance) and **version
+0.10** (the arms and hands). Each version commit includes the version bump in
 `ProjectSettings/ProjectSettings.asset`. The editor's own URP changes to
 `ProjectSettings/GraphicsSettings.asset` (linear light intensity and colour
 temperature), `QualitySettings.asset` (4x MSAA, no LOD cross-fade) and the new
@@ -23,10 +24,11 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.9 is built**: `Builds/Skate v0.9.apk` (44.5 MB,
-  built 2026-11-03; the legs: pushing, ollies and flips, the same pushing foot
-  in every stance), and `Skate v0.8.apk` (tricks as shove-it + flip, the switch
-  button), `Skate v0.7.apk` and `Skate v0.6.apk` are still there. APKs are
+- **The APK of version 0.10 is built**: `Builds/Skate v0.10.apk` (44.5 MB, built
+  2026-11-03; the arms and hands), and `Skate v0.9.apk` (the legs: pushing,
+  ollies and flips, the same pushing foot in every stance), `Skate v0.8.apk`
+  (tricks as shove-it + flip, the switch button), `Skate v0.7.apk` and
+  `Skate v0.6.apk` are still there. APKs are
   named after the version, so the older ones stay: `Skate3.apk` is the Skate 3 look, `Skate3 (before Skate 3 look).apk`
   the realism update; the user named the rest (`Skate 0.1.apk`,
   `Skate 0.2.apk`, `Skate v0.3.apk` = the skater update,
@@ -52,16 +54,47 @@ after 0.8, at the user's request.
   or the build overwrites that version's APK.
 - Look for `[Flick City] APK built:` in the log. The size printed there is
   Unity's uncompressed total (hundreds of MB), not the APK file size.
-- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.9`
-  (version code 9; 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
+- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.10`
+  (version code 10; 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
   key, so a new build installs over an older one built on the same PC. A build
   from another PC has to be uninstalled first.
 - Install by copying the APK to the phone and opening it (allow installing
   unknown apps), or over USB with debugging on:
 
   ```bash
-  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.9.apk"
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.10.apk"
   ```
+
+## Version 0.10: the arms and hands
+
+APK `Builds/Skate v0.10.apk` (built 2026-11-03). After 0.9 the user asked
+for "the physics to apply to the hands of a player, like a real skater from
+real life".
+
+| Area | Files | Summary |
+|---|---|---|
+| Hands on springs | `Skater/SkaterRig.cs` (`ShoulderAccel`, `Swing`, `swingF/B`, `swingSettle`, `StillHands`) | Each hand hangs off its pose target like a weight on a spring (ω 11, ζ 0.5, at most 0.25 m), thrown about by **its shoulder's acceleration** (× 0.35, the acceleration capped at 150 m/s² so a pop or a landing doesn't snap the arms about). The acceleration is taken where the real, mirrored shoulder is in world space (two finite differences) and brought back into rider space, so sideways pulls go the right way for goofy. Only the body's motion drives it, not the arm's own animation, so posed moves stay crisp. The hands trail as a push takes off, dip on a pop, float while falling (about 5 cm), fling down on landing and swing out in spins. A grab holds the hand still. `swingSettle` skips two frames after a reset, a switch (the mirror flips), the Skater screen or a hitch over 0.1 s |
+| Skater arm poses | `Skater/SkaterRig.cs` (arms block of `Animate`) | Balance arms are out along the board a little below the shoulders, a touch forward, elbows soft (they were straight, a T pose). **Ollie set-up** drops the hands behind the hips (`load`). **In the air the arms open wide** (`openArms`, up at 8/s, down at 2.5/s after the landing), one toward the nose and one toward the tail at about shoulder height, thrown 0.1–0.12 higher by the pop (peak 0.1 s). The user asked for that ("when the player jump usually he will open his arms"): the first version threw the hands up in front of the chest and only half opened them in the air. Flips and landings bring them out (0.62; 0.55 fading by 0.55 s, `landTimer` is back). **Spins**: the arms lead the way round (0.9 × `spinTwist` about the chest). A **sketchy landing** wheels them round (`wobble`, 15 rad/s, 0.17 m). **Manuals and grinds**: the arms see-saw and sway (Perlin) |
+| Wrists | `Skater/SkaterRig.cs` (`PoseArms` velF/velB), `Skater/HumanBody.cs` (`Limb.LocalC`) | A loose hand lags at the wrist the other way from how fast it moves on the board (18°/(m/s), ±25°). **The real people's hands now bend at the wrist like the rig's** (they kept their bind angle before): the rig hand's turn off its forearm (identity in the rig's bind pose) is applied on top of the person's own bind wrist |
+
+### Verification that was done
+
+- Compiles; stick tests 60/60.
+- The harness's new `arms` script (slow motion, side on, `ReleaseSteer` for
+  the spins) on a goofy real person. Checked: the push's arm swing; the ollie
+  (hands down by the hips set up, opening wide from 0.08 s, thrown highest
+  about 0.14–0.22 s, open at shoulder height through the air); the landing
+  (still open at touch-down, coming down as the knees give, relaxed by
+  0.9 s); a manual (out wide, see-sawing); a FS 180 and a fakie kickflip (arms
+  open wide); a sketchy landing (out wide). The first run's 180 had 0.25 s of steering, spun
+  about 94° and bailed; 0.38 s lands a 180.
+
+### Not verified yet
+
+- On the phone; the code-built body's hands (only the real person was shot);
+  the wheeling arms are hard to see side on (the circle is toward the camera).
+- Grinds, grabs and powerslides with the new arms (a powerslide needs more
+  speed than the script had).
 
 ## Version 0.9: the legs (pushing, ollies, flips) and the pushing foot
 
@@ -634,6 +667,11 @@ customisable skater and make it more lifelike (not import a scanned model).
   (1.6 × impact in `Land`) and its ω/ζ (13, 0.7) in `Animate`; the pop's
   pitch curve (24°, 0.06/0.11/0.28 s) and slide timings; the flick and scoop
   offsets in the flip block.
+- The arms: `Swing`'s ω 11, ζ 0.5, give 0.35 and 0.25 m reach, the 150 m/s²
+  cap in `ShoulderAccel`; the balance targets (`balF`/`balB`), the set-up
+  target (0.75), the open arms in the air (`openF`/`openB`, the pop's 0.12/0.1 lift),
+  the spin lead (0.9), the windmill (15 rad/s, 0.17 m), the see-saw (0.22) and
+  the wrist flop (18°/(m/s)).
 - `Palette.DefineSurfaces`: per-surface tile size, tone, blotches, gloss
   variation, joints, grime, metallic.
 
@@ -667,7 +705,7 @@ customisable skater and make it more lifelike (not import a scanned model).
 - The screenshot harness needs `Application.runInBackground = true`, and even
   then the player crawled when its window wasn't in front. If a run stalls,
   run it again or split it into parts.
-- The latest copy of the harness (with `-script legs|switch|tricks|body|world|tour`;
+- The latest copy of the harness (with `-script arms|legs|switch|tricks|body|world|tour`;
   `legs` adds views 4, close side on, and 5, behind the tail, and slow-motion
   `Marks`) is outside the repo, in Claude's temp folder:
   `C:\Users\Misha\AppData\Local\Temp\claude\M--Git-MyProjects-Skate3\e7acb196-43b0-4347-8337-4977a3b70b68\scratchpad\harness\`
@@ -681,9 +719,9 @@ customisable skater and make it more lifelike (not import a scanned model).
 
 ## Ideas for next steps
 
-1. Install `Builds/Skate v0.9.apk` on a phone, play it, and work through the "Not
+1. Install `Builds/Skate v0.10.apk` on a phone, play it, and work through the "Not
    verified" lists: the push's feel now that it takes effect when the foot
-   touches down, the new legs, the shove-it + flip moves with a thumb, the switch
+   touches down, the new legs and arms, the shove-it + flip moves with a thumb, the switch
    button, frame rate, the Skater screen on a small screen, touch thresholds,
    timing windows and graphics defaults. Any move that comes out wrong goes
    into `FlickStickTests` as a path first.
