@@ -5,6 +5,7 @@ namespace FlickCity
         Ollie, Kickflip, Heelflip, FSShove, BSShove, VarialKickflip, VarialHeelflip, TreFlip, LaserFlip,
         DoubleKickflip, DoubleHeelflip, TripleKickflip, TripleHeelflip,
         FS360Shove, BS360Shove, Hardflip, InwardHeelflip, Impossible,
+        Hardflip360, InwardHeelflip360,
     }
 
     public struct TrickDef
@@ -46,6 +47,8 @@ namespace FlickCity
             new TrickDef("Hardflip", 650, -360f, -180f, 0f, 0.50f, 1.05f),
             new TrickDef("Inward Heelflip", 650, 360f, 180f, 0f, 0.50f, 1.05f),
             new TrickDef("Impossible", 700, 0f, 0f, 360f, 0.50f, 1.04f),
+            new TrickDef("360 Hardflip", 900, -360f, -360f, 0f, 0.58f, 1.09f),
+            new TrickDef("360 Inward Heelflip", 900, 360f, 360f, 0f, 0.58f, 1.09f),
         };
 
         public static TrickDef Get(TrickId id) => defs[(int)id];

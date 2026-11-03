@@ -12,7 +12,7 @@ namespace FlickCity
     /// </summary>
     public class Hud : MonoBehaviour
     {
-        public enum Button { None, Reset, Camera, Spot, Help, Graphics, Customize, Menu }
+        public enum Button { None, Reset, Camera, Spot, Help, Graphics, Customize, Menu, Switch }
 
         public bool HelpVisible { get; set; }
         /// <summary>The customise screen is up: it draws itself and the HUD stays out of the way.</summary>
@@ -23,7 +23,7 @@ namespace FlickCity
         Skater skater;
         ScoreKeeper score;
         SkateControls controls;
-        readonly Rect[] rects = new Rect[8];
+        readonly Rect[] rects = new Rect[9];
         string flashBig = "", flashSmall = "";
         Color flashColor = Color.white;
         float flashTimer;
@@ -89,6 +89,7 @@ namespace FlickCity
             Place(Button.Menu, ref x, y, u * 2.6f, h, gap);
             Place(Button.Reset, ref x, y, u * 2.5f, h, gap);
             Place(Button.Camera, ref x, y, u * 2.1f, h, gap);
+            Place(Button.Switch, ref x, y, u * 2.9f, h, gap);
         }
 
         void Place(Button b, ref float right, float y, float w, float h, float gap)
@@ -179,6 +180,7 @@ namespace FlickCity
                         button, new Color(1f, 1f, 1f, a));
             }
 
+            DrawButton(Button.Switch, "SWITCH", skater != null && skater.IsSwitch);
             DrawButton(Button.Camera, "CAM");
             DrawButton(Button.Reset, "RESET");
             DrawButton(Button.Menu, "MENU");
@@ -202,7 +204,8 @@ namespace FlickCity
             Ui.Text(new Rect(x, y, u * 12f, u * 1.1f), score.Total.ToString("N0"), label, Color.white, 1.45f);
             if (skater != null)
             {
-                string spd = Mathf.RoundToInt(skater.Speed * 3.6f) + " KM/H" + (skater.IsFakie ? "  ·  FAKIE" : "");
+                string spd = Mathf.RoundToInt(skater.Speed * 3.6f) + " KM/H" + (skater.IsSwitch ? "  ·  SWITCH" : "") +
+                             (skater.IsFakie ? "  ·  FAKIE" : "");
                 Ui.Text(new Rect(x, y + u * 1.05f, u * 12f, u * 0.7f), spd, label, new Color(1f, 1f, 1f, 0.7f), 0.75f);
             }
         }
@@ -252,11 +255,12 @@ namespace FlickCity
             }
         }
 
-        void DrawButton(Button b, string text)
+        // A dark pill, or gold with dark text while what it switches on is on.
+        void DrawButton(Button b, string text, bool on = false)
         {
             Rect r = rects[(int)b];
-            Ui.Pill(r, new Color(0.04f, 0.05f, 0.07f, 0.5f));
-            Ui.Text(r, text, button, Color.white);
+            Ui.Pill(r, on ? new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, 0.9f) : new Color(0.04f, 0.05f, 0.07f, 0.5f));
+            Ui.Text(r, text, button, on ? new Color(0.08f, 0.08f, 0.1f) : Color.white, 1f, !on);
         }
 
         void DrawHelp(Rect safe, float u)
@@ -279,9 +283,11 @@ namespace FlickCity
                 "<b>Left side</b>: steering pad. Drag left/right to steer (and spin in the air), up to push, down to brake. " +
                 "Brake fast = <b>powerslide</b>. A quick tap also pushes.\n" +
                 "<b>Right side</b>: trick stick. Thumb down, <b>pull back, then flick</b>. A snappy flick pops higher.\n" +
-                "Hold it halfway back / up on the ground = manual / nose manual.\n\n" +
+                "Hold it halfway back / up on the ground = manual / nose manual.\n" +
+                "<b>SWITCH</b> (top right): turn round and ride with the other foot forward. Rolling fakie, it turns " +
+                "you to face the way you're going.\n\n" +
                 H + "PC (TESTING)" + E + "\n" +
-                "W push · A/D steer · S brake\n" +
+                "W push · A/D steer · S brake · Alt switch\n" +
                 "Left mouse or arrow keys = trick stick\n" +
                 "Space J L K I U O N M: ollie, kickflip, heelflip, shove-its, varials, 360 flip, laser flip\n" +
                 "G hardflip · V inward heel · B impossible · Y double kickflip · P 360 shove-it\n" +
@@ -291,19 +297,17 @@ namespace FlickCity
                 help);
             GUI.Label(new Rect(x0 + (colW + gap), top, colW, hgt),
                 H + "FLIP TRICKS" + E + " (pull back first)\n" +
-                "Up: <b>Ollie</b>\n" +
-                "Up-right: <b>Kickflip</b> · up-left: <b>Heelflip</b>\n" +
+                "Up: <b>Ollie</b> · up-right: <b>Kickflip</b> · up-left: <b>Heelflip</b>\n" +
                 "...and keep sweeping round: <b>Double</b>, then <b>Triple</b>\n" +
-                "Round the left side: <b>FS Shove-it</b>\n" +
-                "Round the right side: <b>BS Shove-it</b>\n" +
-                "...and keep going round: <b>360 Shove-it</b>\n" +
-                "Down-left, then up-right: <b>Varial Kickflip</b>\n" +
-                "Down-right, then up-left: <b>Varial Heelflip</b>\n" +
-                "Round to the left, then flick up-right: <b>Hardflip</b>\n" +
-                "Round to the right, then flick up-left: <b>Inward Heelflip</b>\n" +
+                "Round to the right: <b>BS Shove-it</b> · to the left: <b>FS Shove-it</b>\n" +
+                "From the left, round the bottom to the right: <b>BS 360 Shove-it</b> (from the right: <b>FS</b>)\n" +
                 "Up, then straight back down: <b>Impossible</b>\n" +
-                "Left, round the bottom to the right: <b>360 Flip</b>\n" +
-                "Right, round the bottom to the left: <b>Laser Flip</b>\n" +
+                H + "SHOVE-IT + FLIP" + E + "\n" +
+                "Do the shove-it part round the edge, then flick the flip: up-right kickflip, up-left heelflip.\n" +
+                "Back, a little right: up-right <b>Varial Kickflip</b>, up-left <b>Inward Heelflip</b>\n" +
+                "Back, a little left: up-right <b>Hardflip</b>, up-left <b>Varial Heelflip</b>\n" +
+                "Left, round to the bottom: up-right <b>360 Flip</b>, up-left <b>360 Inward Heel</b>\n" +
+                "Right, round to the bottom: up-left <b>Laser Flip</b>, up-right <b>360 Hardflip</b>\n" +
                 "Push up first instead of back: <b>Nollie</b>\n" +
                 "Spin 180 with a flip: <b>BS Flip</b>, <b>FS Heelflip</b>, <b>Bigspin</b> ...",
                 help);

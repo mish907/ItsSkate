@@ -50,6 +50,8 @@ namespace FlickCity
         public SkaterState State { get; private set; }
         public Vector3 TravelDirection { get; private set; } = Vector3.forward;
         public bool IsFakie => State == SkaterState.Ground ? speed < -0.05f : takeoffFakie;
+        /// <summary>Riding switch: the other foot forward (the rig stands the other stance's way round).</summary>
+        public bool IsSwitch => switchStance;
         public string LastBailReason { get; private set; }
 
         public float Speed
@@ -87,7 +89,7 @@ namespace FlickCity
         // ground
         Vector3 forward = Vector3.forward, groundNormal = Vector3.up;
         float speed, pushTimer, lean;
-        bool pushQueued;
+        bool pushQueued, switchStance;
         bool manual, noseManual;
         float manualTime;
         bool powersliding;
@@ -192,6 +194,8 @@ namespace FlickCity
                 ragdoll = null;
             }
             rig.gameObject.SetActive(true);
+            switchStance = false;
+            rig.SetSwitch(false, false);
             rig.ResetPose();
             capsule.enabled = true;
             body.isKinematic = false;
@@ -244,6 +248,7 @@ namespace FlickCity
                 return;
             }
             if (f.PushPressed) pushQueued = true;
+            if (f.Switch) ToggleSwitch();
 
             FlickStick.Result r = stick.Update(f.Flick, f.FlickActive, f.FlickReleased, State == SkaterState.Air, dt);
             if (r.Fired) TryTrick(r.Trick, r.Nollie, r.Power);
@@ -399,6 +404,27 @@ namespace FlickCity
             sfx.Powerslide(false);
         }
 
+        /// <summary>
+        /// Turns round to ride with the other foot forward (switch), or back again. Rolling forward, the rider hops
+        /// and spins round on the board. Rolling fakie the feet are already the switch way round (and switch fakie
+        /// the natural way), so the rider just turns to face the way they're going: the board's nose and tail swap.
+        /// </summary>
+        public void ToggleSwitch()
+        {
+            if (State != SkaterState.Ground || manual || powersliding) return;
+            bool back = speed < -0.05f;
+            switchStance = !switchStance;
+            if (back)
+            {
+                forward = -forward;
+                speed = -speed;
+                Quaternion rot = Quaternion.LookRotation(forward, groundNormal);
+                transform.rotation = rot;
+                body.rotation = rot;
+            }
+            rig.SetSwitch(switchStance, !back);
+        }
+
         void OnCollisionEnter(Collision c) => HandleContact(c, true);
         void OnCollisionStay(Collision c) => HandleContact(c, false);
 
@@ -524,8 +550,12 @@ namespace FlickCity
             }
             else
             {
-                trickPrefix = nollie ? (takeoffFakie ? "Switch " : "Nollie ") : (takeoffFakie ? "Fakie " : "");
-                trickBonus = nollie && takeoffFakie ? 1.5f : nollie || takeoffFakie ? 1.25f : 1f;
+                // Named for which foot pops which end: the usual back foot on the end at the back is plain, the front
+                // foot on the end in front a nollie, the back foot on the end in front fakie, the front foot on the end
+                // at the back switch. Riding switch the feet are the other way round.
+                bool otherFoot = nollie != switchStance, leading = nollie != takeoffFakie;
+                trickPrefix = otherFoot ? (leading ? "Nollie " : "Switch ") : (leading ? "Fakie " : "");
+                trickBonus = otherFoot && !leading ? 1.5f : otherFoot || leading ? 1.25f : 1f;
             }
             trickPart = score.Add(trickPrefix + def.Name, def.Points * trickBonus);
             if (airTricks == 1)
@@ -805,7 +835,8 @@ namespace FlickCity
             // lipslides are named by the way you turn, which is the opposite of the side you came from
             bool fs = g == GrindId.Lipslide ? !grindFS : grindFS;
             string n = (fs ? "FS " : "BS ") + GrindBook.Get(g).Name;
-            return grindFakie && !grindSideways ? "Fakie " + n : n;
+            if (grindFakie) return grindSideways ? n : "Fakie " + n;
+            return switchStance ? "Switch " + n : n;
         }
 
         void GrindStep(float dt)
@@ -889,7 +920,7 @@ namespace FlickCity
                     if ((tail || nose) && !powersliding && Mathf.Abs(speed) > 0.8f && groundNormal.y > 0.85f)
                     {
                         bool isNose = nose && !tail;
-                        string name = isNose ? "Nose Manual" : "Manual";
+                        string name = (switchStance ? "Switch " : "") + (isNose ? "Nose Manual" : "Manual");
                         float rate = isNose ? 170f : 140f;
                         if (!manual)
                         {

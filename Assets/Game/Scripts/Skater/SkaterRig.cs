@@ -52,7 +52,7 @@ namespace FlickCity
 
         const float PivotY = BoardBuilder.PivotY, AxleZ = BoardBuilder.AxleZ;
         const float GripTop = BoardBuilder.DeckBottom + BoardBuilder.DeckThick + 0.002f;
-        const float PushTime = 0.6f, WobbleTime = 0.6f;
+        const float PushTime = 0.6f, WobbleTime = 0.6f, TurnTime = 0.32f;
         // where the shoes stand on the board (rider space), and how they're turned: the front foot over the
         // front bolts angled toward the nose, the back foot across the back bolts
         static readonly Vector3 FrontFoot = new Vector3(-0.045f, GripTop, 0.19f);
@@ -76,6 +76,7 @@ namespace FlickCity
         public SkinnedMeshRenderer Body { get; private set; }
         /// <summary>The real person worn instead of the code-built body, or null.</summary>
         public HumanBody Human => human;
+        /// <summary>Standing right foot forward: a goofy rider, or a regular one riding switch.</summary>
         public bool Goofy { get; private set; }
         /// <summary>Which way the rider's chest faces (world, flat).</summary>
         public Vector3 Facing => transform.right * (Goofy ? -1f : 1f);
@@ -84,7 +85,9 @@ namespace FlickCity
         BodyDims dims;
         HumanBody human;
         float hipStand, hipCrouch;
-        Mesh bodyMesh;
+        // the code-built body's mesh for each way round (it's built mirrored for goofy), made when first needed
+        readonly Mesh[] bodyMeshes = new Mesh[2];
+        bool switched;
         BoardBuilder.Parts board;
 
         // the rider-space skeleton
@@ -98,7 +101,7 @@ namespace FlickCity
         int grab;
         bool flipping, nollieFlip;
         float flipAmount, shoveAmount, wrapAmount, flipDuration, flipTime;
-        float popTimer = 9f, pushTimer = 9f, landTimer = 9f, wobbleTimer = 9f, landSquash, wobbleSide, setup;
+        float popTimer = 9f, pushTimer = 9f, landTimer = 9f, wobbleTimer = 9f, turnTimer = 9f, landSquash, wobbleSide, setup;
         // a push straight after the last one starts from where the foot is, not from the board
         bool pushChained, pushFakie;
         Vector3 pushFrom, lastPusher;
@@ -178,11 +181,30 @@ namespace FlickCity
             }
         }
 
+        /// <summary>
+        /// Riding switch: the rider stands the other stance's way round (mirrored, like goofy for a regular rider).
+        /// With <paramref name="turn"/> they hop and spin round onto it over the board; without, they were already
+        /// standing that way (rolling fakie, the board turned round under them) and only their posture changes.
+        /// </summary>
+        public void SetSwitch(bool on, bool turn)
+        {
+            if (on == switched) return;
+            switched = on;
+            Goofy = look.Goofy != on;
+            if (human == null) UseBodyMesh();
+            // mirrored and turned round the pose is the same rider facing the same way, so the head keeps looking
+            // where it was; a push in progress stops
+            look_ = -look_;
+            pushTimer = 9f;
+            pushChained = false;
+            turnTimer = turn ? 0f : 9f;
+        }
+
         public void ResetPose()
         {
             flipping = false;
             grabBlend = 0f;
-            popTimer = pushTimer = landTimer = wobbleTimer = 9f;
+            popTimer = pushTimer = landTimer = wobbleTimer = turnTimer = 9f;
             setup = 0f;
             pushChained = false;
             poseR = Quaternion.identity;
@@ -301,7 +323,7 @@ namespace FlickCity
         public void ApplyLook(SkaterLook l)
         {
             look = l.Clone();
-            Goofy = look.Goofy;
+            Goofy = look.Goofy != switched;
             Vector3 savedPos = transform.localPosition;
             Quaternion savedRot = transform.localRotation;
             transform.localPosition = Vector3.zero;
@@ -321,18 +343,13 @@ namespace FlickCity
             // ----- body: pose the skeleton in its bind pose, build the mesh against it (a real person has their own) -----
             BindJoints j = PlaceBindPose();
             CopyPose();
-            if (bodyMesh != null) Destroy(bodyMesh);
-            bodyMesh = null;
-            if (human == null)
+            for (int i = 0; i < bodyMeshes.Length; i++)
             {
-                Mesh mesh = BodyBuilder.Build(look, dims, j, Goofy);
-                var bind = new Matrix4x4[RigBone.Count];
-                for (int i = 0; i < RigBone.Count; i++)
-                    bind[i] = Matrix4x4.TRS(Bones[i].localPosition, Bones[i].localRotation, Vector3.one).inverse;
-                mesh.bindposes = bind;
-                bodyMesh = mesh;
+                if (bodyMeshes[i] != null) Destroy(bodyMeshes[i]);
+                bodyMeshes[i] = null;
             }
-            Body.sharedMesh = bodyMesh;
+            if (human == null) BuildBodyMesh(j);
+            Body.sharedMesh = human == null ? bodyMeshes[Goofy ? 1 : 0] : null;
             Body.enabled = human == null;
             transform.localPosition = savedPos;
             transform.localRotation = savedRot;
@@ -351,6 +368,36 @@ namespace FlickCity
 
             hairSnap = true;
             Animate(0f, last);
+        }
+
+        // The code-built body for the way round the rider stands now, skinned to the bones in their bind pose.
+        void BuildBodyMesh(BindJoints j)
+        {
+            Mesh mesh = BodyBuilder.Build(look, dims, j, Goofy);
+            var bind = new Matrix4x4[RigBone.Count];
+            for (int i = 0; i < RigBone.Count; i++)
+                bind[i] = Matrix4x4.TRS(Bones[i].localPosition, Bones[i].localRotation, Vector3.one).inverse;
+            mesh.bindposes = bind;
+            bodyMeshes[Goofy ? 1 : 0] = mesh;
+        }
+
+        // Switching stance mid-ride: the code-built body's mesh for the other way round, built the first time.
+        void UseBodyMesh()
+        {
+            int k = Goofy ? 1 : 0;
+            if (bodyMeshes[k] == null)
+            {
+                Vector3 savedPos = transform.localPosition;
+                Quaternion savedRot = transform.localRotation;
+                transform.localPosition = Vector3.zero;
+                transform.localRotation = Quaternion.identity;
+                BindJoints j = PlaceBindPose();
+                CopyPose();
+                BuildBodyMesh(j);
+                transform.localPosition = savedPos;
+                transform.localRotation = savedRot;
+            }
+            Body.sharedMesh = bodyMeshes[k];
         }
 
         void SizeSegments()
@@ -435,10 +482,12 @@ namespace FlickCity
             return j;
         }
 
-        // The rider-space pose onto the skinned bones (mirrored for goofy).
-        void CopyPose()
+        // The rider-space pose onto the skinned bones (mirrored for goofy), the whole body turned by `turn` degrees
+        // round the middle of the board and lifted `hop` (turning round to ride switch).
+        void CopyPose(float turn = 0f, float hop = 0f)
         {
             Quaternion inv = Quaternion.Inverse(transform.rotation);
+            Quaternion spin = Quaternion.Euler(0f, turn, 0f);
             for (int i = 0; i < RigBone.Count; i++)
             {
                 Vector3 lp = transform.InverseTransformPoint(pose[i].position);
@@ -448,6 +497,12 @@ namespace FlickCity
                     lp.x = -lp.x;
                     lr = QX * lr * QZ;
                 }
+                if (turn != 0f)
+                {
+                    lp = spin * lp;
+                    lr = spin * lr;
+                }
+                lp.y += hop;
                 Bones[i].localPosition = lp;
                 Bones[i].localRotation = lr;
             }
@@ -494,6 +549,7 @@ namespace FlickCity
             pushTimer += dt;
             landTimer += dt;
             wobbleTimer += dt;
+            turnTimer += dt;
 
             // standing still for a moment, the back foot steps off onto the ground
             bool still = s.Rolling && Mathf.Abs(s.WheelSpeed) < 0.15f && s.Grind < 0 && s.Manual == 0 && s.Showroom != 2;
@@ -731,7 +787,16 @@ namespace FlickCity
             PoseArms(shF, handFt, shB, handBt, rideRight, rideFwd, rideUp, grabBlend > 0.5f ? grab : 0, Mathf.Max(arms, grabBlend));
 
             PoseHair(dt, s.WheelSpeed);
-            CopyPose();
+            // Turning round to ride switch: a hop, spinning the body (not the board) half a turn, chest first past the
+            // way you're rolling. It starts where the rider was, the other way round from the new stance.
+            float turnYaw = 0f, hop = 0f;
+            if (turnTimer < TurnTime)
+            {
+                float p = turnTimer / TurnTime;
+                turnYaw = (Goofy ? 180f : -180f) * (1f - Ease(p));
+                hop = Mathf.Sin(p * Mathf.PI) * 0.13f;
+            }
+            CopyPose(turnYaw, hop);
         }
 
         void SpinWheels(float dt, float physicalLean)

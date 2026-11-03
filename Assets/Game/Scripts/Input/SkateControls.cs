@@ -15,6 +15,7 @@ namespace FlickCity
         public bool NollieKey;
         public int GrabKey;            // 0 none, 1 indy, 2 melon, 3 tail grab, 4 nose grab
         public int ManualKey;          // 0 none, 1 manual, 2 nose manual
+        public bool Switch;            // turn round to ride switch (or back)
         public bool Reset, CameraToggle, NextSpot, Help, GraphicsToggle, Customize, Menu, AnyPress;
     }
 
@@ -87,6 +88,7 @@ namespace FlickCity
                 case Hud.Button.Graphics: f.GraphicsToggle = true; break;
                 case Hud.Button.Customize: f.Customize = true; break;
                 case Hud.Button.Menu: f.Menu = true; break;
+                case Hud.Button.Switch: f.Switch = true; break;
             }
         }
 
@@ -250,6 +252,7 @@ namespace FlickCity
             else if (RawInput.Held(Key2.F)) f.GrabKey = 4;
             if (RawInput.Held(Key2.Z)) f.ManualKey = 1;
             else if (RawInput.Held(Key2.X)) f.ManualKey = 2;
+            if (RawInput.Pressed(Key2.LeftAlt)) f.Switch = true;
 
             if (RawInput.Pressed(Key2.R)) f.Reset = true;
             if (RawInput.Pressed(Key2.C)) f.CameraToggle = true;
@@ -279,6 +282,7 @@ namespace FlickCity
                 else if (p.LeftTrigger > 0.5f) f.GrabKey = 2;
             }
             f.Reset |= p.Reset;
+            f.Switch |= p.Switch;
             f.CameraToggle |= p.Camera;
             f.NextSpot |= p.NextSpot;
             f.Menu |= p.Help;   // Start

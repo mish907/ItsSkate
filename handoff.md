@@ -1,6 +1,6 @@
 # Flick City handoff
 
-Written 2026-10-29, updated 2026-11-02. Everything is on the branch
+Written 2026-10-29, updated 2026-11-03. Everything is on the branch
 `realism-update` (made from `main` at `c28dff5`, no remote), not merged into
 `main` yet. The last three commits: "Switch to URP and make the skater look and
 ride more realistically", "Give the game a Skate 3 style look" (`565b0e6`),
@@ -18,8 +18,9 @@ this and are still uncommitted, on purpose.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.7 is built**: `Builds/Skate v0.7.apk` (44.5 MB,
-  built 2026-11-03), and `Skate v0.6.apk` (44.4 MB) is still there. APKs are
+- **The APK of version 0.8 is built**: `Builds/Skate v0.8.apk` (44.5 MB,
+  built 2026-11-03; tricks as shove-it + flip, and the switch button), and
+  `Skate v0.7.apk` / `Skate v0.6.apk` are still there. APKs are
   named after the version, so the older ones stay: `Skate3.apk` is the Skate 3 look, `Skate3 (before Skate 3 look).apk`
   the realism update; the user named the rest (`Skate 0.1.apk`,
   `Skate 0.2.apk`, `Skate v0.3.apk` = the skater update,
@@ -45,16 +46,60 @@ this and are still uncommitted, on purpose.
   or the build overwrites that version's APK.
 - Look for `[Flick City] APK built:` in the log. The size printed there is
   Unity's uncompressed total (hundreds of MB), not the APK file size.
-- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.7`
-  (version code 7; 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
+- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.8`
+  (version code 8; 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
   key, so a new build installs over an older one built on the same PC. A build
   from another PC has to be uninstalled first.
 - Install by copying the APK to the phone and opening it (allow installing
   unknown apps), or over USB with debugging on:
 
   ```bash
-  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.7.apk"
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.8.apk"
   ```
+
+## Version 0.8: tricks as shove-it + flip, and a switch button
+
+The user drew how combined tricks should go on the stick (three pictures):
+**360 flip** = left, round the bottom to straight back, flick up-right (a 360
+BS shove-it + a kickflip); **"Backside 180 heelflip"** = back, a little round
+to the right, flick up-left (a 180 BS shove-it + a heelflip; the game calls it
+the **Inward Heelflip**, its usual name); **varial kickflip** = back, a little
+round to the right, then on up to up-right. "This logic must apply to all the
+tricks." They also asked for a button to ride switch.
+
+| Area | Files | Summary |
+|---|---|---|
+| Matcher | `Skater/FlickStick.cs` | Rebuilt round the user's rule. The swing round the rim before any flick is the **shove-it**: direction from the swing (round the right = BS, left = FS); **360** when it started on the far side (≥ 50° round the other way from straight back) and swept ≥ 35° (and ≥ 100° together), else **180** when it swept ≥ 30° and ended ≥ 25° past straight back. Measured in degrees (`startAngle`, `angles[]`, unwrapped), so drift isn't a shove-it. The **flip** is where it goes next: NE/E kickflip, NW/W heelflip, N none (`Combine`). Pure swings (no flick) still use zones: reaching the side (E/W) fires the shove-it, carrying on to the corner above (NE/NW) upgrades it to the varial/360 flip. Moves may start on a side only to swing down round the bottom (`Starts`). Letting go mid-swing gives the shove-it (360 once ≥ 20° past straight back, 180 once ≥ 45° past). `quickSwing` is gone. **Straight flicks**: a ring of the last 48 samples; on each new zone, `StraightFrom` finds where the straight line the stick came along began (bowing ≤ `straightness` 0.12); if it crossed ≥ 3 zones (or 2 through the middle), the zones it clipped come out and it's a flick, and either way a flick's swing ends where its line began (`StraightenFlick`). Without this a kickflip flicked to 65°, or from a pull a little to one side, stayed on the rim and read as a varial (0.7 read it as a shove-it) |
+| New tricks | `Skater/TrickBook.cs` | `Hardflip360` "360 Hardflip" (FS 360 + kickflip) and `InwardHeelflip360` "360 Inward Heelflip" (BS 360 + heelflip), 900 points, appended to the enum |
+| Old gestures now mean | | S → round the right to E = BS shove-it (was round to NE); W → round the bottom to E = **BS 360 shove-it** (was the 360 flip); S → round to NE = varial kickflip; SW → flick NE is a kickflip now (was the varial) |
+| Tests | `Editor/FlickStickTests.cs` | Rewritten for the new moves: **60/60 pass**, including the three drawings and five rim-clipping kickflips/heelflips (with `StraightenFlick` switched off, exactly those five fail as varials) |
+| Switch | `Skater/Skater.cs`, `Skater/SkaterRig.cs`, `Input/*`, `Game/Hud.cs` | `Skater.ToggleSwitch` (on the ground, not in a manual or powerslide): `switchStance` flips and the rig is mirrored like the other stance (`SkaterRig.SetSwitch`, `Goofy = look.Goofy != switched`), so everything rider-relative (stick, grabs, grinds, FS/BS names, pushing foot) follows. Rolling forward the rider **hops and spins round** (`turnTimer`, 0.32 s, 0.13 m hop, chest first past the nose; done in `CopyPose(turn, hop)` on the bones, the board stays). **Rolling fakie** the feet are already the switch way round, so the board's direction is flipped (`forward`, `speed`) and only the posture changes. `look_` is negated so the head stays put. The code-built body needs a mirrored mesh: `bodyMeshes[2]`, built the first time (`UseBodyMesh`). Respawn goes back to the natural stance. **Names** by which foot pops which end (`StartTrick`): switch + normal flick = "Switch", switch + nollie flick = "Fakie" (it is, physically), switch rolling backward + normal = "Nollie"; manuals and grinds get "Switch". HUD: a **SWITCH** pill left of CAM, gold while switch; the speed line says SWITCH. Keys: `Alt`; pad: X/West |
+| Trick list | `Game/TrickList.cs` | New tab **SHOVE-IT + FLIP** (8 cards: 180s on top, 360s below); Flip tricks now has the four shove-its and loses the combos. Help screen (`Hud.DrawHelp`) and README rewritten to match |
+
+### Verification that was done
+
+- The trick stick tests (above), in the editor.
+- The screenshot harness again (copied from an earlier session's scratch folder
+  into the project for a Windows build, deleted again), with a `switch` script,
+  side on from a fixed side, for a real person and the built body: rolling
+  regular, five frames of the hop-turn (feet leave the board, the chest swings
+  past the nose, done in ~0.2 s, landing the other way round), riding switch, a
+  "SWITCH KICKFLIP 450", a switch push, back to regular, and rolling fakie →
+  switch (same feet, same facing, only the label and head change). The built
+  body's mirrored mesh skins correctly. Also the trick list's first two tabs
+  and the help screen; the 360 cards' text was cut off and was shortened (not
+  re-shot).
+- The APK build (`Version` "0.8" / `VersionCode` 8 in `ProjectSetup.cs`): no
+  compile or shader errors.
+
+### Not verified yet
+
+- **On the phone.** Whether the new 360 flip and varials feel right with a
+  thumb; whether `straightness` 0.12 is right for a real thumb's flick (a flick
+  that bows more than that past three zones reads as a swing).
+- A BS shove-it fires as soon as the swing reaches the side. When a kickflip's
+  flick clips E on its way to NE, a BS shove-it fires for a frame or two and is
+  then upgraded to the kickflip (the board barely starts turning).
 
 ## Version 0.7: the trick stick, the fakie push and the trick list
 

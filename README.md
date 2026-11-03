@@ -48,11 +48,17 @@ so rename it if you like (see `ProjectSetup.cs`).
   **park**, and a long **hill** up to a hilltop deck.
 - **Trick stick**: ollie, kickflip, heelflip, double and triple flips,
   shove-its and 360 shove-its, varial flips, hardflip, inward heelflip,
-  impossible, 360 flip, laser flip, and nollie/fakie/switch versions. A snappy
-  flick pops higher than a lazy one. It's forgiving with a thumb: flicks can
-  land a little wide (a kickflip up-right or right), curved swings stay swings,
-  a 360 flip can start down-left, and lifting your thumb off at the end of a
-  flick still counts.
+  impossible, 360 flip, laser flip, 360 hardflip, 360 inward heelflip, and
+  nollie/fakie/switch versions. Tricks are built the way skaters name them, a
+  shove-it plus a flip: swing round the edge for the shove-it part, then flick
+  the flip (a 360 flip is a 360 backside shove-it, then a kickflip's flick). A
+  snappy flick pops higher than a lazy one. It's forgiving with a thumb: flicks
+  can land a little wide (a kickflip up-right or right) or clip the edge on the
+  way across, curved swings stay swings, a pull-back that drifts a little isn't
+  a shove-it, and lifting your thumb off at the end of a flick still counts.
+- **Switch**: the **Switch** button turns you round to ride with the other foot
+  forward (tricks become Switch Kickflip and so on). Rolling fakie, it turns you
+  to face the way you're going.
 - **Late tricks**: once the board is caught, flick again in the air for a late
   kickflip, late shove-it, late impossible ... (or any full trick).
 - **Spins** (180, 360 ...), with proper names when combined with a flip
@@ -173,7 +179,7 @@ From the command line:
 | Hold the stick in the air | Grab (see below) |
 | Quick flick out and back in the air | Late trick (see below) |
 | Hold the stick while grinding | Pick the grind or slide (see below) |
-| Top-right buttons | **Menu** (maps, spots, skater, settings, help), **Reset**, **Cam** (low or high camera) |
+| Top-right buttons | **Menu** (maps, spots, skater, settings, help), **Reset**, **Cam** (low or high camera), **Switch** (ride with the other foot forward; gold while you are) |
 | In the menu | Tap what you want. Settings: tap to switch. |
 | In the Skater screen | Tap the arrows (or the value) to change something, drag the right side to turn the skater, **Random**, **Done** |
 
@@ -190,13 +196,14 @@ From the command line:
 | `G` `V` `B` `Y` `P` | Hardflip, inward heelflip, impossible, double kickflip, 360 shove-it |
 | hold `Ctrl` + trick key | Nollie version |
 | `Z` / `X` | Manual / nose manual |
+| `Alt` | Switch stance |
 | `E` `Q` `Shift` `F` | Indy, melon, tail grab, nose grab |
 | `Esc` | Menu (in it: arrows choose, `Enter` selects, left/right change a setting, `Esc` back) |
 | `R` `T` `C` `F2` `H` | Reset, next spot, camera, graphics, help |
 | `Tab` | Skater screen (in it: arrows choose and change, `Q`/`E` tabs, `R` random, `A`/`D` turn, `Esc` done) |
 
 A game controller works too: left stick steers, right stick is the trick
-stick, A pushes, B brakes, triggers grab, Y switches camera, Start opens the
+stick, A pushes, B brakes, X rides switch, triggers grab, Y switches camera, Start opens the
 menu (d-pad chooses, A selects, B back), LB opens the Skater screen (d-pad
 chooses and changes, bumpers switch tabs, B is done).
 
@@ -204,23 +211,35 @@ chooses and changes, bumpers switch tabs, B is done).
 
 **Menu → Trick list** shows all of these as pictures.
 
+A trick is a shove-it plus a flip, done in that order. The **shove-it part**
+is a swing round the edge: round the right side is backside (BS), round the
+left frontside (FS); starting from straight back it's a 180, starting from the
+other side and coming round the bottom it's a 360. The **flip part** is where
+you go next: flick up-right for a kickflip, up-left for a heelflip, up for no
+flip. You can flick across the middle or keep swinging round the edge into it.
+
 | Move | Trick |
 |---|---|
 | Down, then up (or pull down and let go) | Ollie |
 | Down, then up-right | Kickflip |
 | Down, then up-left | Heelflip |
 | Kickflip / heelflip, and keep sweeping round the edge | Double, then triple |
-| Down, round the left side | FS Pop Shove-it |
-| Down, round the right side | BS Pop Shove-it |
-| Shove-it, and keep going round past the top | 360 Shove-it |
-| Down-left, then up-right | Varial Kickflip |
-| Down-right, then up-left | Varial Heelflip |
-| Down, round to the left, then flick up-right | Hardflip |
-| Down, round to the right, then flick up-left | Inward Heelflip |
+| Down, round to the right | BS Pop Shove-it |
+| Down, round to the left | FS Pop Shove-it |
+| Left, round the bottom to the right | BS 360 Shove-it |
+| Right, round the bottom to the left | FS 360 Shove-it |
+| Down, a little round to the right, then up-right | Varial Kickflip (BS shove-it + kickflip) |
+| Down, a little round to the right, then flick up-left | Inward Heelflip (BS shove-it + heelflip) |
+| Down, a little round to the left, then flick up-right | Hardflip (FS shove-it + kickflip) |
+| Down, a little round to the left, then up-left | Varial Heelflip (FS shove-it + heelflip) |
+| Left, round to the bottom, then flick up-right | 360 Flip (BS 360 shove-it + kickflip) |
+| Left, round to the bottom, then flick up-left | 360 Inward Heelflip |
+| Right, round to the bottom, then flick up-right | 360 Hardflip |
+| Right, round to the bottom, then flick up-left | Laser Flip (FS 360 shove-it + heelflip) |
 | Down, up, then straight back down | Impossible |
-| Left, round the bottom to the right | 360 Flip |
-| Right, round the bottom to the left | Laser Flip |
 | Any move upside-down (push up first) | Nollie version |
+
+Riding **switch** (the Switch button), the same moves give switch tricks.
 
 **Late tricks** (in the air, once the board is caught): a quick flick out and
 back with no pull-back. Right = kickflip, left = heelflip, down-right /

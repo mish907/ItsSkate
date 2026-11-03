@@ -9,14 +9,20 @@ namespace FlickCity
     /// (1 = up-right, 2 = right ... 7 = up-left). A move is the list of rim zones visited:
     /// moving one or two zones along is a swing round the rim, jumping three or more is a
     /// flick through the middle. Starting from the top instead of the bottom means a nollie.
-    /// Carrying a move on right after its trick fires upgrades it (kickflip, keep sweeping
-    /// round = double kickflip; ollie, flick straight back down = impossible).
+    /// Tricks are put together the way skaters name them, a shove-it plus a flip. The swing round the rim is the
+    /// shove-it: round the right side is backside, the left side frontside; from straight back it's a 180, from the
+    /// far side round the bottom a 360. Where the stick goes after it is the flip: up-right a kickflip, up-left a
+    /// heelflip, up none. So a varial kickflip is back, a little round to the right, then up-right; a 360 flip is
+    /// left, round the bottom, then up-right; a BS shove-it on its own is back, round to the right. Swinging on round
+    /// the rim into the flip works as well as flicking across the middle.
+    /// Carrying a move on right after its trick fires upgrades it (shove-it, swing on up = varial; kickflip, keep
+    /// sweeping round = double kickflip; ollie, flick straight back down = impossible).
     /// In the air a quick flick out and back, with no pull-back, is a late flip or late shove-it.
     /// It's forgiving with a thumb on glass (FlickStickTests plays sloppy thumb paths through it): the rim starts at
-    /// half the stick's reach so curved swings stay swings, flicks may land a zone further round (a kickflip up-right
-    /// or right), a quick half swing down to the side and let go is a flip rather than a shove-it, 360 flips may
-    /// start down-left (laser flips down-right), and the position a thumb lifts off at still counts, carried on a
-    /// little if it was still moving fast.
+    /// half the stick's reach so curved swings stay swings; a flick is a straight line, so one that clips the rim on
+    /// its way across still counts as a flick; a swing is measured in degrees, so a pull-back that drifts a little
+    /// isn't a shove-it; flicks may land a zone further round (a kickflip up-right or right); and the position a thumb
+    /// lifts off at still counts, carried on a little if it was still moving fast.
     /// </summary>
     public class FlickStick
     {
@@ -37,12 +43,21 @@ namespace FlickCity
         public float gestureTimeout = 0.5f; // time allowed in the middle during a flick
         public float upgradeWindow = 0.22f; // time to carry a move on into a bigger trick
         public float lateFlickTime = 0.24f; // a late flick has to be out and back this fast
-        public float quickSwing = 0.16f;    // a half swing to the side let go within this is a flip, not a shove-it
+        public float straightness = 0.12f;  // a flick may bow this far off a straight line
+
+        const int PathSize = 48;
 
         readonly List<int> seq = new List<int>(16);
         readonly List<bool> throughMiddle = new List<bool>(16);   // left the rim on the way to seq[i]
+        readonly List<float> angles = new List<float>(16);        // the stick's angle last seen in seq[i] (unwrapped)
+        readonly List<int> entered = new List<int>(16);           // the sample seq[i] was reached at
+        // the move's last samples (a ring), with the unwrapped angle at each
+        readonly Vector2[] path = new Vector2[PathSize];
+        readonly float[] pathAngle = new float[PathSize];
+        int samples;
         bool gesture, needRearm, upgrading, leftRim;
         float clock, sinceZone, maxMag, gestureStart, leftStartAt, upgradeTimer;
+        float startAngle, rimAngle, rimRaw;   // where the move first reached the rim, and how far round it's gone since
         TrickId fired;
         bool firedNollie;
         int holdZone = -1;
@@ -100,14 +115,22 @@ namespace FlickCity
             if (mag >= outer)
             {
                 int z = ZoneOf(stick);
+                float raw = AngleOf(stick);
                 if (!gesture)
                 {
                     gesture = true;
                     seq.Clear();
                     throughMiddle.Clear();
+                    angles.Clear();
+                    entered.Clear();
+                    samples = 0;
                     maxMag = 0f;
                     gestureStart = clock;
+                    startAngle = rimAngle = raw;
                 }
+                else rimAngle += Mathf.DeltaAngle(rimRaw, raw);
+                rimRaw = raw;
+                Record(stick);
                 maxMag = Mathf.Max(maxMag, mag);
                 sinceZone = 0f;
                 if (seq.Count == 1 && z == seq[0]) leftStartAt = clock;
@@ -118,10 +141,15 @@ namespace FlickCity
                     {
                         seq.RemoveAt(1);
                         throughMiddle.RemoveAt(1);
+                        angles.RemoveAt(1);
+                        entered.RemoveAt(1);
                     }
                     seq.Add(z);
                     throughMiddle.Add(leftRim);
+                    angles.Add(rimAngle);
+                    entered.Add(samples - 1);
                     leftRim = false;
+                    StraightenFlick();
                     if (upgrading)
                     {
                         if (Match(out TrickId t, out bool n) && n == firedNollie &&
@@ -136,9 +164,13 @@ namespace FlickCity
                     }
                     else if (Match(out TrickId t, out bool n)) Fire(ref r, t, n);
                 }
+                else angles[angles.Count - 1] = rimAngle;
             }
             else if (gesture)
+            {
                 leftRim = true;
+                Record(stick);
+            }
             if (mag < outer && gesture && !upgrading)
             {
                 if (inAir && mag < center && LateFlick(out TrickId late)) Fire(ref r, late, false);
@@ -162,6 +194,75 @@ namespace FlickCity
             }
         }
 
+        void Record(Vector2 stick)
+        {
+            path[samples % PathSize] = stick;
+            pathAngle[samples % PathSize] = rimAngle;
+            samples++;
+        }
+
+        // A flick is a straight line. When the stick reaches a new zone, look back for where the straight line it came
+        // along began. If that line crossed three zones, or two through the middle, it was a flick from there, even
+        // where it stayed outside the middle and passed through zones on the way (a kickflip flicked from a pull-back
+        // a little to one side clips the rim): those zones come out of the move. Either way, a flick's swing ended
+        // where its line began.
+        void StraightenFlick()
+        {
+            int last = seq.Count - 1;
+            if (last < 1) return;
+            int a = StraightFrom(entered[last], out float inner);
+            if (a >= entered[last]) return;
+            int e = last - 1;
+            while (e > 0 && entered[e] > a) e--;   // the zone the line began in
+            if (e < last - 1)
+            {
+                int span = Mathf.Abs(Step(seq[e], seq[last]));
+                if (span < 3 && !(span == 2 && inner < outer)) return;
+                int cut = last - 1 - e;
+                seq.RemoveRange(e + 1, cut);
+                throughMiddle.RemoveRange(e + 1, cut);
+                angles.RemoveRange(e + 1, cut);
+                entered.RemoveRange(e + 1, cut);
+                throughMiddle[e + 1] = true;
+            }
+            else if (!IsFlick(last, Step(seq[e], seq[last]))) return;
+            angles[e] = pathAngle[a % PathSize];
+        }
+
+        // The earliest rim sample the stick came from to sample m in a straight line (bowing no more than
+        // `straightness`), and how close to the middle that line came.
+        int StraightFrom(int m, out float inner)
+        {
+            Vector2 pm = path[m % PathSize];
+            int oldest = Mathf.Max(0, samples - PathSize), best = m;
+            float run = pm.magnitude;
+            inner = run;
+            for (int a = m - 1; a >= oldest; a--)
+            {
+                Vector2 pa = path[a % PathSize], d = pm - pa;
+                float len = d.magnitude;
+                for (int k = a + 1; k < m; k++)
+                {
+                    Vector2 q = path[k % PathSize] - pa;
+                    bool on;
+                    if (len < 0.05f) on = q.magnitude <= straightness;   // resting on the spot
+                    else
+                    {
+                        float along = Vector2.Dot(q, d) / len, off = Mathf.Abs(q.x * d.y - q.y * d.x) / len;
+                        on = off <= straightness && along >= -straightness && along <= len + straightness;
+                    }
+                    if (!on) return best;
+                }
+                run = Mathf.Min(run, pa.magnitude);
+                if (pa.magnitude >= outer)
+                {
+                    best = a;
+                    inner = run;
+                }
+            }
+            return best;
+        }
+
         void Fire(ref Result r, TrickId t, bool nollie)
         {
             r.Fired = true;
@@ -183,16 +284,21 @@ namespace FlickCity
             leftRim = false;
             seq.Clear();
             throughMiddle.Clear();
+            angles.Clear();
+            entered.Clear();
+            samples = 0;
             maxMag = 0f;
             lastStick = Vector2.zero;
         }
 
-        static int ZoneOf(Vector2 s)
+        // 0 = up, clockwise, 0..360
+        static float AngleOf(Vector2 s)
         {
             float a = Mathf.Atan2(s.x, s.y) * Mathf.Rad2Deg;
-            if (a < 0f) a += 360f;
-            return Mathf.RoundToInt(a / 45f) % 8;
+            return a < 0f ? a + 360f : a;
         }
+
+        static int ZoneOf(Vector2 s) => Mathf.RoundToInt(AngleOf(s) / 45f) % 8;
 
         void UpdateHold(Vector2 stick, float mag, float dt)
         {
@@ -220,19 +326,22 @@ namespace FlickCity
 
         struct Shape
         {
-            public int First;     // where the move started
-            public int Total;     // how far round the rim from straight down (+ = via the left), in zones
-            public int Swing;     // how far round the rim from the start, in zones
-            public bool Flicked;  // then flicked through the middle
+            public int First;       // where the move started
+            public int Swing;       // how far round the rim from the start before any flick, in zones (+ = clockwise, via the left)
+            public float StartOff;  // where it started, in degrees round from straight back (+ = the left side)
+            public float SwingDeg;  // the same swing in degrees
+            public bool Flicked;    // then flicked through the middle
             public int FlickTo;
-            public int Follow;    // swept on round the rim after the flick
-            public bool Returned; // and flicked back again
+            public int Follow;      // swept on round the rim after the flick
+            public bool Returned;   // and flicked back again
             public int ReturnTo;
+            public int Total => Step(S, First) + Swing;   // where the swing got to, in zones from straight back
         }
 
         Shape Read(bool nollie)
         {
             var s = new Shape { First = At(0, nollie), FlickTo = -1, ReturnTo = -1 };
+            s.StartOff = Mathf.DeltaAngle(nollie ? 0f : 180f, startAngle);
             int n = seq.Count, i = 1;
             for (; i < n; i++)
             {
@@ -240,7 +349,7 @@ namespace FlickCity
                 if (IsFlick(i, st)) break;
                 s.Swing += st;
             }
-            s.Total = Step(S, s.First) + s.Swing;
+            s.SwingDeg = angles[i - 1] - startAngle;
             if (i < n)
             {
                 s.Flicked = true;
@@ -267,7 +376,7 @@ namespace FlickCity
             nollie = false;
             if (seq.Count < 2) return false;
             int z0 = seq[0];
-            // Moves that start on a side (360 flips) can go either way up.
+            // Moves that start on a side (the 360s) can go either way up.
             if (!IsTop(z0) && MatchShape(Read(false), out trick)) return true;
             if ((IsTop(z0) || z0 == E || z0 == W) && MatchShape(Read(true), out trick))
             {
@@ -277,70 +386,106 @@ namespace FlickCity
             return false;
         }
 
+        // A move starts at the back, or on a side to swing down round the bottom (a 360); anything else is the other
+        // way up.
+        static bool Starts(Shape s)
+        {
+            int o = Step(S, s.First);
+            if (Mathf.Abs(o) <= 1) return true;
+            return Mathf.Abs(o) == 2 && s.Swing * o < 0;
+        }
+
+        /// <summary>
+        /// The move's shove-it, from its swing round the rim before the flick: which way (-1 backside, round the
+        /// right side; +1 frontside, round the left; 0 none), and whether it's a 360 (started out on the far side and
+        /// came round the bottom) or a 180 (swung from the back a good way toward the side).
+        /// </summary>
+        static int ShoveOf(Shape s, out bool is360, out float past)
+        {
+            int d = s.SwingDeg < 0f ? -1 : 1;
+            float far = -d * s.StartOff;                // how far round the other side it started
+            float swept = Mathf.Abs(s.SwingDeg);
+            past = d * (s.StartOff + s.SwingDeg);       // how far past straight back it got, the way it swung
+            is360 = far >= 50f && swept >= 35f && far + swept >= 100f;
+            if (is360) return d;
+            return swept >= 30f && past >= 25f ? d : 0;
+        }
+
+        // The shove-it part and the flip part put together (flip: +1 kickflip, -1 heelflip, 0 none).
+        static TrickId Combine(int shove, bool is360, int flip)
+        {
+            if (shove < 0)
+            {
+                if (flip > 0) return is360 ? TrickId.TreFlip : TrickId.VarialKickflip;
+                if (flip < 0) return is360 ? TrickId.InwardHeelflip360 : TrickId.InwardHeelflip;
+                return is360 ? TrickId.BS360Shove : TrickId.BSShove;
+            }
+            if (flip > 0) return is360 ? TrickId.Hardflip360 : TrickId.Hardflip;
+            if (flip < 0) return is360 ? TrickId.LaserFlip : TrickId.VarialHeelflip;
+            return is360 ? TrickId.FS360Shove : TrickId.FSShove;
+        }
+
         static bool MatchShape(Shape s, out TrickId trick)
         {
             trick = TrickId.Ollie;
-
-            // 360 flip / laser flip: start on one side, swing round the bottom to the other side.
-            if ((s.First == W || s.First == SW) && !s.Flicked && s.Swing <= -4) { trick = TrickId.TreFlip; return true; }
-            if ((s.First == E || s.First == SE) && !s.Flicked && s.Swing >= 4) { trick = TrickId.LaserFlip; return true; }
-            if (!IsBack(s.First)) return false;
+            if (!Starts(s)) return false;
+            int shove = ShoveOf(s, out bool is360, out _);
 
             if (!s.Flicked)
             {
-                // round the left side = frontside shove-it, keep going round = 360 shove-it
-                if (s.Total >= 6) { trick = TrickId.FS360Shove; return true; }
-                if (s.Total >= 3) { trick = TrickId.FSShove; return true; }
-                if (s.Total <= -6) { trick = TrickId.BS360Shove; return true; }
-                if (s.Total <= -3) { trick = TrickId.BSShove; return true; }
+                // Swinging round the rim: reaching the side is the shove-it; on round to the corner above it is the flip
+                // as well (backside into up-right = kickflip, frontside into up-left = heelflip).
+                if (s.Swing == 0) return false;
+                int d = s.Swing < 0 ? -1 : 1, end = s.Total * d;   // zones past straight back, the way it swung
+                bool full = is360 && shove == d;
+                if (end >= 3) { trick = Combine(d, full, d < 0 ? 1 : -1); return true; }
+                if (end >= 2) { trick = Combine(d, full, 0); return true; }
                 return false;
             }
 
-            int pullTotal = s.Total;
             int to = s.FlickTo;
-            // swung round to one side, then flicked across = shove-it plus a flip
-            if (pullTotal >= 2) { if (to == NE || to == E) { trick = TrickId.Hardflip; return true; } return false; }
-            if (pullTotal <= -2) { if (to == NW || to == W) { trick = TrickId.InwardHeelflip; return true; } return false; }
+            int flip = to == NE || to == E ? 1 : to == NW || to == W ? -1 : to == N ? 0 : 2;
+            if (flip == 2) return false;
+            if (shove != 0)
+            {
+                trick = Combine(shove, is360, flip);
+                return true;
+            }
 
-            int pull = (S + pullTotal + 8) % 8;
-            if (pull == SW && (to == NE || to == E)) { trick = TrickId.VarialKickflip; return true; }
-            if (pull == SE && (to == NW || to == W)) { trick = TrickId.VarialHeelflip; return true; }
-            if (to == N)
+            // no shove-it: a straight flip from a pull-back
+            if (Mathf.Abs(s.Total) > 1) return false;
+            if (flip == 0) trick = s.Returned && IsBack(s.ReturnTo) ? TrickId.Impossible : TrickId.Ollie;
+            else if (flip > 0) trick = s.Follow >= 2 ? TrickId.TripleKickflip : s.Follow >= 1 ? TrickId.DoubleKickflip : TrickId.Kickflip;
+            else trick = s.Follow <= -2 ? TrickId.TripleHeelflip : s.Follow <= -1 ? TrickId.DoubleHeelflip : TrickId.Heelflip;
+            return true;
+        }
+
+        // Letting go also finishes a move: a shove-it swing let go on its way round, or still pulled back = an ollie.
+        bool MatchRelease(bool inAir, out TrickId trick, out bool nollie)
+        {
+            trick = TrickId.Ollie;
+            nollie = false;
+            int z0 = seq[0];
+            if (!IsTop(z0) && ReleaseShape(Read(false), inAir, out trick)) return true;
+            if ((IsTop(z0) || z0 == E || z0 == W) && ReleaseShape(Read(true), inAir, out trick))
             {
-                trick = s.Returned && IsBack(s.ReturnTo) ? TrickId.Impossible : TrickId.Ollie;
-                return true;
-            }
-            if (to == NE || to == E)
-            {
-                trick = s.Follow >= 2 ? TrickId.TripleKickflip : s.Follow >= 1 ? TrickId.DoubleKickflip : TrickId.Kickflip;
-                return true;
-            }
-            if (to == NW || to == W)
-            {
-                trick = s.Follow <= -2 ? TrickId.TripleHeelflip : s.Follow <= -1 ? TrickId.DoubleHeelflip : TrickId.Heelflip;
+                nollie = true;
                 return true;
             }
             return false;
         }
 
-        // Letting go also finishes a move: still pulled back = ollie, stopped on a side = shove-it.
-        bool MatchRelease(bool inAir, out TrickId trick, out bool nollie)
+        bool ReleaseShape(Shape s, bool inAir, out TrickId trick)
         {
             trick = TrickId.Ollie;
-            nollie = IsTop(seq[0]);
-            Shape s = Read(nollie);
-            if (s.Flicked) return false;
-            if ((s.First == W || s.First == SW) && s.Swing <= -3) { trick = TrickId.TreFlip; return true; }
-            if ((s.First == E || s.First == SE) && s.Swing >= 3) { trick = TrickId.LaserFlip; return true; }
-            if (!IsBack(s.First)) return false;
-            // a quick half swing from straight back to one side and let go is a flick that went wide: a flip
-            if (s.First == S && Mathf.Abs(s.Swing) == 2 && clock - leftStartAt < quickSwing)
+            if (s.Flicked || !Starts(s)) return false;
+            int shove = ShoveOf(s, out bool is360, out float past);
+            if (shove != 0 && (is360 ? past >= 20f : past >= 45f))
             {
-                trick = s.Swing < 0 ? TrickId.Kickflip : TrickId.Heelflip;
+                trick = Combine(shove, is360, 0);
                 return true;
             }
-            if (s.Total >= 2) { trick = TrickId.FSShove; return true; }
-            if (s.Total <= -2) { trick = TrickId.BSShove; return true; }
+            if (!IsBack(s.First)) return false;
             if (!inAir && maxMag >= fullPull) { trick = TrickId.Ollie; return true; }
             return false;
         }

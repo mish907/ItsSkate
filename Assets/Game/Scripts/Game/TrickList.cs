@@ -112,29 +112,46 @@ namespace FlickCity
 
         static void Build()
         {
-            Category f = Cat("FLIP TRICKS", "Pull the stick back, then flick it. A snappy flick pops higher.");
+            Category f = Cat("FLIP TRICKS", "Pull the stick back, then flick it. A snappy flick pops higher. Swinging round " +
+                                            "the edge is a shove-it: round the right backside, round the left frontside.");
             Add(f, "Ollie", "Back, then up", G().From(Down).Line(Up));
             Add(f, "Kickflip", "Back, then flick up-right", G().From(Down).Line(UpRight));
             Add(f, "Heelflip", "Back, then flick up-left", G().From(Down).Line(UpLeft));
             Add(f, "Double Kickflip", "Kickflip, keep sweeping round", G().From(Down).Line(UpRight).Arc(UpRight, 125f));
-            Add(f, "FS Pop Shove-it", "Back, round the left side", G().From(Down).Arc(Down, 315f));
-            Add(f, "BS Pop Shove-it", "Back, round the right side", G().From(Down).Arc(Down, UpRight));
-            Add(f, "360 Shove-it", "Shove-it, keep going round", G().From(Down).Arc(Down, -80f));
-            Add(f, "Varial Kickflip", "Down-left, then flick up-right", G().From(DownLeft).Line(UpRight));
-            Add(f, "Varial Heelflip", "Down-right, then flick up-left", G().From(DownRight).Line(UpLeft));
-            Add(f, "360 Flip", "Left, round the bottom to the right", G().From(Left).Arc(Left, Right));
-            Add(f, "Laser Flip", "Right, round the bottom to the left", G().From(Right).Arc(Right, Left));
-            Add(f, "Hardflip", "Back, round to the left, flick up-right", G().From(Down).Arc(Down, Left).Line(UpRight));
-            Add(f, "Inward Heelflip", "Back, round to the right, flick up-left", G().From(Down).Arc(Down, Right).Line(UpLeft));
+            Add(f, "BS Pop Shove-it", "Back, round to the right", G().From(Down).Arc(Down, Right));
+            Add(f, "FS Pop Shove-it", "Back, round to the left", G().From(Down).Arc(Down, Left));
+            Add(f, "BS 360 Shove-it", "Left, round the bottom to the right", G().From(Left).Arc(Left, Right));
+            Add(f, "FS 360 Shove-it", "Right, round the bottom to the left", G().From(Right).Arc(Right, Left));
             Add(f, "Impossible", "Back, up, and straight back down",
                 G().From(Down).Line(Up).Then(Up, Down, new Vector2(0.16f, 0f)));
+
+            // A shove-it and a flip in one: the shove-it's swing, then the flip's flick (or swing on into it).
+            Category v = Cat("SHOVE-IT + FLIP", "Do the shove-it part round the edge, then flick the flip: up-right a " +
+                                                "kickflip, up-left a heelflip. From straight back it's a 180 shove-it, " +
+                                                "from the other side round the bottom a 360.");
+            Add(v, "Varial Kickflip", "BS shove-it + kickflip: back, a little right, up-right",
+                G().From(Down).Arc(Down, DownRight).Line(UpRight));
+            Add(v, "Inward Heelflip", "BS shove-it + heelflip: back, a little right, flick up-left",
+                G().From(Down).Arc(Down, DownRight).Line(UpLeft));
+            Add(v, "Hardflip", "FS shove-it + kickflip: back, a little left, flick up-right",
+                G().From(Down).Arc(Down, DownLeft).Line(UpRight));
+            Add(v, "Varial Heelflip", "FS shove-it + heelflip: back, a little left, up-left",
+                G().From(Down).Arc(Down, DownLeft).Line(UpLeft));
+            Add(v, "360 Flip", "BS 360 shove-it + kickflip: left, down, flick up-right",
+                G().From(Left).Arc(Left, Down).Line(UpRight));
+            Add(v, "360 Inward Heelflip", "BS 360 shove-it + heelflip: left, down, flick up-left",
+                G().From(Left).Arc(Left, Down).Line(UpLeft));
+            Add(v, "360 Hardflip", "FS 360 shove-it + kickflip: right, down, flick up-right",
+                G().From(Right).Arc(Right, Down).Line(UpRight));
+            Add(v, "Laser Flip", "FS 360 shove-it + heelflip: right, down, flick up-left",
+                G().From(Right).Arc(Right, Down).Line(UpLeft));
 
             Category n = Cat("NOLLIE & LATE", "Nollie: push the stick up first instead of back, the same moves upside down. " +
                                               "Late tricks: in the air, a quick flick out and straight back.");
             Add(n, "Nollie", "Up, then down", G().From(Up).Line(Down));
             Add(n, "Nollie Kickflip", "Up, then flick down-left", G().From(Up).Line(DownLeft));
             Add(n, "Nollie Heelflip", "Up, then flick down-right", G().From(Up).Line(DownRight));
-            Add(n, "Nollie Shove-it", "Up, round either side", G().From(Up).Arc(Up, 135f));
+            Add(n, "Nollie Shove-it", "Up, round to either side", G().From(Up).Arc(Up, Right));
             Add(n, "Late Kickflip", "In the air: out right and back", G().FromCenter().Line(Right).Back(Right));
             Add(n, "Late Heelflip", "In the air: out left and back", G().FromCenter().Line(Left).Back(Left));
             Add(n, "Late Shove-it", "In the air: out down-right (BS) or down-left (FS) and back",

@@ -98,51 +98,75 @@ namespace FlickCity.EditorTools
         static void Build()
         {
             cases.Clear();
-            // ----- clean moves -----
+            // ----- clean moves: a shove-it swing round the rim, then the flip's flick -----
             Add("ollie", P().To(180, 1, 0.08f).To(0, 1, 0.07f).Lift(), TrickId.Ollie);
             Add("kickflip", P().To(180, 1, 0.08f).To(45, 1, 0.07f).Lift(), TrickId.Kickflip);
             Add("heelflip", P().To(180, 1, 0.08f).To(315, 1, 0.07f).Lift(), TrickId.Heelflip);
-            Add("fs shove-it", P().To(180, 1, 0.08f).Arc(180, 315, 1, 1, 0.15f).Lift(), TrickId.FSShove);
-            Add("bs shove-it", P().To(180, 1, 0.08f).Arc(180, 45, 1, 1, 0.15f).Lift(), TrickId.BSShove);
-            Add("360 flip", P().To(270, 1, 0.08f).Arc(270, 90, 1, 1, 0.2f).Lift(), TrickId.TreFlip);
-            Add("laser flip", P().To(90, 1, 0.08f).Arc(90, 270, 1, 1, 0.2f).Lift(), TrickId.LaserFlip);
-            Add("varial kickflip", P().To(225, 1, 0.08f).To(45, 1, 0.07f).Lift(), TrickId.VarialKickflip);
-            Add("varial heelflip", P().To(135, 1, 0.08f).To(315, 1, 0.07f).Lift(), TrickId.VarialHeelflip);
-            Add("hardflip", P().To(180, 1, 0.08f).Arc(180, 270, 1, 1, 0.1f).To(45, 1, 0.07f).Lift(), TrickId.Hardflip);
-            Add("inward heelflip", P().To(180, 1, 0.08f).Arc(180, 90, 1, 1, 0.1f).To(315, 1, 0.07f).Lift(), TrickId.InwardHeelflip);
+            Add("bs shove-it", P().To(180, 1, 0.08f).Arc(180, 90, 1, 1, 0.15f).Lift(), TrickId.BSShove);
+            Add("fs shove-it", P().To(180, 1, 0.08f).Arc(180, 270, 1, 1, 0.15f).Lift(), TrickId.FSShove);
+            Add("bs 360 shove-it", P().To(270, 1, 0.08f).Arc(270, 90, 1, 1, 0.2f).Lift(), TrickId.BS360Shove);
+            Add("fs 360 shove-it", P().To(90, 1, 0.08f).Arc(90, 270, 1, 1, 0.2f).Lift(), TrickId.FS360Shove);
+            // the user's drawings: left, round to the bottom, flick up-right ...
+            Add("360 flip (drawn)", P().To(270, 1, 0.08f).Arc(270, 180, 1, 1, 0.1f).To(45, 1, 0.07f).Lift(), TrickId.TreFlip);
+            // ... back, round a little to the right, flick up-left ...
+            Add("inward heelflip (drawn)", P().To(180, 1, 0.08f).Arc(180, 140, 1, 1, 0.06f).To(315, 1, 0.07f).Lift(), TrickId.InwardHeelflip);
+            // ... back, round to the right and on up to up-right
+            Add("varial kickflip (drawn)", P().To(180, 1, 0.08f).Arc(180, 140, 1, 1, 0.06f).To(40, 1, 0.08f).Lift(), TrickId.VarialKickflip);
+            Add("varial kickflip round the rim", P().To(180, 1, 0.08f).Arc(180, 45, 1, 1, 0.15f).Lift(), TrickId.VarialKickflip);
+            Add("varial heelflip", P().To(180, 1, 0.08f).Arc(180, 225, 1, 1, 0.06f).To(315, 1, 0.08f).Lift(), TrickId.VarialHeelflip);
+            Add("hardflip", P().To(180, 1, 0.08f).Arc(180, 225, 1, 1, 0.06f).To(45, 1, 0.07f).Lift(), TrickId.Hardflip);
+            Add("laser flip", P().To(90, 1, 0.08f).Arc(90, 180, 1, 1, 0.1f).To(315, 1, 0.07f).Lift(), TrickId.LaserFlip);
+            Add("360 hardflip", P().To(90, 1, 0.08f).Arc(90, 180, 1, 1, 0.1f).To(45, 1, 0.07f).Lift(), TrickId.Hardflip360);
+            Add("360 inward heelflip", P().To(270, 1, 0.08f).Arc(270, 180, 1, 1, 0.1f).To(315, 1, 0.07f).Lift(), TrickId.InwardHeelflip360);
+            Add("360 flip round the rim", P().To(270, 1, 0.08f).Arc(270, 45, 1, 1, 0.22f).Lift(), TrickId.TreFlip);
+            Add("laser flip round the rim", P().To(90, 1, 0.08f).Arc(90, 315, 1, 1, 0.22f).Lift(), TrickId.LaserFlip);
+            Add("bs shove-it, flicked up", P().To(180, 1, 0.08f).Arc(180, 135, 1, 1, 0.06f).To(0, 1, 0.07f).Lift(), TrickId.BSShove);
             Add("impossible", P().To(180, 1, 0.08f).To(0, 1, 0.06f).To(180, 1, 0.06f).Lift(), TrickId.Impossible);
             Add("double kickflip", P().To(180, 1, 0.08f).To(45, 1, 0.07f).Arc(45, 110, 1, 1, 0.08f).Lift(), TrickId.DoubleKickflip);
             Add("nollie kickflip", P().To(0, 1, 0.08f).To(225, 1, 0.07f).Lift(), TrickId.Kickflip, nollie: true);
             Add("nollie", P().To(0, 1, 0.08f).To(180, 1, 0.07f).Lift(), TrickId.Ollie, nollie: true);
+            Add("nollie bs shove-it", P().To(0, 1, 0.08f).Arc(0, -90, 1, 1, 0.15f).Lift(), TrickId.BSShove, nollie: true);
+            Add("nollie 360 flip", P().To(90, 1, 0.08f).Arc(90, 0, 1, 1, 0.1f).To(225, 1, 0.07f).Lift(), TrickId.TreFlip, nollie: true);
             Add("let-go ollie", P().To(180, 1, 0.08f).Hold(0.1f).Lift(), TrickId.Ollie);
             Add("late kickflip", P().To(80, 1, 0.06f).To(80, 0, 0.06f).Lift(), TrickId.Kickflip, inAir: true);
 
             // ----- a thumb on glass -----
-            Add("kickflip landing right (E)", P().To(180, 0.9f, 0.08f).To(85, 0.9f, 0.08f).Lift(), TrickId.Kickflip);
-            Add("heelflip landing left (W)", P().To(180, 0.9f, 0.08f).To(275, 0.9f, 0.08f).Lift(), TrickId.Heelflip);
+            Add("kickflip landing right (E)", P().To(180, 0.9f, 0.08f).To(60, 0.3f, 0.03f).To(85, 0.9f, 0.05f).Lift(), TrickId.Kickflip);
+            Add("heelflip landing left (W)", P().To(180, 0.9f, 0.08f).To(300, 0.3f, 0.03f).To(275, 0.9f, 0.05f).Lift(), TrickId.Heelflip);
             Add("kickflip, short pull", P().To(175, 0.7f, 0.06f).To(50, 0.8f, 0.07f).Lift(), TrickId.Kickflip);
+            Add("kickflip, pull lands down-left", P().To(212, 0.9f, 0.06f).Arc(212, 185, 0.9f, 0.95f, 0.05f).To(45, 1, 0.07f).Lift(), TrickId.Kickflip);
+            // flicks that clip the rim on their way across (straight lines, not swings)
+            Add("kickflip, pull drifts right", P().To(185, 1, 0.08f).Arc(185, 162, 1, 1, 0.05f).To(45, 1, 0.07f).Lift(), TrickId.Kickflip);
+            Add("kickflip, drift and a slower flick", P().To(185, 1, 0.08f).Arc(185, 160, 1, 1, 0.05f).To(50, 1, 0.1f).Lift(), TrickId.Kickflip);
+            Add("kickflip flicked wide (65°)", P().To(180, 1, 0.08f).To(65, 1, 0.07f).Lift(), TrickId.Kickflip);
+            Add("heelflip flicked wide (295°)", P().To(180, 1, 0.08f).To(295, 1, 0.07f).Lift(), TrickId.Heelflip);
+            Add("heelflip, pull drifts left", P().To(175, 1, 0.08f).Arc(175, 198, 1, 1, 0.05f).To(315, 1, 0.07f).Lift(), TrickId.Heelflip);
+            Add("heelflip, pull lands down-right", P().To(150, 0.9f, 0.08f).To(315, 0.9f, 0.07f).Lift(), TrickId.Heelflip);
             Add("kickflip, thumb lifts mid-flick", P().To(180, 1, 0.08f).Hold(0.03f).LiftAt(45, 1), TrickId.Kickflip);
             Add("kickflip, thumb lifts early", P().To(180, 1, 0.08f).To(70, 0.25f, 0.03f).LiftAt(55, 0.5f), TrickId.Kickflip);
             Add("ollie, thumb lifts mid-flick", P().To(180, 1, 0.08f).Hold(0.03f).LiftAt(5, 0.9f), TrickId.Ollie);
-            Add("360 flip from down-left", P().To(235, 0.85f, 0.08f).Arc(235, 70, 0.85f, 0.85f, 0.22f).Lift(), TrickId.TreFlip);
-            Add("360 flip cutting inside", P().To(265, 0.9f, 0.08f).Arc(265, 85, 0.9f, 0.9f, 0.22f, 0.5f).Lift(), TrickId.TreFlip);
-            Add("360 flip small circle", P().To(270, 0.65f, 0.08f).Arc(270, 80, 0.65f, 0.7f, 0.2f).Lift(), TrickId.TreFlip);
-            Add("360 flip let go early", P().To(270, 1, 0.08f).Arc(270, 125, 1, 1, 0.16f).Lift(), TrickId.TreFlip);
-            Add("laser flip from down-right", P().To(125, 0.85f, 0.08f).Arc(125, 290, 0.85f, 0.85f, 0.22f).Lift(), TrickId.LaserFlip);
-            Add("bs shove-it dipping", P().To(180, 0.9f, 0.08f).Arc(180, 45, 0.9f, 0.9f, 0.16f, 0.55f).Lift(), TrickId.BSShove);
-            Add("fs shove-it dipping", P().To(180, 0.9f, 0.08f).Arc(180, 315, 0.9f, 0.9f, 0.16f, 0.55f).Lift(), TrickId.FSShove);
-            Add("varial kickflip landing E", P().To(220, 0.9f, 0.08f).To(80, 0.9f, 0.08f).Lift(), TrickId.VarialKickflip);
-            Add("hardflip landing E", P().To(180, 1, 0.08f).Arc(180, 265, 1, 1, 0.1f).To(80, 1, 0.07f).Lift(), TrickId.Hardflip);
+            Add("360 flip from down-left", P().To(240, 0.85f, 0.08f).Arc(240, 180, 0.85f, 0.85f, 0.08f).To(50, 0.85f, 0.07f).Lift(), TrickId.TreFlip);
+            Add("360 flip flicked early", P().To(270, 0.9f, 0.08f).Arc(270, 220, 0.9f, 0.9f, 0.06f).To(45, 0.9f, 0.07f).Lift(), TrickId.TreFlip);
+            Add("360 flip small circle", P().To(270, 0.65f, 0.08f).Arc(270, 180, 0.65f, 0.7f, 0.1f).To(50, 0.7f, 0.07f).Lift(), TrickId.TreFlip);
+            Add("360 flip, thumb lifts mid-flick", P().To(270, 1, 0.08f).Arc(270, 180, 1, 1, 0.1f).Hold(0.02f).LiftAt(45, 0.9f), TrickId.TreFlip);
+            Add("360 flip cutting inside", P().To(265, 0.9f, 0.08f).Arc(265, 175, 0.9f, 0.9f, 0.1f, 0.55f).To(50, 0.9f, 0.07f).Lift(), TrickId.TreFlip);
+            Add("laser flip from down-right", P().To(125, 0.85f, 0.08f).Arc(125, 180, 0.85f, 0.85f, 0.08f).To(310, 0.85f, 0.07f).Lift(), TrickId.LaserFlip);
+            Add("varial kickflip, short swing", P().To(180, 0.9f, 0.08f).Arc(180, 148, 0.9f, 0.9f, 0.05f).To(45, 0.9f, 0.07f).Lift(), TrickId.VarialKickflip);
+            Add("inward heelflip, swing to the side", P().To(180, 1, 0.08f).Arc(180, 95, 1, 1, 0.1f).To(315, 1, 0.07f).Lift(), TrickId.InwardHeelflip);
+            Add("hardflip landing E", P().To(180, 1, 0.08f).Arc(180, 230, 1, 1, 0.06f).To(80, 1, 0.07f).Lift(), TrickId.Hardflip);
+            Add("bs shove-it dipping", P().To(180, 0.9f, 0.08f).Arc(180, 90, 0.9f, 0.9f, 0.14f, 0.6f).Lift(), TrickId.BSShove);
+            Add("fs shove-it dipping", P().To(180, 0.9f, 0.08f).Arc(180, 270, 0.9f, 0.9f, 0.14f, 0.6f).Lift(), TrickId.FSShove);
             Add("slow kickflip", P().To(180, 0.9f, 0.15f).Hold(0.1f).To(40, 0.9f, 0.15f).Lift(), TrickId.Kickflip);
-            Add("360 shove-it", P().To(180, 1, 0.08f).Arc(180, -90, 1, 1, 0.25f).Lift(), TrickId.BS360Shove);
             Add("lazy bs shove-it, let go at the side", P().To(180, 1, 0.08f).Arc(180, 95, 1, 1, 0.3f).Lift(), TrickId.BSShove);
+            Add("360 shove-it let go early", P().To(270, 1, 0.08f).Arc(270, 150, 1, 1, 0.14f).Lift(), TrickId.BS360Shove);
+            Add("sideways sweep from the back is a shove-it", P().To(180, 0.9f, 0.08f).To(85, 0.9f, 0.08f).Lift(), TrickId.BSShove);
             Add("nollie heelflip", P().To(0, 1, 0.08f).To(135, 1, 0.07f).Lift(), TrickId.Heelflip, nollie: true);
             Add("late heelflip", P().To(280, 1, 0.06f).To(280, 0, 0.06f).Lift(), TrickId.Heelflip, inAir: true);
-            Add("laser flip let go early", P().To(90, 1, 0.08f).Arc(90, 235, 1, 1, 0.16f).Lift(), TrickId.LaserFlip);
 
             // ----- must not fire -----
             Add("manual hold (half back)", P().To(180, 0.45f, 0.1f).Hold(0.8f).Lift(), null);
             Add("thumb rests in the middle", P().To(30, 0.2f, 0.1f).Hold(0.5f).Lift(), null);
+            Add("pull back, drift, let go in the air", P().To(180, 1, 0.08f).Arc(180, 160, 1, 1, 0.05f).Hold(0.1f).Lift(), null, inAir: true);
         }
 
         [MenuItem("Flick City/Test Trick Stick", priority = 30)]

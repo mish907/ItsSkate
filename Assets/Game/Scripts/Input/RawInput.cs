@@ -19,7 +19,7 @@ namespace FlickCity
     {
         W, A, S, D, Up, Down, Left, Right, Space, LeftShift, LeftCtrl,
         Q, E, F, Z, X, R, C, T, H, F1, Escape, J, L, K, I, U, O, N, M,
-        B, G, P, V, Y, F2, Tab, Enter,
+        B, G, P, V, Y, F2, Tab, Enter, LeftAlt,
     }
 
     /// <summary>
@@ -81,7 +81,7 @@ namespace FlickCity
         {
             public bool Present;
             public Vector2 Left, Right;
-            public bool Push, Brake, Reset, Camera, NextSpot, Help, Any, Customize;
+            public bool Push, Brake, Reset, Camera, NextSpot, Help, Any, Customize, Switch;
             public bool PadUp, PadDown, PadLeft, PadRight, Confirm, Cancel, PrevTab, NextTab;   // pressed this frame (menus)
             public float LeftTrigger, RightTrigger;
         }
@@ -98,6 +98,7 @@ namespace FlickCity
             p.Brake = g.buttonEast.isPressed;
             p.Reset = g.selectButton.wasPressedThisFrame;
             p.Camera = g.buttonNorth.wasPressedThisFrame;
+            p.Switch = g.buttonWest.wasPressedThisFrame;
             p.NextSpot = g.dpad.right.wasPressedThisFrame;
             p.Help = g.startButton.wasPressedThisFrame;
             p.LeftTrigger = g.leftTrigger.ReadValue();
@@ -156,6 +157,7 @@ namespace FlickCity
                 case Key2.F2: return Key.F2;
                 case Key2.Tab: return Key.Tab;
                 case Key2.Enter: return Key.Enter;
+                case Key2.LeftAlt: return Key.LeftAlt;
                 default: return Key.M;
             }
         }
@@ -189,7 +191,7 @@ namespace FlickCity
         {
             public bool Present;
             public Vector2 Left, Right;
-            public bool Push, Brake, Reset, Camera, NextSpot, Help, Any, Customize;
+            public bool Push, Brake, Reset, Camera, NextSpot, Help, Any, Customize, Switch;
             public bool PadUp, PadDown, PadLeft, PadRight, Confirm, Cancel, PrevTab, NextTab;   // pressed this frame (menus)
             public float LeftTrigger, RightTrigger;
         }
@@ -238,6 +240,7 @@ namespace FlickCity
                 case Key2.F2: return KeyCode.F2;
                 case Key2.Tab: return KeyCode.Tab;
                 case Key2.Enter: return KeyCode.Return;
+                case Key2.LeftAlt: return KeyCode.LeftAlt;
                 default: return KeyCode.M;
             }
         }
