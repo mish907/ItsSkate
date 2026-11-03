@@ -8,10 +8,11 @@ skater look and ride more realistically", "Give the game a Skate 3 style look"
 the menu), **version 0.7** (`66920ec`: a forgiving trick stick, the fakie
 push, the trick list) and **version 0.8** (`157f0f8`: tricks as shove-it +
 flip, and a switch button). Each version commit includes the version bump in
-`ProjectSettings/ProjectSettings.asset`. The changes to
-`ProjectSettings/GraphicsSettings.asset`, `QualitySettings.asset` and the new
-`URPProjectSettings.asset` were made by the editor before any of this and are
-still uncommitted, on purpose.
+`ProjectSettings/ProjectSettings.asset`. The editor's own URP changes to
+`ProjectSettings/GraphicsSettings.asset` (linear light intensity and colour
+temperature), `QualitySettings.asset` (4x MSAA, no LOD cross-fade) and the new
+`URPProjectSettings.asset` sat uncommitted for a while and were committed
+after 0.8, at the user's request.
 
 ## Where things stand
 
