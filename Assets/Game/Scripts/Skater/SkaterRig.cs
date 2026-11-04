@@ -73,7 +73,7 @@ namespace FlickCity
         // popping, the other foot slides up the board to just short of the kick
         const float SlideZ = 0.25f;
         // in the air the board comes up under the feet (m); flipping, the feet also lift clear of it
-        const float OllieTuck = 0.17f, FlipClear = 0.1f;
+        const float OllieTuck = 0.2f, FlipClear = 0.1f;
         // the ball and heel of the foot, ahead of and behind the ankle (× BodyDims.Foot), and half the sole's width
         const float BallX = 0.14f, HeelX = -0.06f, SoleHalf = 0.045f;
 
@@ -216,7 +216,7 @@ namespace FlickCity
         public void Land(float impact, float wobble)
         {
             // the knees give: the harder the landing, the deeper they bend before the legs spring back
-            squashVel = Mathf.Max(squashVel, 0f) + Mathf.Clamp(impact * 1.6f, 3f, 16f);
+            squashVel = Mathf.Max(squashVel, 0f) + Mathf.Clamp(impact * 3.4f, 3f, 16f);
             tuck = Mathf.Min(tuck, 0.04f);
             tuckVel = 0f;
             landTimer = 0f;
@@ -779,7 +779,7 @@ namespace FlickCity
                 float flick = Mathf.Abs(flipAmount) > 1f ? Bump(tf, 0.02f, 0.09f, 0.2f) : 0f;
                 float scoop = Mathf.Abs(shoveAmount) > 1f ? Bump(tf, 0.01f, 0.07f, 0.18f) : 0f;
                 // an impossible wraps round the popping foot, so that one stays on and the other gets well out of the way
-                Vector3 flickOff = new Vector3(kick ? -0.15f : 0.16f, 0.02f, ze * 0.12f) * flick
+                Vector3 flickOff = new Vector3(kick ? -0.13f : 0.14f, -0.02f, ze * 0.22f) * flick
                                    + new Vector3(0f, FlipClear * (wraps ? 2f : 1f), wraps ? ze * 0.1f : 0f) * off;
                 Vector3 popOff = new Vector3(-Mathf.Sign(shoveAmount) * ze * 0.1f, 0f, -ze * 0.04f) * scoop
                                  + Vector3.up * (FlipClear * (wraps ? 0.15f : 0.85f) * off);
@@ -830,7 +830,7 @@ namespace FlickCity
                 pFoot = Vector3.Lerp(pFoot, spot, q) + Vector3.up * (Mathf.Sin(q * Mathf.PI) * 0.1f);
                 pYaw = Mathf.Lerp(pYaw, -55f * zs, q);
                 pGround = q;
-                turn = 0.45f * q;
+                turn = 0.85f * q;
             }
 
             // Pushing: the foot that stays on pivots to point the way you're rolling and takes the weight, bending to
@@ -871,11 +871,13 @@ namespace FlickCity
                 }
                 else
                 {
-                    float q = (t - contactEnd) / PushRecover, e = Ease(q);
-                    Vector3 mid = Vector3.Lerp(pushLift, pHome, 0.3f) + Vector3.up * 0.26f;
-                    foot = (1f - e) * (1f - e) * pushLift + 2f * e * (1f - e) * mid + e * e * pHome;
+                    // the heel kicks up high behind (the knee folding), then the foot swings forward over to the board
+                    float q = (t - contactEnd) / PushRecover, e = Ease(q), r = 1f - e;
+                    Vector3 heelUp = pushLift + Vector3.up * 0.45f - Vector3.forward * (0.06f * zs);
+                    Vector3 over = pHome + Vector3.up * 0.22f;
+                    foot = r * r * r * pushLift + 3f * r * r * e * heelUp + 3f * r * e * e * over + e * e * e * pHome;
                     ground = 1f - Ease(Mathf.Clamp01(q * 1.6f));
-                    pPitch = -36f * (1f - Smooth(0.1f, 0.6f, q));
+                    pPitch = -48f * (1f - Smooth(0.15f, 0.7f, q));
                     down = 1f - e;
                 }
                 lastPusher = foot;
@@ -884,7 +886,7 @@ namespace FlickCity
                 pFoot = foot;
                 pGround = ground;
                 // the pushing foot points the way you're rolling
-                pYaw = Mathf.Lerp(pYaw, -82f * zs, tp);
+                pYaw = Mathf.Lerp(pYaw, -88f * zs, tp);
                 pushCrouch = 0.42f * down;
                 armSwing = Mathf.Sin(Mathf.Clamp01((t - PushReach * 0.6f) / (pushContact + PushRecover * 0.4f)) * Mathf.PI);
             }
@@ -894,11 +896,11 @@ namespace FlickCity
                 float w = Ease(pushW);
                 pFoot = Vector3.Lerp(pFoot, lastPusher, w);
                 pGround = Mathf.Lerp(pGround, pushGround, w);
-                pYaw = Mathf.Lerp(pYaw, -82f * zs, pushTurn * w);
+                pYaw = Mathf.Lerp(pYaw, -88f * zs, pushTurn * w);
                 turn = Mathf.Max(turn, pushTurn * w);
             }
             // the foot that stays on pivots on its ball to point along the board, the way you're rolling
-            float stYawNow = Mathf.Lerp(stYaw, (mongo ? -56f : -64f) * zs, turn);
+            float stYawNow = Mathf.Lerp(stYaw, (mongo ? -72f : -86f) * zs, turn);
             var ball = new Vector3(BallX * dims.Foot, 0f, 0f);
             stFoot += feetRot * (Yaw(stYaw) * ball - Yaw(stYawNow) * ball);
             float frontGround = 0f, backGround = 0f;
@@ -930,13 +932,16 @@ namespace FlickCity
             // the knees go forward over the toes as the rider sinks, so the hips go back over the heels to balance
             float hipX = bodyLean * 0.1f - c * 0.085f - grabBlend * 0.05f + boardShift.x * 0.6f - 0.02f + turn * 0.03f * sideX + sway * 0.01f;
             hips.localPosition = new Vector3(hipX, hipY, hipZ);
-            // pushing (or standing with a foot down) the hips turn toward the way you're rolling
-            float hipYaw = -turn * 38f * zs - slideR * 0.3f + bodyLean * 4f;
+            // Pushing (or standing with a foot down) the hips and shoulders turn right round to face the way you're
+            // rolling. Riding they stay open toward it, about 30° (toward the tail rolling fakie), looking ahead, and
+            // lead into a carve.
+            float open = (1f - turn) * fakieSign;
+            float hipYaw = -turn * 62f * zs - 12f * open - slideR * 0.3f + bodyLean * 4f;
             hips.localRotation = Quaternion.Euler(0f, hipYaw, -bodyLean * 14f + sway * 1.5f);
-            float bend = c * 26f + grabBlend * 28f + 6f;
-            // shoulders a little open toward the nose, and leading into a carve
-            float spineYaw = -turn * 12f * zs + spinTwist * 0.4f + bodyLean * 5f - 3f;
-            float chestYaw = -turn * 8f * zs + spinTwist * 0.6f - slideR * 0.15f + bodyLean * 9f - 5f * (1f - idle);
+            // set up for a pop the rider folds forward over the knees; pushing, leans into it
+            float bend = c * 26f + grabBlend * 28f + 6f + (su + sn) * 14f + pushCrouch * 10f;
+            float spineYaw = -turn * 14f * zs - 8f * open + spinTwist * 0.4f + bodyLean * 5f;
+            float chestYaw = -turn * 12f * zs - 10f * open + spinTwist * 0.6f - slideR * 0.15f + bodyLean * 9f;
             spine.localRotation = Quaternion.Euler(0f, spineYaw, -bend * 0.6f - sway * 1.2f);
             chest.localRotation = Quaternion.Euler(0f, chestYaw, -bend * 0.4f - breath * 1.1f);
             float headYaw = Mathf.Clamp(look_ - hipYaw - spineYaw - chestYaw + spinTwist * 0.6f, -85f, 85f);
@@ -972,18 +977,19 @@ namespace FlickCity
             arms = Mathf.Max(arms, flipping ? 0.62f : 0f, 0.55f * (1f - Smooth(0.1f, 0.55f, landTimer)));
             Vector3 handFt = Vector3.Lerp(relaxF, balF, arms);
             Vector3 handBt = Vector3.Lerp(relaxB, balB, arms);
-            // Setting up an ollie the arms drop and go back behind the hips, loading up. With the jump they open out
-            // wide, one toward the nose and one toward the tail, thrown up a little past the shoulders by the pop, and
-            // stay open about shoulder height for balance until the landing.
+            // Setting up an ollie the rider folds over the knees and the arms hang down in front of them, loading up.
+            // With the jump they swing up high, near the head, and open out wide, one toward the nose and one toward the
+            // tail, staying open about shoulder height for balance until the landing.
             float load = Mathf.Max(su, sn) * (popTimer < 0.6f ? 1f - Smooth(0f, 0.12f, popTimer) : 1f);
-            handFt = Vector3.Lerp(handFt, hips.TransformPoint(new Vector3(-0.08f, -0.08f * dims.K, side + 0.04f)), load * 0.75f);
-            handBt = Vector3.Lerp(handBt, hips.TransformPoint(new Vector3(-0.12f, -0.06f * dims.K, -side - 0.04f)), load * 0.75f);
+            handFt = Vector3.Lerp(handFt, hips.TransformPoint(new Vector3(0.24f, -0.26f * dims.K, side - 0.02f)), load * 0.8f);
+            handBt = Vector3.Lerp(handBt, hips.TransformPoint(new Vector3(0.2f, -0.24f * dims.K, -side + 0.02f)), load * 0.8f);
             openArms = dt <= 0f ? (airborne ? 1f : 0f) : Mathf.MoveTowards(openArms, airborne ? 1f : 0f, dt * (airborne ? 8f : 2.5f));
             if (openArms > 0.001f)
             {
-                float thrown = Bump(popTimer, 0f, 0.1f, 0.4f);
-                Vector3 openF = chest.TransformPoint(new Vector3(0.1f, (0.17f + 0.12f * thrown) * dims.K, 0.68f * dims.K));
-                Vector3 openB = chest.TransformPoint(new Vector3(0.05f, (0.14f + 0.1f * thrown) * dims.K, -0.68f * dims.K));
+                // the pop throws the front arm up and forward toward the nose, the back one out behind and lower
+                float thrown = Bump(popTimer, 0f, 0.08f, 0.28f);
+                Vector3 openF = chest.TransformPoint(new Vector3(0.1f + 0.14f * thrown, (0.17f + 0.22f * thrown) * dims.K, (0.68f - 0.08f * thrown) * dims.K));
+                Vector3 openB = chest.TransformPoint(new Vector3(0.05f - 0.06f * thrown, (0.14f + 0.08f * thrown) * dims.K, -0.68f * dims.K));
                 float o = Ease(openArms);
                 handFt = Vector3.Lerp(handFt, openF, o);
                 handBt = Vector3.Lerp(handBt, openB, o);
@@ -1016,8 +1022,9 @@ namespace FlickCity
             // sweeps back
             Vector3 counter = -rideRight * (bodyLean * 0.1f);
             Vector3 rolling = rideFwd * zs;
-            Vector3 bigSwing = rolling * (armSwing * 0.3f) + rideRight * (armSwing * 0.12f * sideX) + rideUp * (armSwing * 0.08f);
-            Vector3 smallSwing = -rolling * (armSwing * 0.12f) + rideRight * (armSwing * 0.05f * sideX);
+            // (wide, like running: the arms swing out to the sides as well, elbows bent)
+            Vector3 bigSwing = rolling * (armSwing * 0.34f) + rideRight * (armSwing * 0.16f * sideX) + rideUp * (armSwing * 0.12f);
+            Vector3 smallSwing = -rolling * (armSwing * 0.2f) - rideRight * (armSwing * 0.1f * sideX) + rideUp * (armSwing * 0.04f);
             handFt += counter + (pf ? bigSwing : smallSwing);
             handBt += counter + (pf ? smallSwing : bigSwing);
             // the hands drift as the body balances, a little more the faster it goes

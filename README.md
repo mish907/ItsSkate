@@ -70,9 +70,17 @@ so rename it if you like (see `ProjectSetup.cs`).
   approached from. Switch grinds mid-rail for extra combo points.
 - **8 grabs** (indy, melon, tail, nose, mute, method, crail, stalefish),
   **manuals**, and **powerslides** (brake at speed).
-- **Physics**: carving that builds up and can only grip so hard at speed,
-  spins that wind up, sketchy landings when you come down a bit crooked, grind
-  friction that depends on the grind and the surface (metal rails are fast).
+- **Physics**, at real-life scale: real gravity, an ollie gets the wheels
+  about half a metre up (0.6–0.7 s in the air), pushing tops out about
+  23 km/h (hills take you faster), and flip tricks turn over in a third of a
+  second or so. Carving builds up: at full lean the trucks turn the board
+  round a circle of about 2 m, wider the faster you go, as far as the wheels
+  can grip; at walking pace the rider pivots it round instead. Pump a ramp's
+  curve for speed. Spins wind up; a gentle steer in the air doesn't spin you,
+  and when you're not spinning the rider lines the board up for the landing.
+  A board a little off straightens as it lands, a bit more is sketchy (you
+  wobble and lose speed), and only coming down well sideways is a slam. Grind
+  friction depends on the grind and the surface (metal rails are fast).
 - **Graphics**: Unity's **Universal Render Pipeline (URP)** with physically
   based lighting: soft sun shadows in four cascades (sharp right round the
   skater), screen-space ambient occlusion (soft contact shadows in corners,
@@ -108,14 +116,16 @@ so rename it if you like (see `ProjectSetup.cs`).
   ragdoll in bails. Pick one under **Skater → Rider → Person**, with your height
   and stance; "Build your own" brings back the built skater and all its options.
 - **Your own skater**: a modelled person (one smooth skinned body with a face,
-  eyes, hair and clothes) who rides like a real skater: knees bent with the
-  hips back over the heels, front foot angled over the front bolts, shoulders
-  a little open toward the nose, arms loose. Pushes properly: the foot on the
-  board pivots to point the way you're rolling and the knee bends to let the
-  other reach the ground; that foot plants and stays where it touched down
-  while the board rolls away (a long shove from a standstill, a quick dab at
-  speed), comes up onto the ball of the foot, lifts heel first and swings back
-  onto the board, or straight into the next push if you keep pushing. The board
+  eyes, hair and clothes) who rides like a real skater (the posture was
+  compared frame by frame with EA's *Skate 3*): knees bent with the hips back
+  over the heels, front foot angled over the front bolts, hips and shoulders
+  open toward the nose, looking ahead, arms loose. Pushes properly: the body
+  turns to face straight ahead, the foot on the board points along it and the
+  knee bends to let the other reach the ground; that foot plants and stays
+  where it touched down while the board rolls away (a long shove from a
+  standstill, a quick dab at speed), comes up onto the ball of the foot, and
+  the heel kicks up high behind before it swings back onto the board, or
+  straight into the next push if you keep pushing, the arms swinging wide. The board
   speeds up while the foot is on the ground. **You always push with the same
   foot** (the left one for a goofy rider), riding switch and rolling fakie too:
   when that's the foot at the front of the way you're going, you push mongo,
@@ -132,10 +142,10 @@ so rename it if you like (see `ProjectSetup.cs`).
   edge comes up first), a heelflip with the heel off the toe side, a shove-it
   scooped round with the back foot, an impossible wrapped round it; the feet
   come back down to catch the board.
-  **Arms and hands** move like a skater's too: they drop and go back as you
-  set up an ollie, and when you jump they open out wide (one toward the
-  nose, one toward the tail, thrown up past the shoulders by the pop) and
-  stay open in the air until you land. They come out for balance on
+  **Arms and hands** move like a skater's too: setting up an ollie the rider
+  folds deep over the knees with the arms hanging in front of them, and when
+  you jump they open out wide (the pop throws the front one up toward the
+  nose and the back one out behind) and stay open in the air until you land. They come out for balance on
   landings and in manuals and grinds (see-sawing to hold it), lead the
   way round a spin and wheel round to save a sketchy landing. They also hang
   like weights on springs: the body's own motion swings them, so they trail
@@ -198,7 +208,8 @@ From the command line:
 
 | | |
 |---|---|
-| **Left side of the screen** | Steering pad: drag left/right to steer (and spin in the air), drag up to push, drag down to brake. A quick tap also pushes. |
+| **Left side of the screen** | Steering pad: drag left/right to steer, drag up to push, drag down to brake. A quick tap also pushes. In the air, drag hard left/right to spin (a gentle steer doesn't). |
+| Hold push through a ramp's curve | Pump it for speed (how you get up a big ramp) |
 | **Right side of the screen** | Trick stick: put your thumb down, **pull back, then flick**. |
 | Drag down on the steering pad at speed | Powerslide |
 | Hold the stick halfway back / halfway up on the ground | Manual / nose manual |

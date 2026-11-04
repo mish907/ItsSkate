@@ -91,7 +91,8 @@ namespace FlickCity
                 float smooth = target.State == SkaterState.Air ? 0.5f : diff > 120f ? 0.6f : 0.22f;
                 yaw = Mathf.SmoothDampAngle(yaw, want, ref yawVel, smooth);
             }
-            float ySmooth = target.State == SkaterState.Air ? 0.25f : target.State == SkaterState.Bail ? 0.3f : 0.08f;
+            // in the air the camera rises with the rider, so the whole body stays in the frame through a jump
+            float ySmooth = target.State == SkaterState.Air ? 0.08f : target.State == SkaterState.Bail ? 0.3f : 0.08f;
             focusY = Mathf.SmoothDamp(focusY, tp.y, ref focusYVel, ySmooth);
 
             // Landing: the camera dips with the impact and springs back, like a filmer's knees.
@@ -99,7 +100,7 @@ namespace FlickCity
             {
                 if (target.State == SkaterState.Air) fallSpeed = Mathf.Max(0f, (lastY - tp.y) / dt);
                 if (lastState == SkaterState.Air && target.State == SkaterState.Ground)
-                    dipVel -= Mathf.Min(fallSpeed, 10f) * 0.3f;
+                    dipVel -= Mathf.Min(fallSpeed, 8f) * 0.45f;
                 dipVel += (-dip * 160f - dipVel * 16f) * dt;
                 dip += dipVel * dt;
                 lastState = target.State;
@@ -129,7 +130,7 @@ namespace FlickCity
             if (cam != null)
             {
                 float fov = Mathf.Min(v.Fov, VerticalFov(MaxHorizontalFov, cam.aspect));
-                fov += Mathf.Clamp(target.Speed - 6f, 0f, 12f) * 0.5f;
+                fov += Mathf.Clamp(target.Speed - 4.5f, 0f, 12f) * 0.6f;
                 cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, Mathf.Clamp01(dt * 3f));
             }
         }

@@ -13,36 +13,43 @@ namespace FlickCity
     /// </summary>
     public class Skater : MonoBehaviour
     {
+        // Real-life scale: gravity is 9.81, a good ollie gets the wheels about half a metre up, pushing tops out about
+        // 23 km/h, and the trucks can't turn tighter than about 2 m, or harder than the wheels grip.
         [Header("Rolling")]
-        public float pushBoost = 2.2f;
-        public float maxPushSpeed = 8.5f;
-        public float pushInterval = 0.55f;
+        public float pushBoost = 1.9f;       // what a push from a standstill gives, m/s (less the faster you go)
+        public float maxPushSpeed = 6.5f;    // pushing doesn't get you faster than this (hills do)
+        public float pushInterval = 0.7f;
         public float rollFriction = 0.18f;
         public float drag = 0.0035f;
-        public float brakeDecel = 4f;
-        public float turnRateSlow = 140f;
-        public float turnRateFast = 70f;
-        public float maxCarveAccel = 9f;     // how hard the wheels grip sideways, m/s²: fast carves are wide
+        public float brakeDecel = 3f;
+        public float turnRadius = 1.9f;      // the tightest the trucks turn the board at full lean, m
+        public float pivotRate = 70f;        // walking pace and slower, the back foot pivots the board round, deg/s
+        public float maxCarveAccel = 6f;     // how hard the wheels grip sideways, m/s²: fast carves are wide
         public float leanSpeed = 5f;         // how quickly the board rolls onto its edge to turn
-        public float slopeGravity = 11f;
+        public float slopeGravity = 9.81f;
         public float autoCarve = 0.6f;
+        public float pumpAccel = 1.5f;       // holding push through a ramp's curve: pumping it, m/s²
 
         [Header("Powerslides")]
         public float powerslideSpeed = 4f;   // braking faster than this is a powerslide
         public float powerslideDecel = 5.5f;
 
         [Header("Air")]
-        public float airGravity = 19f;
-        public float vertGravity = 15f;
-        public float popSpeed = 6.2f;
+        public float airGravity = 9.81f;
+        public float vertGravity = 9.81f;
+        public float popSpeed = 3.3f;        // a snappy ollie: the wheels go about 0.55 m up, 0.67 s in the air
         public float weakPop = 0.8f;         // a lazy flick pops this much of a snappy one
-        public float spinSpeed = 440f;
+        public float spinSpeed = 330f;       // held through a flat ollie's air that's about a 180; longer airs, more
         public float spinAccel = 1500f;      // spins wind up instead of starting at full speed
-        public float spinWindup = 0.5f;      // share of a spin you take off with if already turning
+        public float spinWindup = 0.5f;      // share of a spin you take off with if already steering hard
+        public float spinDeadzone = 0.55f;   // steering less than this in the air (or carving into a pop) doesn't spin you
+        public float lineUpRate = 140f;      // not spinning, the rider turns the board in line with the way they're going, deg/s
 
         [Header("Grinds and bails")]
         public float wallBailSpeed = 7f;
-        public float maxLandingImpact = 17f;
+        public float maxLandingImpact = 11f; // about a 6 m fall
+        public float cleanLanding = 25f;     // the board this far off the way you're going still lands clean (it straightens)
+        public float sideLanding = 60f;      // ... further than this you can't ride it out
 
         const int SkaterLayer = 2;   // "Ignore Raycast"
         const int WorldMask = ~(1 << SkaterLayer);
@@ -91,6 +98,8 @@ namespace FlickCity
         float speed, pushTimer, lean;
         // a push in progress: once the foot is down the board gains pushLeft more, at pushRate, over pushContact seconds
         float pushClock = 9f, pushContact, pushLeft, pushRate;
+        Vector3 lastGroundNormal = Vector3.up;
+        bool pumping;
         bool pushQueued, switchStance;
         bool manual, noseManual;
         float manualTime;
@@ -326,12 +335,13 @@ namespace FlickCity
             float sp = Mathf.Abs(speed);
             float dirSign = speed < -0.05f ? -1f : 1f;
 
-            // Steering leans the board onto its edge and the trucks turn it. The lean takes a moment
-            // to build, and the wheels only grip so hard, so fast carves are wide.
+            // Steering leans the board onto its edge and the trucks turn it: at full lean round a circle of turnRadius,
+            // so the faster you go the faster it turns, until the wheels can't grip any harder and fast carves get
+            // wide. The lean takes a moment to build. At walking pace and slower the board hardly turns on its trucks,
+            // so the rider pivots it round on the back wheels instead.
             lean = Mathf.MoveTowards(lean, f.Steer.x, leanSpeed * dt);
-            float turn = Mathf.Lerp(turnRateSlow, turnRateFast, Mathf.InverseLerp(2f, 12f, sp))
-                         * (manual ? 0.5f : 1f) * (powersliding ? 0.3f : 1f);
-            turn = Mathf.Min(turn, maxCarveAccel / Mathf.Max(sp, 0.5f) * Mathf.Rad2Deg);
+            float turn = Mathf.Max(sp / turnRadius * Mathf.Rad2Deg, pivotRate * Mathf.Clamp01(1f - sp / 2f));
+            turn = Mathf.Min(turn, maxCarveAccel / Mathf.Max(sp, 0.5f) * Mathf.Rad2Deg) * (manual ? 0.5f : 1f) * (powersliding ? 0.3f : 1f);
             forward = Quaternion.AngleAxis(lean * turn * dt, groundNormal) * forward;
 
             // gravity along the slope, and ramps turning you back downhill like a carve
@@ -356,6 +366,12 @@ namespace FlickCity
                 pushTimer = Mathf.Max(pushInterval, SkaterRig.PushReach + pushContact + 0.1f);
                 rig.Push(pushContact);
             }
+            // Pumping: through a ramp's curve the rider crouches and stands up against it, which gains speed going up
+            // or coming down. It's how you get to the top of a ramp taller than pushing takes you.
+            float curve = Vector3.Angle(lastGroundNormal, n) * Mathf.Deg2Rad / Mathf.Max(sp * dt, 0.002f);
+            lastGroundNormal = n;
+            pumping = wantPush && !manual && !powersliding && curve > 0.1f && groundNormal.y < 0.97f;
+            if (pumping) speed += dirSign * pumpAccel * dt;
             pushClock += dt;
             if (manual || powersliding) pushLeft = 0f;
             if (pushLeft != 0f && pushClock >= SkaterRig.PushReach)
@@ -537,9 +553,8 @@ namespace FlickCity
             takeoffFakie = speed < -0.3f;
             body.linearVelocity = forward * speed + groundNormal * PopHeight(def, power);
             EnterAir(true, true);
-            // already carving hard as you pop: you take off with some spin wound up
-            float steer = controls.Current.Steer.x;
-            if (Mathf.Abs(steer) > 0.15f) spinVel = steer * spinSpeed * spinWindup;
+            // steering hard as you pop: you take off with some spin wound up (a gentle carve doesn't)
+            spinVel = SpinInput(controls.Current.Steer.x) * spinSpeed * spinWindup;
             StartTrick(def, id, nollie, false);
             sfx.Pop();
         }
@@ -641,9 +656,9 @@ namespace FlickCity
             Vector3 v = body.linearVelocity + Vector3.down * ((vertLaunch ? vertGravity : airGravity) * dt);
             body.linearVelocity = v;
 
-            // Spins: steering winds the body round; let go and it settles. The automatic
+            // Spins: steering hard winds the body round; let go and it settles. The automatic
             // quarter-pipe 180 doesn't count as a spin.
-            float spinIn = Mathf.Abs(f.Steer.x) > 0.15f ? f.Steer.x : 0f;
+            float spinIn = SpinInput(f.Steer.x);
             spinVel = Mathf.MoveTowards(spinVel, spinIn * spinSpeed, spinAccel * dt);
             float yaw = spinVel * dt;
             airSpin += yaw;
@@ -652,6 +667,16 @@ namespace FlickCity
                 float a = Mathf.Min(autoSpinLeft, autoSpinRate * dt);
                 autoSpinLeft -= a;
                 yaw += a * autoSpinDir;
+            }
+            // Not spinning, the rider turns the board in line with the way they're going (or straight fakie), the way
+            // a skater straightens up for the landing, so a pop out of a carve, or the end of a spin, comes down straight.
+            Vector3 hvel = new Vector3(v.x, 0f, v.z);
+            if (spinIn == 0f && Mathf.Abs(spinVel) < 60f && autoSpinLeft <= 0f && !vertLaunch && hvel.sqrMagnitude > 1f)
+            {
+                Vector3 flat = Vector3.ProjectOnPlane(airForward, airUp);
+                float off = Vector3.SignedAngle(Vector3.ProjectOnPlane(hvel, airUp), flat, airUp);
+                if (Mathf.Abs(off) > 90f) off -= Mathf.Sign(off) * 180f;
+                yaw -= Mathf.Clamp(off, -lineUpRate * dt, lineUpRate * dt);
             }
             airForward = Quaternion.AngleAxis(yaw, airUp) * airForward;
 
@@ -690,6 +715,11 @@ namespace FlickCity
             if (landGrace <= 0f) TryLand(v, dt);
         }
 
+        // Steering in the air (or into a pop) spins you only past spinDeadzone, and then at full spinSpeed: a skater
+        // either throws a spin or doesn't, and half a spin would land sideways. How long you hold it is how far round
+        // you go. A gentle carve doesn't spin you, and the rider lines the landing up instead.
+        float SpinInput(float steer) => Mathf.Abs(steer) <= spinDeadzone ? 0f : Mathf.Sign(steer);
+
         void TryLand(Vector3 v, float dt)
         {
             if (vertLaunch && v.y > 0f) return;   // still going up the wall
@@ -718,17 +748,17 @@ namespace FlickCity
             float wobble = trickActive ? 0.5f : 0f;   // caught the board just in time
             if (vm > 1.2f)
             {
-                // The wheels roll where you're going. Land a little off and it's sketchy (you
-                // scrub speed and wobble); too far off and you're down.
+                // The wheels roll where you're going, so a board a little off straightens as it lands. Further off
+                // it's sketchy (you scrub speed and wobble); too far and you can't ride it out.
                 float ang = Vector3.SignedAngle(fwd, vt, n);
                 float off = Mathf.Min(Mathf.Abs(ang), 180f - Mathf.Abs(ang));
-                if (off > 50f) { Bail("Landed sideways"); return; }
+                if (off > sideLanding) { Bail("Landed sideways"); return; }
                 if (Mathf.Abs(ang) <= 90f) { forward = vt / vm; speed = vm; }
                 else { forward = -vt / vm; speed = -vm; }
-                if (off > 18f)
+                if (off > cleanLanding)
                 {
-                    speed *= Mathf.Lerp(0.9f, 0.7f, Mathf.InverseLerp(18f, 50f, off));
-                    wobble = Mathf.InverseLerp(10f, 50f, off) * Mathf.Sign(ang);
+                    speed *= Mathf.Lerp(0.9f, 0.7f, Mathf.InverseLerp(cleanLanding, sideLanding, off));
+                    wobble = Mathf.InverseLerp(cleanLanding - 10f, sideLanding, off) * Mathf.Sign(ang);
                 }
             }
             else
@@ -1064,8 +1094,8 @@ namespace FlickCity
                 case SkaterState.Ground:
                 {
                     bool windup = f.FlickActive && f.Flick.magnitude > 0.6f && Mathf.Abs(f.Flick.y) > 0.5f && !manual;
-                    rs.Crouch = windup ? 0.75f : manual ? 0.2f : powersliding ? 0.55f : f.Brake ? 0.3f
-                        : 0.16f + Mathf.Clamp01(Mathf.Abs(speed) / 12f) * 0.22f;
+                    rs.Crouch = windup ? 0.92f : manual ? 0.2f : powersliding ? 0.55f : pumping ? 0.5f : f.Brake ? 0.3f
+                        : 0.16f + Mathf.Clamp01(Mathf.Abs(speed) / 8f) * 0.22f;
                     rs.Windup = windup;
                     rs.WindupNollie = windup && f.Flick.y > 0f;
                     rs.Lean = Mathf.Clamp(lean * Mathf.Clamp01(Mathf.Abs(speed) / 4f), -1f, 1f) * (speed < -0.05f ? -1f : 1f);

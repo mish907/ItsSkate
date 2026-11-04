@@ -280,8 +280,9 @@ namespace FlickCity
 
             GUI.Label(new Rect(x0, top, colW, hgt),
                 H + "PHONE" + E + "\n" +
-                "<b>Left side</b>: steering pad. Drag left/right to steer (and spin in the air), up to push, down to brake. " +
-                "Brake fast = <b>powerslide</b>. A quick tap also pushes.\n" +
+                "<b>Left side</b>: steering pad. Drag left/right to steer (hard left/right spins you in the air), up to push, " +
+                "down to brake. Brake fast = <b>powerslide</b>. A quick tap also pushes. Hold push through a ramp's curve to " +
+                "<b>pump</b> it for speed.\n" +
                 "<b>Right side</b>: trick stick. Thumb down, <b>pull back, then flick</b>. A snappy flick pops higher.\n" +
                 "Hold it halfway back / up on the ground = manual / nose manual.\n" +
                 "<b>SWITCH</b> (top right): turn round and ride with the other foot forward. Rolling fakie, it turns " +

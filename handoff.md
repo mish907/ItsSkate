@@ -1,6 +1,6 @@
 # Flick City handoff
 
-Written 2026-10-29, updated 2026-11-03. Everything is on the branch
+Written 2026-10-29, updated 2026-11-04. Everything is on the branch
 `realism-update` (made from `main` at `c28dff5`, no remote), not merged into
 `main` yet. The commits on it, oldest first: "Switch to URP and make the
 skater look and ride more realistically", "Give the game a Skate 3 style look"
@@ -8,8 +8,9 @@ skater look and ride more realistically", "Give the game a Skate 3 style look"
 the menu), **version 0.7** (`66920ec`: a forgiving trick stick, the fakie
 push, the trick list), **version 0.8** (`157f0f8`: tricks as shove-it +
 flip, and a switch button), **version 0.9** (`47bd295`: the legs: pushing,
-ollies and flips, and the same pushing foot in every stance) and **version
-0.10** (the arms and hands). Each version commit includes the version bump in
+ollies and flips, and the same pushing foot in every stance), **version 0.10**
+(`70fa3c3`: the arms and hands) and **version 0.11** (real-life scale physics,
+no crashes from small turns, the posture compared with Skate 3). Each version commit includes the version bump in
 `ProjectSettings/ProjectSettings.asset`. The editor's own URP changes to
 `ProjectSettings/GraphicsSettings.asset` (linear light intensity and colour
 temperature), `QualitySettings.asset` (4x MSAA, no LOD cross-fade) and the new
@@ -24,8 +25,9 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.10 is built**: `Builds/Skate v0.10.apk` (44.5 MB, built
-  2026-11-03; the arms and hands), and `Skate v0.9.apk` (the legs: pushing,
+- **The APK of version 0.11 is built**: `Builds/Skate v0.11.apk` (44.5 MB, built
+  2026-11-04; real-life scale physics and Skate 3's posture), and
+  `Skate v0.10.apk` (the arms and hands), `Skate v0.9.apk` (the legs: pushing,
   ollies and flips, the same pushing foot in every stance), `Skate v0.8.apk`
   (tricks as shove-it + flip, the switch button), `Skate v0.7.apk` and
   `Skate v0.6.apk` are still there. APKs are
@@ -54,16 +56,68 @@ after 0.8, at the user's request.
   or the build overwrites that version's APK.
 - Look for `[Flick City] APK built:` in the log. The size printed there is
   Unity's uncompressed total (hundreds of MB), not the APK file size.
-- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.10`
-  (version code 10; 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
+- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.11`
+  (version code 11; 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
   key, so a new build installs over an older one built on the same PC. A build
   from another PC has to be uninstalled first.
 - Install by copying the APK to the phone and opening it (allow installing
   unknown apps), or over USB with debugging on:
 
   ```bash
-  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.10.apk"
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.11.apk"
   ```
+
+## Version 0.11: real-life scale physics and Skate 3's posture
+
+APK `Builds/Skate v0.11.apk` (built 2026-11-04). The user: "it still not
+look or fill like in real life, all the player movment", and "the crashes even
+under little angel of a turn". Asked to choose, they took **real-life physics
+now** over motion capture (the paid Unity Asset Store mocap pack is
+deprecated; the options left are ActorCore's paid 26-move Skateboard pack in
+FBX, or Mixamo's free clips with their own Adobe login: see "Ideas").
+
+| Area | Files | Summary |
+|---|---|---|
+| The crashes | `Skater/Skater.cs` (`SpinInput`, `spinDeadzone`, `lineUpRate`, `cleanLanding`, `sideLanding`) | **Why a small turn crashed you**: any steer over 0.15 in the air spun the rider (a 0.3 carve held into an ollie wound up to 132°/s, about 75° by the landing, and over 50° was "Landed sideways"). Now a spin is **all or nothing** (`SpinInput`): steering past `spinDeadzone` 0.55 spins you at the full `spinSpeed`, **330°/s** (was 440, and partial steers gave partial spins that landed sideways), so held through a flat ollie's air it comes round about 180°; longer airs, more. Less than that doesn't spin you at all, the take-off wind-up too. Not spinning, the rider **lines the board up** with the way they're going (or fakie) at `lineUpRate` 140°/s, as a skater straightens up for the landing; a spin let go near a 180 comes round to it. Landings: under `cleanLanding` 25° off the board straightens clean (was 18°), up to `sideLanding` 60° it's sketchy (was 50°) |
+| Real scale | `Skater/Skater.cs`, `Skater/TrickBook.cs` | Gravity **9.81** (was 19 in the air, 15 on vert, 11 on slopes). `popSpeed` 3.3: a snappy ollie gets the wheels **0.55 m** up (was 1 m), 0.67 s in the air; the board comes up another 0.17 under the tucked knees. Flip tricks turn over in **80 %** of the time (kickflip 0.34 s, was 0.42) so they fit a real ollie. `maxLandingImpact` 11 m/s (about a 6 m fall, was 17). **Pushing**: `pushBoost` 1.9 m/s, falling off with speed, `maxPushSpeed` 6.5 (23 km/h, was 8.5), `pushInterval` 0.7; braking 3 m/s². **Turning**: at full lean the trucks turn round `turnRadius` 1.9 m, so the turn rate is speed / radius until the wheels' grip (`maxCarveAccel` 6 m/s², was 9) limits it; below 2 m/s the rider pivots it round (`pivotRate` 70°/s). Before, it turned at 140°/s at any slow speed and nearly 1 g at speed |
+| Pumping | `Skater/Skater.cs` (`pumpAccel`, `pumping`, `lastGroundNormal`) | Real speeds don't get you up the 3.1 m vert ramp by pushing (about 2 m), as in real life, so **holding push through a ramp's curve pumps it**: +1.5 m/s² while the ground curves more than 0.1 rad/m, the rider crouched (`Crouch` 0.5). The help screen and README say so |
+| Posture from Skate 3 | `Skater/SkaterRig.cs`, `Skater/Skater.cs`, `Game/SkateCamera.cs` | The user then said it still didn't look right and suggested looking at Skate 3. Frames were grabbed from YouTube footage in the built-in browser (a canvas over the page drawing the video at set times, cropped round the rider; the full-game video `z3a-jw-jHQ4` around 15:00 and 18:20, a 360 flip tutorial `KGNv8TZ0Dto`) and compared with the harness's `compare` script, which shoots the same moments from our game camera and side on. Changed from that: **cruising** with the hips and shoulders open about 30° toward the nose (`open`: hips 12, spine 8, chest 10; toward the tail fakie), they were square to the side; **pushing** facing straight ahead (hips 62, spine 14, chest 12 × `turn`; the standing foot along the board, −86°, mongo −72°; the pushing foot −88°), leaning into it (`pushCrouch` × 10° of bend), the **heel kicking up high behind** after toe-off (a cubic Bézier through 0.45 m up, toes pointing down −48°), the arms swinging **wide like running**; **standing still** facing forward (`turn` 0.85, was 0.45); the **ollie set-up** a deep crouch (`Crouch` 0.92, was 0.75) folded over the knees (+14° bend) with the arms hanging in front of them (they were behind the hips); the **pop** throwing the front arm up and forward toward the nose, the back one out behind and lower (`thrown`, peak 0.08 s, gone by 0.28; the first try threw both straight up in a V for 0.2 s); a longer **flick** toward the nose (0.22, was 0.12); more **tuck** (0.2) and a **deeper landing squat** (3.4 × impact). The **camera** follows the rider up in the air almost at once (`ySmooth` 0.08, was 0.25): the low camera lost the upper body out of the top of the frame on every ollie |
+| Scaled to match | `Skater/SkaterRig.cs`, `Skater/SkateAudio.cs`, `Game/SkateCamera.cs` | Landings are about half as hard now (3.3 m/s from a flat ollie, was 6), so the knees' give is 2.8 × impact (was 1.6), the landing sound `impact / 7` (was 12), the camera's landing dip 0.45 × fall speed (was 0.3). Speed-scaled bits re-scaled for 6.5 m/s: the riding crouch (`/ 8`, was 12), rolling and powerslide sound (`/ 7`, `/ 6`), the camera widening from 4.5 m/s (was 6) |
+
+### Verification that was done
+
+- Compiles; stick tests 60/60.
+- The harness's new `physics` script measures into `log.txt` (Windows build,
+  goofy real person; `AirTest` tracks the wheels' height, the air time and how
+  the board turned; `FreshRun` resets to the spot and pushes first). Measured:
+  pushing from a standstill to 6.4 m/s in 3.5 s (a push started just under
+  the cap reaches 7.2); an ollie 0.53 m, 0.63 s; a kickflip 0.56 m and a
+  triple kickflip 0.62 m, both landed; at full lean 48°/s at 1.8 m/s and
+  93°/s at 3.2 m/s (a circle about 1.9 m across the radius), 39°/s at 6.5 m/s.
+- **The crash cases.** First run (deadzone 0.45, partial spins): a 0.3 carve
+  held into an ollie landed clean (it used to slam), but a 0.6 carve turned
+  73° and a full steer about 260°, both "Landed sideways". After the
+  all-or-nothing spin: 0.3 lands straight, 0.6 and full steer each land a
+  clean 180 (rolling away fakie), a full carve let go 0.15 s after the pop
+  lines up and lands straight. No bails in the run.
+- The `compare` script after the Skate 3 changes (goofy real person), from
+  our game camera and side on: standing (facing forward, the pushing foot
+  down), a push from standing and one rolling (facing straight ahead, arms
+  swinging out, the foot behind on its toes at 0.32 s), cruising, the set-up
+  (deep, folded forward), the ollie (front arm up toward the nose and the back
+  one out behind at the pop, open at shoulder height in the air, knees tucked,
+  squat on landing) and a kickflip. First run: the camera lost the upper body
+  out of the top of the frame in every jump, and the arms went up in a V for
+  0.2 s; both fixed and shot again.
+
+### Not verified yet
+
+- On the phone, all of it, especially the feel of the new turning, the
+  lower, quicker jumps and where the spin deadzone sits on the steering pad.
+- Pumping (no ramp in the measuring run).
+- The World Spots gaps and stairs were laid out for the old 1 m pop and 8.5 m/s;
+  long gaps (Carlsbad) and the big stair sets may need a run-up from a hill or
+  a longer push. The vert ramp needs pumping now.
 
 ## Version 0.10: the arms and hands
 
@@ -705,10 +759,13 @@ customisable skater and make it more lifelike (not import a scanned model).
 - The screenshot harness needs `Application.runInBackground = true`, and even
   then the player crawled when its window wasn't in front. If a run stalls,
   run it again or split it into parts.
-- The latest copy of the harness (with `-script arms|legs|switch|tricks|body|world|tour`;
+- The latest copy of the harness (with `-script physics|arms|legs|switch|tricks|body|world|tour`;
   `legs` adds views 4, close side on, and 5, behind the tail, and slow-motion
-  `Marks`) is outside the repo, in Claude's temp folder:
-  `C:\Users\Misha\AppData\Local\Temp\claude\M--Git-MyProjects-Skate3\e7acb196-43b0-4347-8337-4977a3b70b68\scratchpad\harness\`
+  `Marks`; `physics` measures into `log.txt` instead of taking pictures;
+  `compare` shoots the Skate 3 comparison moments from the game camera and
+  side on) is
+  outside the repo, in Claude's temp folder:
+  `C:\Users\Misha\AppData\Local\Temp\claude\bd83f02e3b93f209\e7acb196-43b0-4347-8337-4977a3b70b68\scratchpad\harness\`
   (`ShotHarness.cs` goes in `Assets/Game/Scripts/`, `ShotBuild.cs` in
   `Assets/Game/Editor/`, build with `-executeMethod
   FlickCity.EditorTools.ShotBuild.Build -shotsOut <folder>`; `sheet.py`
@@ -719,9 +776,9 @@ customisable skater and make it more lifelike (not import a scanned model).
 
 ## Ideas for next steps
 
-1. Install `Builds/Skate v0.10.apk` on a phone, play it, and work through the "Not
+1. Install `Builds/Skate v0.11.apk` on a phone, play it, and work through the "Not
    verified" lists: the push's feel now that it takes effect when the foot
-   touches down, the new legs and arms, the shove-it + flip moves with a thumb, the switch
+   touches down, the new legs and arms, the real-scale jumps and turning, the shove-it + flip moves with a thumb, the switch
    button, frame rate, the Skater screen on a small screen, touch thresholds,
    timing windows and graphics defaults. Any move that comes out wrong goes
    into `FlickStickTests` as a path first.
@@ -730,7 +787,12 @@ customisable skater and make it more lifelike (not import a scanned model).
    quarter-pipe landings, pumping transitions.
 4. A manual and grind balance meter.
 5. Motion capture for the real people (push, ollie, landing, idle) blended
-   with the IK, and more people.
+   with the IK, and more people. Looked into on 2026-11-04: the Unity Asset
+   Store "Skateboard Mocap Animation Vol 1" is deprecated (not for sale);
+   ActorCore (Reallusion) sells a 26-move flatground Skateboard pack (push,
+   ollie, kickflips) exportable as FBX; Mixamo has free clips but needs the
+   user's Adobe login and has few skate moves. The user would buy or download
+   them; the code-written animation is what's left otherwise.
 6. Visuals:
    - Normal maps, or derivative bump, in `FlickWorld.shader`.
    - Window grids on facades.
