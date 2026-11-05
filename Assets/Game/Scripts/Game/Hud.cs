@@ -100,7 +100,11 @@ namespace FlickCity
             Place(Button.Menu, ref x, y, u * 2.6f, h, gap);
             Place(Button.Reset, ref x, y, u * 2.5f, h, gap);
             Place(Button.Camera, ref x, y, u * 2.1f, h, gap);
-            Place(Button.Switch, ref x, y, u * 2.9f, h, gap);
+            // Switch sits by the trick stick, on the right edge just above where the thumb rests, so it's a short
+            // reach mid-line. (A flick passing over it doesn't press it: buttons only take a touch that starts on them.)
+            float r = controls != null ? controls.StickRadius : Screen.height * 0.1f;
+            float sw = u * 3.1f, sh = u * 1.45f;
+            rects[(int)Button.Switch] = new Rect(safe.xMax - gap * 1.6f - sw, safe.yMax - r * 2.45f - gap - sh, sw, sh);
         }
 
         void Place(Button b, ref float right, float y, float w, float h, float gap)
@@ -297,9 +301,10 @@ namespace FlickCity
                 "down to brake. Brake fast = <b>powerslide</b>. A quick tap also pushes. Hold push through a ramp's curve to " +
                 "<b>pump</b> it for speed.\n" +
                 "<b>Right side</b>: trick stick. Thumb down, <b>pull back, then flick</b>. A snappy flick pops higher.\n" +
-                "Hold it halfway back / up on the ground = manual / nose manual.\n" +
-                "<b>SWITCH</b> (top right): turn round and ride with the other foot forward. Rolling fakie, it turns " +
-                "you to face the way you're going.\n\n" +
+                "Hold it halfway back / up on the ground = manual / nose manual (or land with it held). Flick from " +
+                "there for a trick out of it.\n" +
+                "<b>SWITCH</b> (right, above the stick): turn round and ride with the other foot forward. Rolling " +
+                "fakie, it turns you to face the way you're going.\n\n" +
                 H + "PC (TESTING)" + E + "\n" +
                 "W push · A/D steer · S brake · Alt switch\n" +
                 "Left mouse or arrow keys = trick stick\n" +
@@ -327,14 +332,17 @@ namespace FlickCity
                 help);
             GUI.Label(new Rect(x0 + (colW + gap) * 2f, top, colW, hgt),
                 H + "GRINDS AND SLIDES" + E + "\n" +
-                "Come down on a rail, ledge or curb. Board straight = grind, turned sideways = slide. " +
-                "Hold the stick to pick one (switch any time; long holds count as new tricks):\n" +
-                "<b>Straight</b>: nothing 50-50 · down 5-0 · up Nosegrind · down-right Smith · down-left Feeble · " +
-                "up-right Crooked · up-left Overcrook · right Willy · left Suski\n" +
-                "<b>Sideways</b>: nothing Boardslide (Lipslide if the tail went over) · down Tailslide · up Noseslide · " +
-                "down-left/right Bluntslide · up-left/right Nosebluntslide\n" +
-                "Metal rails are fast, ledges slower, slides slowest.\n" +
-                "Flick to pop off with a trick.",
+                "Jump at a rail, ledge or curb and <b>push the stick</b> in the air: no push, no grind (and come down on a " +
+                "rail without one and you hang up on it). Board straight = grind, sideways = slide. Which way you push " +
+                "picks it (\"toward\" = the rail's side):\n" +
+                "<b>Straight</b>: toward 50-50 · down + toward <b>5-0</b> (tail grind) · up + toward <b>Nosegrind</b> · " +
+                "down Feeble · up Crooked · down + away Smith · up + away Overcrook · away Willy\n" +
+                "<b>Sideways</b>: toward Boardslide (Lipslide if the tail went over) · down + toward Tailslide · " +
+                "up + toward Noseslide · down Bluntslide · up Nosebluntslide\n" +
+                "Hold another way to change it. Flick to pop off with a trick; jump off and leave the stick and you're off.\n\n" +
+                H + "WALL RIDES" + E + "\n" +
+                "Going along a wall, jump and push the stick toward it. Real gravity: you ride up it and back down. " +
+                "Flick to pop off it with a trick.",
                 help);
             GUI.Label(new Rect(x0 + (colW + gap) * 3f, top, colW, hgt),
                 H + "IN THE AIR" + E + "\n" +

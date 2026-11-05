@@ -56,7 +56,8 @@ so rename it if you like (see `ProjectSetup.cs`).
 - **Trick list** (in the menu): every move with a picture of how to do it on
   the trick stick, like a game guide: a ring, a dot where your thumb starts and
   a gold arrow where it goes (or a big dot to hold the stick at). Tabs for flip
-  tricks, nollie and late tricks, grabs, grinds, and slides and manuals.
+  tricks, shove-it + flip, nollie and late tricks, grabs, grinds and wall rides,
+  and slides and manuals.
 - **World Spots**: a second map, one famous spot per block, with the waterfront
   along the north edge:
   - San Francisco: **EMB** (the brick plaza, its steps and the fountain of
@@ -92,13 +93,25 @@ so rename it if you like (see `ProjectSetup.cs`).
   kickflip, late shove-it, late impossible ... (or any full trick).
 - **Spins** (180, 360 ...), with proper names when combined with a flip
   (BS Flip, FS Heelflip, Bigspin, Bigspin Flip).
-- **Grinds and slides** on rails, ledges and curbs, picked by the board's angle
-  and the trick stick: 50-50, 5-0, nosegrind, smith, feeble, crooked,
-  overcrook, willy, suski, boardslide, lipslide, noseslide, tailslide,
+- **Grinds and slides** on rails, ledges and curbs, only when you mean them:
+  jump at it and **push the trick stick** in the air. No push, no grind (you
+  land on a ledge, and coming down on a rail without one you hang up on it);
+  jump off a grind and leave the stick and you're off it. Which way you push,
+  read against the side the rail is on, picks the grind: down and toward the
+  rail is the **5-0 (tail grind)**, up and toward it the **nosegrind**, toward it
+  a 50-50, and feeble, crooked, smith, overcrook and willy the other ways;
+  with the board turned sideways, boardslide, lipslide, tailslide, noseslide,
   bluntslide, nosebluntslide. Frontside/backside comes from the side you
-  approached from. Switch grinds mid-rail for extra combo points.
+  approached from. Hold another way mid-rail to change grind for extra combo
+  points.
+- **Wall rides**: going along a wall, jump and push the stick toward it, and
+  the board goes up onto it. Real gravity: nothing holds you up but your speed,
+  so you ride a curve up the wall and back down, and come off when it's too
+  slow, pointing down or near the ground. Flick to pop off it with a trick.
 - **8 grabs** (indy, melon, tail, nose, mute, method, crail, stalefish),
-  **manuals**, and **powerslides** (brake at speed).
+  **manuals** and nose manuals (hold the stick half way, or land with it held
+  back or up, however far; flick from there for a trick out of it), and
+  **powerslides** (brake at speed).
 - **Physics**, at real-life scale: real gravity, an ollie gets the wheels
   about half a metre up (0.6–0.7 s in the air), pushing tops out about
   23 km/h (hills take you faster), and flip tricks turn over in a third of a
@@ -256,11 +269,14 @@ From the command line:
 | Hold push through a ramp's curve | Pump it for speed (how you get up a big ramp) |
 | **Right side of the screen** | Trick stick: put your thumb down, **pull back, then flick**. |
 | Drag down on the steering pad at speed | Powerslide |
-| Hold the stick halfway back / halfway up on the ground | Manual / nose manual |
+| Hold the stick halfway back / halfway up on the ground | Manual / nose manual (or land with it held back / up); flick from there for a trick |
+| Push the stick in the air at a rail, ledge or curb | Grind or slide (see below) |
+| Push the stick toward a wall in the air | Wall ride |
 | Hold the stick in the air | Grab (see below) |
 | Quick flick out and back in the air | Late trick (see below) |
-| Hold the stick while grinding | Pick the grind or slide (see below) |
-| Top-right buttons | **Menu** (challenges, maps, spots, skater, settings, help), **Reset**, **Cam** (low or high camera), **Switch** (ride with the other foot forward; gold while you are). In a challenge, Reset puts you back at the start if you haven't done anything yet |
+| Hold the stick another way while grinding | Change grind (see below) |
+| **Switch** button (right edge, just above the trick stick) | Ride with the other foot forward; gold while you are |
+| Top-right buttons | **Menu** (challenges, maps, spots, skater, settings, help), **Reset**, **Cam** (low or high camera). In a challenge, Reset puts you back at the start if you haven't done anything yet |
 | In the menu | Tap what you want. Settings: tap to switch. |
 | In the Skater screen | Tap the arrows (or the value) to change something, drag the right side to turn the skater, **Random**, **Done** |
 
@@ -329,12 +345,26 @@ down-left = shove-its, up = impossible. A full move works too.
 **Grabs** (hold the stick in the air): right indy, left melon, down tail,
 up nose, up-right mute, up-left method, down-right crail, down-left stalefish.
 
-**Grinds** (board straight to the rail; hold the stick): nothing 50-50,
-down 5-0, up nosegrind, down-right smith, down-left feeble, up-right crooked,
-up-left overcrook, right willy, left suski.
-**Slides** (board sideways): nothing boardslide (lipslide if the tail went
-over), down tailslide, up noseslide, down-left/right bluntslide,
-up-left/right nosebluntslide.
+**Grinds** (board straight along it; push the stick in the air as you come
+onto it). "Toward" means toward the rail's side: with the rail on your right,
+down then right is the tail grind.
+
+| Push | Grind | Slide (board sideways) |
+|---|---|---|
+| Down, then toward the rail | 5-0 (tail grind) | Tailslide |
+| Up, then toward the rail | Nosegrind | Noseslide |
+| Toward the rail | 50-50 | Boardslide (Lipslide if the tail went over) |
+| Down | Feeble | Bluntslide |
+| Up | Crooked | Nosebluntslide |
+| Down, then away | Smith | Bluntslide |
+| Up, then away | Overcrook | Nosebluntslide |
+| Away | Willy | Boardslide |
+
+Without a push you don't grind: you land on a ledge, and on a rail you hang up
+and fall. Pop off a grind and leave the stick, and you come down beside it.
+
+**Wall ride**: going along a wall (at least 9 km/h), jump and push the stick
+toward it.
 
 Land a flip before it's finished, land sideways, crash into a wall too fast,
 or drop from too high, and you bail. Land a little crooked and it's sketchy:

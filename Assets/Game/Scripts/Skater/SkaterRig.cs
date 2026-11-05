@@ -45,6 +45,7 @@ namespace FlickCity
             public bool Windup;       // set for an ollie: back foot on the tail, front foot in the middle
             public bool WindupNollie; // ... for a nollie: front foot on the nose, back foot in the middle
             public float LandIn;      // in the air: seconds until the wheels come down (about), 9 if nothing's below
+            public bool WallRide;     // the board's on a wall (the whole rig is turned up onto it)
         }
 
         /// <summary>From tapping push to the pushing foot touching down; the board speeds up while it's down.</summary>
@@ -109,7 +110,7 @@ namespace FlickCity
         Transform upperF, foreF, handF, upperB, foreB, handB;
         Vector3 hairRoot, hairRest;
 
-        float crouch, lean, armsOut, grabBlend, look_, spinTwist;
+        float crouch, lean, armsOut, grabBlend, look_, spinTwist, wallBend, manualW;
         int grab;
         bool flipping, nollieFlip;
         float flipAmount, shoveAmount, wrapAmount, flipDuration, flipTime, flickDelay;
@@ -657,7 +658,7 @@ namespace FlickCity
             Vector3 tPivot = Vector3.zero, tShift = Vector3.zero, tOffset = Vector3.zero;
             if (s.Grind >= 0) GrindPose((GrindId)s.Grind, s.NearSide * (Goofy ? -1 : 1), out tR, out tPivot, out tOffset);
             else if (s.Manual == 1) { tR = Quaternion.Euler(-14f, 0f, 0f); tPivot = new Vector3(0f, 0f, -AxleZ); }
-            else if (s.Manual == 2) { tR = Quaternion.Euler(14f, 0f, 0f); tPivot = new Vector3(0f, 0f, AxleZ); }
+            else if (s.Manual == 2) { tR = Quaternion.Euler(16f, 0f, 0f); tPivot = new Vector3(0f, 0f, AxleZ); }
             else if (s.Grab > 0)
             {
                 GrabTweak(s.Grab, out tR, out tShift);
@@ -927,8 +928,12 @@ namespace FlickCity
                          + breath * 0.002f + jitter * 0.35f;
             // Weight a touch over the back foot, more so set up for an ollie (over the front one for a nollie); with a
             // foot off the board, over the one that's on it.
+            // In a manual the weight is right over the truck that's down: back over the tail, or for a nose manual well
+            // forward over the nose, the body tipping that way too, so the two read differently even from behind.
+            int manualWant = s.Manual == 1 ? -1 : s.Manual == 2 ? 1 : 0;
+            manualW = dt <= 0f ? manualWant : Mathf.MoveTowards(manualW, manualWant, dt * 6f);
             float hipZ = Mathf.Clamp(-noseUp * 0.42f, -0.2f, 0.2f) + boardShift.z * 0.5f + turn * 0.08f * (pf ? -1f : 1f) - 0.012f
-                         - su * 0.04f + sn * 0.05f;
+                         - su * 0.04f + sn * 0.05f + manualW * 0.08f;
             // the knees go forward over the toes as the rider sinks, so the hips go back over the heels to balance
             float hipX = bodyLean * 0.1f - c * 0.085f - grabBlend * 0.05f + boardShift.x * 0.6f - 0.02f + turn * 0.03f * sideX + sway * 0.01f;
             hips.localPosition = new Vector3(hipX, hipY, hipZ);
@@ -936,14 +941,24 @@ namespace FlickCity
             // rolling. Riding they stay open toward it, about 30° (toward the tail rolling fakie), looking ahead, and
             // lead into a carve.
             float open = (1f - turn) * fakieSign;
+            // On a wall the board stands nearly upright, so the body would stick straight out from it like a flag: the
+            // legs push out against the wall and the rider bends at the hips and waist back up, nearly upright (forward
+            // over the toes for a frontside wall ride, back over the heels for a backside one).
+            float wallWant = 0f;
+            if (s.WallRide)
+            {
+                Vector3 sky = transform.InverseTransformDirection(Vector3.up);
+                wallWant = Mathf.Atan2(sky.x * st, sky.y) * Mathf.Rad2Deg * 0.85f;
+            }
+            wallBend = Mathf.Lerp(wallBend, wallWant, k);
             float hipYaw = -turn * 62f * zs - 12f * open - slideR * 0.3f + bodyLean * 4f;
-            hips.localRotation = Quaternion.Euler(0f, hipYaw, -bodyLean * 14f + sway * 1.5f);
+            hips.localRotation = Quaternion.Euler(0f, hipYaw, -bodyLean * 14f + sway * 1.5f - wallBend * 0.35f);
             // set up for a pop the rider folds forward over the knees; pushing, leans into it
             float bend = c * 26f + grabBlend * 28f + 6f + (su + sn) * 14f + pushCrouch * 10f;
             float spineYaw = -turn * 14f * zs - 8f * open + spinTwist * 0.4f + bodyLean * 5f;
             float chestYaw = -turn * 12f * zs - 10f * open + spinTwist * 0.6f - slideR * 0.15f + bodyLean * 9f;
-            spine.localRotation = Quaternion.Euler(0f, spineYaw, -bend * 0.6f - sway * 1.2f);
-            chest.localRotation = Quaternion.Euler(0f, chestYaw, -bend * 0.4f - breath * 1.1f);
+            spine.localRotation = Quaternion.Euler(manualW * 9f, spineYaw, -bend * 0.6f - sway * 1.2f - wallBend * 0.35f);
+            chest.localRotation = Quaternion.Euler(manualW * 7f, chestYaw, -bend * 0.4f - breath * 1.1f - wallBend * 0.3f);
             float headYaw = Mathf.Clamp(look_ - hipYaw - spineYaw - chestYaw + spinTwist * 0.6f, -85f, 85f);
             float headPitch = bend * 0.6f;
             if (idle > 0.001f)

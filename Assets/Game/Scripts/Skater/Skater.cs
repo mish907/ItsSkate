@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace FlickCity
 {
-    public enum SkaterState { Ground, Air, Grind, Bail }
+    public enum SkaterState { Ground, Air, Grind, Bail, WallRide }
 
     /// <summary>What happened in one air, reported when it lands clean (for challenges, spot goals and the rival).</summary>
     public struct AirRecord
@@ -26,7 +26,10 @@ namespace FlickCity
     /// <summary>
     /// The skater's physics and state machine: rolling, pushing, carving, powerslides, popping,
     /// flip tricks (and late flips), spins, landing checks, quarter-pipe airs, grinds and slides,
-    /// manuals, grabs and bails.
+    /// wall rides, manuals, grabs and bails.
+    /// Grinds and wall rides happen only when you mean them: the trick stick pushed out in the air, after the pop's
+    /// own flick (toward the wall for a wall ride; for a grind, which way picks it). Coming down onto a rail
+    /// without it, you hang up on it.
     /// The body is a frictionless capsule that floats 0.22 m above the board so it only
     /// touches walls; the board follows the ground with two ray casts (front and back trucks).
     /// </summary>
@@ -70,6 +73,13 @@ namespace FlickCity
         public float cleanLanding = 25f;     // the board this far off the way you're going still lands clean (it straightens)
         public float sideLanding = 60f;      // ... further than this you can't ride it out
 
+        [Header("Wall rides")]
+        public float wallReach = 0.75f;      // how near the board a wall has to be to get onto it, m
+        public float wallMinSpeed = 2.5f;    // going along it at least this fast
+        public float wallOffSpeed = 1.6f;    // slower than this the wheels can't hold it and you come off
+        public float wallTilt = 70f;         // how far the board leans up onto the wall, degrees from flat
+        public float wallKick = 22f;         // meeting it, the rider turns the board this far up it (the speed goes with it)
+
         const int SkaterLayer = 2;   // "Ignore Raycast"
 
         /// <summary>A second skater (the rival or player 2): its bails and falls are its own, not the game's.</summary>
@@ -108,6 +118,7 @@ namespace FlickCity
             {
                 if (State == SkaterState.Ground) return Mathf.Abs(speed);
                 if (State == SkaterState.Grind) return grindSpeed;
+                if (State == SkaterState.WallRide) return wallVel.magnitude;
                 return body != null && !body.isKinematic ? body.linearVelocity.magnitude : 0f;
             }
         }
@@ -143,6 +154,7 @@ namespace FlickCity
         bool pumping;
         bool pushQueued, switchStance;
         bool manual, noseManual;
+        bool landedHolding;   // came down with the stick held back or up: straight into a manual, however far it's held
         float manualTime;
         bool powersliding;
         float slideDir;
@@ -176,8 +188,24 @@ namespace FlickCity
         float railS, grindSpeed, grindCooldown, grindYaw;
         bool grindSideways, grindFakie, grindFS, tailOver;
         int nearSide = 1;
+        float railSide = 1f;   // the side the rail was on as we came onto it: +1 our right, -1 our left
+        Vector3 grindFrom;     // flat, from the rail toward where we came onto it from
         GrindId grind;
         string grindName = "";
+
+        // Meaning to grind or ride a wall: the trick stick pushed out. A pop's own flick doesn't count, so after a pop
+        // the stick has to be let go (or come back to the middle) before pushing it again.
+        bool rideArmed = true;
+        float rideClock, rideIntentAt = -9f;
+        Vector2 rideDir;
+        bool rideNear;   // a rail or wall close enough that the stick is for riding it, not late tricks or grabs
+        bool RideIntent => rideClock - rideIntentAt < 0.2f;
+
+        // wall ride
+        Vector3 wallNormal = Vector3.forward, wallVel;
+        float wallTime, wallCooldown;
+        bool wallFakie;
+        string wallName = "";
 
         // bail
         float bailTimer;
@@ -275,9 +303,12 @@ namespace FlickCity
 
             speed = lean = spinVel = pushLeft = 0f;
             pushClock = 9f;
-            manual = grabbing = trickActive = powersliding = false;
+            manual = grabbing = trickActive = powersliding = landedHolding = false;
             trickPart = firstTrickPart = -1;
             rail = null;
+            rideArmed = true;
+            rideIntentAt = -9f;
+            wallCooldown = 0f;
             stick.Reset();
             State = SkaterState.Ground;
             TravelDirection = forward;
@@ -315,10 +346,14 @@ namespace FlickCity
             }
             if (f.PushPressed) pushQueued = true;
             if (f.Switch) ToggleSwitch();
+            UpdateRideIntent(f, dt);
 
+            stick.HeldPull = manual;
             FlickStick.Result r = stick.Update(f.Flick, f.FlickActive, f.FlickReleased, State == SkaterState.Air, dt);
-            if (r.Fired) TryTrick(r.Trick, r.Nollie, r.Power);
-            else if (r.Upgraded) UpgradeTrick(r.Trick);
+            // in the air by a rail or a wall, the stick is for getting onto it, not for late tricks
+            bool stickFree = !(State == SkaterState.Air && rideNear);
+            if (r.Fired && stickFree) TryTrick(r.Trick, r.Nollie, r.Power);
+            else if (r.Upgraded && stickFree) UpgradeTrick(r.Trick);
             else if (f.DirectTrick >= 0) TryTrick((TrickId)f.DirectTrick, f.NollieKey, 1f);
 
             sinceTrick += dt;
@@ -332,7 +367,9 @@ namespace FlickCity
             UpdateHolds(f);
             score.Tick(dt, State == SkaterState.Ground && !manual && !powersliding);
             UpdateRig(f, dt);
-            sfx.Tick(dt, State == SkaterState.Ground, Mathf.Abs(speed), State == SkaterState.Grind, grindSpeed);
+            bool wall = State == SkaterState.WallRide;
+            sfx.Tick(dt, State == SkaterState.Ground || wall, wall ? wallVel.magnitude : Mathf.Abs(speed), State == SkaterState.Grind,
+                grindSpeed);
 
             if (transform.position.y < -30f)
             {
@@ -345,12 +382,35 @@ namespace FlickCity
         {
             float dt = Time.fixedDeltaTime;
             grindCooldown -= dt;
+            wallCooldown -= dt;
             switch (State)
             {
                 case SkaterState.Ground: GroundStep(dt); break;
                 case SkaterState.Air: AirStep(dt); break;
                 case SkaterState.Grind: GrindStep(dt); break;
+                case SkaterState.WallRide: WallRideStep(dt); break;
             }
+        }
+
+        // The trick stick pushed out (half way or more) counts as meaning to grind or ride a wall, for a moment after
+        // too. Not straight after a pop: its flick is still going, so the stick has to come back first.
+        void UpdateRideIntent(ControlFrame f, float dt)
+        {
+            rideClock += dt;
+            float m = f.FlickActive ? Mathf.Min(1f, f.Flick.magnitude) : 0f;
+            if (m < 0.3f) rideArmed = true;
+            if (rideArmed && m >= 0.5f)
+            {
+                rideIntentAt = rideClock;
+                rideDir = f.Flick / m;
+            }
+        }
+
+        // a pop's flick doesn't count as wanting to grind or ride a wall
+        void Disarm()
+        {
+            rideArmed = false;
+            rideIntentAt = -9f;
         }
 
         // ------------------------------------------------------------------ ground
@@ -364,8 +424,7 @@ namespace FlickCity
             for (int i = -1; i <= 1; i += 2)
             {
                 Vector3 offset = fwd * (0.28f * i);
-                if (Physics.Raycast(p + up * 0.5f + offset, -up, out RaycastHit h, 0.5f + reach, WorldMask,
-                        QueryTriggerInteraction.Ignore) && Vector3.Dot(h.normal, up) > 0.35f)
+                if (GroundRay(p + up * 0.5f + offset, -up, 0.5f + reach, out RaycastHit h) && Vector3.Dot(h.normal, up) > 0.35f)
                 {
                     point += h.point - offset;
                     normal += h.normal;
@@ -376,6 +435,30 @@ namespace FlickCity
             point /= hits;
             normal.Normalize();
             return true;
+        }
+
+        // A ray for the ground that goes past rails and posts: the wheels can't roll along a thin bar.
+        static bool GroundRay(Vector3 from, Vector3 dir, float dist, out RaycastHit hit)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                if (!Physics.Raycast(from, dir, out hit, dist, WorldMask, QueryTriggerInteraction.Ignore)) return false;
+                if (!IsBar(hit.collider)) return true;
+                float past = hit.distance + 0.12f;
+                from += dir * past;
+                dist -= past;
+                if (dist <= 0f) break;
+            }
+            hit = default;
+            return false;
+        }
+
+        // a rail, a post or a pole: a round collider a few centimetres across
+        static bool IsBar(Collider c)
+        {
+            if (!(c is CapsuleCollider cap)) return false;
+            Vector3 s = cap.transform.lossyScale;
+            return cap.radius * Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.z)) < 0.08f;
         }
 
         void GroundStep(float dt)
@@ -523,7 +606,7 @@ namespace FlickCity
 
         void HandleContact(Collision c, bool first)
         {
-            if (State == SkaterState.Bail || State == SkaterState.Grind || c.contactCount == 0) return;
+            if (State == SkaterState.Bail || State == SkaterState.Grind || State == SkaterState.WallRide || c.contactCount == 0) return;
             ContactPoint cp = c.GetContact(0);
             Vector3 n = cp.normal;
             Vector3 mid = body.position + transform.up * 0.9f;
@@ -555,7 +638,9 @@ namespace FlickCity
             {
                 if (n.y > 0.55f)
                 {
-                    if (landGrace <= 0f && Vector3.Dot(body.linearVelocity, n) < 0.5f) Land(cp.point, n);
+                    // coming down onto a rail (not grinding it) you hang up on it; anything else you land on
+                    if (IsBar(c.collider)) { if (Vector3.Dot(body.linearVelocity, n) < 0f) Bail("Hung up on the rail"); }
+                    else if (landGrace <= 0f && Vector3.Dot(body.linearVelocity, n) < 0.5f) Land(cp.point, n);
                     return;
                 }
                 if (first && Mathf.Abs(Vector3.Dot(c.relativeVelocity, n)) > wallBailSpeed) Bail("Slammed into a wall");
@@ -574,6 +659,9 @@ namespace FlickCity
                     break;
                 case SkaterState.Grind:
                     PopFromGrind(def, id, nollie, power);
+                    break;
+                case SkaterState.WallRide:
+                    PopFromWall(def, id, nollie, power);
                     break;
                 case SkaterState.Air:
                     // Late flips: flick again once the board has been caught. Flipping straight
@@ -616,6 +704,7 @@ namespace FlickCity
             takeoffFakie = speed < -0.3f;
             body.linearVelocity = forward * speed + groundNormal * PopHeight(def, power);
             EnterAir(true, true);
+            Disarm();
             // steering hard as you pop: you take off with some spin wound up (a gentle carve doesn't)
             spinVel = SpinInput(controls.Current.Steer.x) * spinSpeed * spinWindup;
             StartTrick(def, id, nollie, false);
@@ -624,7 +713,8 @@ namespace FlickCity
 
         void PopFromGrind(TrickDef def, TrickId id, bool nollie, float power)
         {
-            Vector3 v = railDir * grindSpeed + Vector3.up * (PopHeight(def, power) * 0.9f);
+            // popping off, you jump out to the side you came from, so you come down beside it (not back on it)
+            Vector3 v = railDir * grindSpeed + Vector3.up * (PopHeight(def, power) * 0.9f) + grindFrom * 1.3f;
             bool fakie = grindFakie;
             EndGrind();
             body.linearVelocity = v;
@@ -633,6 +723,7 @@ namespace FlickCity
             EnterAir(true, false);
             StraightenAfterGrind(fakie);
             grindCooldown = 0.3f;
+            Disarm();
             StartTrick(def, id, nollie, false);
             sfx.Pop();
         }
@@ -690,6 +781,7 @@ namespace FlickCity
             if (!popped && State == SkaterState.Ground) takeoffFakie = speed < -0.3f;
             State = SkaterState.Air;
             pushLeft = 0f;
+            rideNear = false;
             landIn = 9f;
             airTime = 0f;
             airSpin = 0f;
@@ -791,7 +883,9 @@ namespace FlickCity
             Vector3 hv = new Vector3(v.x, 0f, v.z);
             if (hv.sqrMagnitude > 4f) TravelDirection = hv.normalized;
 
+            rideNear = RailNear(v) || WallNear(v, f.FlickActive ? f.Flick.x : 0f);
             if (grindCooldown <= 0f && TryStartGrind(v)) return;
+            if (wallCooldown <= 0f && TryStartWallRide(v)) return;
             if (landGrace <= 0f) TryLand(v, dt);
         }
 
@@ -809,8 +903,8 @@ namespace FlickCity
                 Land(gp, n);
                 return;
             }
-            if (v.y < 0f && Physics.Raycast(body.position + Vector3.up * 0.5f, Vector3.down, out RaycastHit h,
-                    0.5f + Mathf.Max(0.15f, -v.y * dt * 1.5f), WorldMask, QueryTriggerInteraction.Ignore) && h.normal.y > 0.3f)
+            if (v.y < 0f && GroundRay(body.position + Vector3.up * 0.5f, Vector3.down, 0.5f + Mathf.Max(0.15f, -v.y * dt * 1.5f),
+                    out RaycastHit h) && h.normal.y > 0.3f)
                 Land(h.point, h.normal);
         }
 
@@ -849,6 +943,9 @@ namespace FlickCity
             speed *= Mathf.Clamp01(1f - 0.012f * impact);
             groundNormal = n;
             State = SkaterState.Ground;
+            // coming down with the stick held back (or up) rolls straight into a manual (nose manual)
+            int held = StickZone(controls.Current);
+            landedHolding = FlickStick.IsBack(held) || FlickStick.IsTop(held);
             trickActive = false;
             rig.EndFlip();
             EndGrab();
@@ -898,7 +995,7 @@ namespace FlickCity
         {
             Vector3 p = body.position;
             GrindRail best = null;
-            float bestRank = float.MaxValue, bestS = 0f;
+            float bestRank = float.MaxValue, bestS = 0f, bestLat = 0f, bestAbove = 0f;
             foreach (GrindRail r in GrindRail.All)
             {
                 Vector3 ab = r.B - r.A;
@@ -925,11 +1022,45 @@ namespace FlickCity
                     bestRank = rank;
                     best = r;
                     bestS = s;
+                    bestLat = lat;
+                    bestAbove = above;
                 }
             }
             if (best == null) return false;
+            if (!RideIntent)
+            {
+                // Not meaning to grind it: a ledge or a curb you just land on, but a rail the board has come down onto
+                // you hang up on.
+                if (best.Kind != "Rail" || bestLat > 0.22f || bestAbove > 0.03f || v.y >= 0f) return false;
+                Bail("Hung up on the rail");
+                return true;
+            }
             StartGrind(best, bestS, v);
             return true;
+        }
+
+        // A rail close by in the air (below, ahead or a little to the side, running the way you're going): the stick
+        // is for grinding it now.
+        bool RailNear(Vector3 v)
+        {
+            Vector3 p = body.position;
+            foreach (GrindRail r in GrindRail.All)
+            {
+                Vector3 ab = r.B - r.A;
+                float len = ab.magnitude;
+                if (len < 0.5f) continue;
+                Vector3 dir = ab / len;
+                float s = Vector3.Dot(p - r.A, dir);
+                if (s < -1f || s > len + 0.5f) continue;
+                Vector3 off = p - (r.A + dir * Mathf.Clamp(s, 0f, len));
+                Vector3 flat = new Vector3(off.x, 0f, off.z);
+                flat -= dir * Vector3.Dot(flat, dir);
+                if (flat.magnitude > 0.8f || off.y < -0.6f || off.y > 1.2f) continue;
+                Vector3 vh = new Vector3(v.x, 0f, v.z), dh = new Vector3(dir.x, 0f, dir.z);
+                if (vh.sqrMagnitude > 0.5f && dh.sqrMagnitude > 0.01f && Vector3.Angle(vh, dh * Mathf.Sign(Vector3.Dot(v, dir))) > 60f) continue;
+                return true;
+            }
+            return false;
         }
 
         void StartGrind(GrindRail r, float s, Vector3 v)
@@ -965,6 +1096,9 @@ namespace FlickCity
                 : side.magnitude > 0.05f ? side.normalized : -transform.right;
             // the rail was on our toe side (rig +X for regular, -X for goofy): we faced it
             grindFS = Vector3.Dot(cameFrom, transform.right) * (Goofy ? -1f : 1f) < 0f;
+            // and on our right or left as we went (the trick stick's toward-the-rail)
+            railSide = Vector3.Dot(-cameFrom, Vector3.Cross(Vector3.up, rdn)) >= 0f ? 1f : -1f;
+            grindFrom = cameFrom;
 
             Vector3 up = Vector3.ProjectOnPlane(Vector3.up, railDir).normalized;
             Quaternion grindRot = Quaternion.LookRotation(Quaternion.AngleAxis(grindYaw, up) * railDir, up);
@@ -974,7 +1108,7 @@ namespace FlickCity
             State = SkaterState.Grind;
             grindStartS = s;
             GrindStarted?.Invoke(r);
-            grind = PickGrind(stick.HoldZone);
+            grind = PickGrind(rideDir);
             grindName = GrindLabel(grind);
             GrindDef gd = GrindBook.Get(grind);
             score.BeginHold(grindName, gd.Points, gd.Rate);
@@ -982,9 +1116,10 @@ namespace FlickCity
             sfx.GrindStart(r.Kind, gd.Slide);
         }
 
-        GrindId PickGrind(int hold)
+        // which grind the stick pushed this way makes (read against the side the rail was on)
+        GrindId PickGrind(Vector2 dir)
         {
-            GrindId g = GrindBook.Pick(grindSideways, hold);
+            GrindId g = GrindBook.Pick(grindSideways, dir, railSide);
             return g == GrindId.Boardslide && tailOver ? GrindId.Lipslide : g;
         }
 
@@ -1067,6 +1202,153 @@ namespace FlickCity
             sfx.GrindStop();
         }
 
+        // ------------------------------------------------------------------ wall rides
+
+        // A wall beside the board on the side the stick points to, close enough that the stick is for riding it.
+        bool WallNear(Vector3 v, float stickX)
+        {
+            Vector3 hv = new Vector3(v.x, 0f, v.z);
+            if (Mathf.Abs(stickX) < 0.35f || hv.sqrMagnitude < 1f) return false;
+            Vector3 side = Vector3.Cross(Vector3.up, hv.normalized) * Mathf.Sign(stickX);
+            return FindWall(body.position + Vector3.up * 0.15f, side, 1.2f, out _);
+        }
+
+        // a wall: a face standing (nearly) upright, not a ramp, the ground or a rail
+        static bool FindWall(Vector3 from, Vector3 dir, float reach, out RaycastHit hit) =>
+            Physics.Raycast(from, dir, out hit, reach, WorldMask, QueryTriggerInteraction.Ignore)
+            && Mathf.Abs(hit.normal.y) < 0.3f && !IsBar(hit.collider);
+
+        static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        // In the air, the stick pushed toward a wall you're going along: onto it.
+        bool TryStartWallRide(Vector3 v)
+        {
+            if (!RideIntent || Mathf.Abs(rideDir.x) < 0.35f || vertLaunch) return false;
+            if (trickActive && TrickProgress < 0.75f) return false;   // still flipping: the board isn't under you yet
+            Vector3 hv = Flat(v);
+            if (hv.magnitude < wallMinSpeed) return false;
+            Vector3 side = Vector3.Cross(Vector3.up, hv.normalized) * Mathf.Sign(rideDir.x);
+            if (!FindWall(body.position + Vector3.up * 0.15f, side, wallReach, out RaycastHit hit)) return false;
+            Vector3 n = Flat(hit.normal).normalized;
+            // the wheels keep the speed along the wall, and lose what went into it; hit nearly head on, not enough's left
+            Vector3 vp = Vector3.ProjectOnPlane(v, n);
+            Vector3 along = Flat(vp);
+            if (along.magnitude < wallMinSpeed || Vector3.Angle(hv, along) > 55f) return false;
+            // something to ride: the wall goes on up above where the board meets it
+            if (!FindWall(hit.point + n * 0.4f + Vector3.up * 0.5f, -n, 0.8f, out _)) return false;
+            StartWallRide(hit.point, n, vp);
+            return true;
+        }
+
+        void StartWallRide(Vector3 point, Vector3 n, Vector3 vp)
+        {
+            EndGrab();
+            AddSpin();
+            trickActive = false;
+            rig.EndFlip();
+
+            // Meeting the wall the rider turns the board up it, so some of the speed along it goes up it (nothing is
+            // gained: the wheels just roll where the board points).
+            float sp = vp.magnitude;
+            Vector3 along = Flat(vp).normalized;
+            float climb = Mathf.Asin(Mathf.Clamp(vp.y / sp, -1f, 1f)) * Mathf.Rad2Deg;
+            climb = Mathf.Clamp(climb + wallKick, -60f, 50f) * Mathf.Deg2Rad;
+            wallVel = (along * Mathf.Cos(climb) + Vector3.up * Mathf.Sin(climb)) * sp;
+            wallNormal = n;
+            wallTime = 0f;
+            // the board's nose pointing back the way you're going: riding it fakie
+            wallFakie = Vector3.Dot(Flat(airForward), along) < 0f;
+            // facing the wall (it's on the toe side) is frontside
+            bool fs = Vector3.Dot(-n, transform.right) * (Goofy ? -1f : 1f) > 0f;
+            wallName = (wallFakie ? "Fakie " : switchStance ? "Switch " : "") + (fs ? "FS " : "BS ") + "Wallride";
+
+            State = SkaterState.WallRide;
+            score.BeginHold(wallName, 150f, 260f);
+            score.Landed();
+            sfx.Land(2f);
+        }
+
+        // Riding the wall. The wheels roll where the board points, and real gravity pulls along the wall: on an upright
+        // wall nothing holds you up but the speed you came in with, so you ride a curve up it and back down. You come
+        // off when it's too slow for the wheels to hold, when it points you down the wall, near the ground, or when the
+        // wall ends.
+        void WallRideStep(float dt)
+        {
+            wallTime += dt;
+            // (far enough to find it from where the board met it, before it's pulled in to the wall)
+            if (!FindWall(body.position + wallNormal * 0.4f + Vector3.up * 0.05f, -wallNormal, 0.4f + wallReach + 0.3f, out RaycastHit hit))
+            {
+                LeaveWall();
+                return;
+            }
+            Vector3 n = wallNormal = Flat(hit.normal).normalized;
+            wallVel = Vector3.ProjectOnPlane(wallVel + Vector3.down * (airGravity * dt), n);
+            float sp = wallVel.magnitude;
+            float loss = (rollFriction + drag * sp * sp) * dt;
+            if (sp > 1e-3f) wallVel *= Mathf.Max(0f, sp - loss) / sp;
+            sp = wallVel.magnitude;
+            Vector3 dir = sp > 1e-3f ? wallVel / sp : Vector3.down;
+            bool low = Physics.Raycast(body.position + n * 0.1f, Vector3.down, 0.3f, WorldMask, QueryTriggerInteraction.Ignore);
+            if (sp < wallOffSpeed || dir.y < -0.8f || low || wallTime > 3f)
+            {
+                LeaveWall();
+                return;
+            }
+
+            // the board leans up onto the wall as it meets it, wheels on the wall, the rider out from it
+            float tilt = wallTilt * Mathf.SmoothStep(0f, 1f, wallTime / 0.12f) * Mathf.Deg2Rad;
+            Vector3 boardUp = Vector3.up * Mathf.Cos(tilt) + n * Mathf.Sin(tilt);
+            // keep the wheels on the wall: correct only straight in or out of it, never up (that would hold you up)
+            body.linearVelocity = wallVel + n * (Vector3.Dot(hit.point - body.position, n) * Mathf.Min(14f, 0.5f / dt));
+            body.MoveRotation(Quaternion.LookRotation(wallFakie ? -dir : dir, boardUp));
+            Vector3 th = Flat(wallVel);
+            if (th.sqrMagnitude > 0.01f) TravelDirection = th.normalized;
+        }
+
+        // Off the wall without popping: a little push away from it, the board coming back level for the landing.
+        void LeaveWall()
+        {
+            Vector3 v = wallVel + wallNormal * 0.6f;
+            FinishWall(v);
+            EnterAir(false, false);
+            LevelOffWall();
+        }
+
+        // Popping off the wall: away from it and up, with whatever trick the flick was.
+        void PopFromWall(TrickDef def, TrickId id, bool nollie, float power)
+        {
+            float h = PopHeight(def, power);
+            FinishWall(wallVel + wallNormal * (h * 0.45f) + Vector3.up * (h * 0.7f));
+            EnterAir(true, false);
+            LevelOffWall();
+            Disarm();
+            StartTrick(def, id, nollie, false);
+            sfx.Pop();
+        }
+
+        void FinishWall(Vector3 v)
+        {
+            bool fakie = wallFakie;
+            EndWallRide();
+            body.linearVelocity = v;
+            groundNormal = Vector3.up;
+            takeoffFakie = fakie;
+            wallCooldown = 0.4f;
+        }
+
+        void LevelOffWall()
+        {
+            airUp = Vector3.Slerp(transform.up, Vector3.up, 0.7f).normalized;
+            Vector3 fw = Flat(transform.forward);
+            airForward = fw.sqrMagnitude > 1e-4f ? fw.normalized : Flat(TravelDirection).normalized;
+            body.MoveRotation(Quaternion.LookRotation(airForward, airUp));
+        }
+
+        void EndWallRide()
+        {
+            if (State == SkaterState.WallRide) score.EndHold();
+        }
+
         // ------------------------------------------------------------------ manuals and grabs
 
         void UpdateHolds(ControlFrame f)
@@ -1077,8 +1359,14 @@ namespace FlickCity
             {
                 case SkaterState.Ground:
                 {
-                    bool tail = (FlickStick.IsBack(hold) && mag < 0.78f) || f.ManualKey == 1;
-                    bool nose = (FlickStick.IsTop(hold) && mag < 0.78f) || f.ManualKey == 2;
+                    // Half way back (up) starts a manual (nose manual); all the way is setting up an ollie. Once in one,
+                    // or landing with the stick held back (up), any amount keeps it, so the thumb can sit on the tail
+                    // ready to flick a trick out of it.
+                    int now = StickZone(f);
+                    bool held = manual || landedHolding;
+                    bool tail = (FlickStick.IsBack(hold) && mag < 0.78f) || f.ManualKey == 1 || (held && FlickStick.IsBack(now));
+                    bool nose = (FlickStick.IsTop(hold) && mag < 0.78f) || f.ManualKey == 2 || (held && FlickStick.IsTop(now));
+                    landedHolding = false;
                     if ((tail || nose) && !powersliding && Mathf.Abs(speed) > 0.8f && groundNormal.y > 0.85f)
                     {
                         bool isNose = nose && !tail;
@@ -1099,8 +1387,11 @@ namespace FlickCity
                 }
                 case SkaterState.Air:
                 {
+                    // Holding the stick grabs, but not by a rail or a wall (that's for getting onto it), and not back or
+                    // up just before landing (that's setting up a manual).
                     int g = f.GrabKey;
-                    if (g == 0 && hold >= 0 && stick.HoldTime > 0.25f) g = GrabBook.FromHold(hold);
+                    bool forManual = (FlickStick.IsBack(hold) || FlickStick.IsTop(hold)) && landIn < 0.35f;
+                    if (g == 0 && hold >= 0 && stick.HoldTime > 0.25f && !rideNear && !forManual) g = GrabBook.FromHold(hold);
                     if (g != 0 && !trickActive && airTime > 0.1f)
                     {
                         string name = GrabBook.Name(g);
@@ -1115,7 +1406,9 @@ namespace FlickCity
                 }
                 case SkaterState.Grind:
                 {
-                    GrindId g = PickGrind(hold);
+                    // held a moment another way, the grind changes; let go and it stays as it is
+                    if (hold < 0) break;
+                    GrindId g = PickGrind(ZoneDir(hold));
                     if (g != grind)
                     {
                         grind = g;
@@ -1130,6 +1423,17 @@ namespace FlickCity
                 }
             }
         }
+
+        // The 8-way zone the trick stick is pushed into right now (FlickStick.N ...), or -1 near the middle.
+        static int StickZone(ControlFrame f)
+        {
+            if (!f.FlickActive || f.Flick.magnitude < 0.3f) return -1;
+            float a = Mathf.Atan2(f.Flick.x, f.Flick.y) * Mathf.Rad2Deg;
+            return Mathf.RoundToInt((a < 0f ? a + 360f : a) / 45f) % 8;
+        }
+
+        static Vector2 ZoneDir(int zone) =>
+            new Vector2(Mathf.Sin(zone * 45f * Mathf.Deg2Rad), Mathf.Cos(zone * 45f * Mathf.Deg2Rad));
 
         void EndManual()
         {
@@ -1227,6 +1531,14 @@ namespace FlickCity
                     rs.Grind = (int)grind;
                     rs.NearSide = nearSide;
                     rs.Fakie = grindFakie;
+                    break;
+                case SkaterState.WallRide:
+                    rs.Crouch = 0.45f;
+                    rs.ArmsOut = 0.9f;
+                    rs.Rolling = true;
+                    rs.WheelSpeed = wallVel.magnitude * (wallFakie ? -1f : 1f);
+                    rs.Fakie = wallFakie;
+                    rs.WallRide = true;
                     break;
             }
             rig.Animate(dt, rs);

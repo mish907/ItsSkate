@@ -20,6 +20,7 @@ namespace FlickCity.EditorTools
         {
             public Vector2 Stick;
             public bool Released;
+            public bool Landed;   // the board came down on this frame: the rest of the path is on the ground
         }
 
         class Path
@@ -78,6 +79,13 @@ namespace FlickCity.EditorTools
                 Frames.Add(new Frame { Stick = at, Released = true });
                 return this;
             }
+
+            /// <summary>The board lands (the thumb stays where it is): from here on it's on the ground.</summary>
+            public Path Landed()
+            {
+                Frames.Add(new Frame { Stick = at, Landed = true });
+                return this;
+            }
         }
 
         static Path P() => new Path();
@@ -88,12 +96,13 @@ namespace FlickCity.EditorTools
             public Path Path;
             public TrickId? Want;   // null: nothing may fire
             public bool Nollie, InAir;
+            public bool Manual;     // the skater is in a manual the whole time (FlickStick.HeldPull)
         }
 
         static readonly List<Case> cases = new List<Case>();
 
-        static void Add(string name, Path p, TrickId? want, bool nollie = false, bool inAir = false) =>
-            cases.Add(new Case { Name = name, Path = p, Want = want, Nollie = nollie, InAir = inAir });
+        static void Add(string name, Path p, TrickId? want, bool nollie = false, bool inAir = false, bool manual = false) =>
+            cases.Add(new Case { Name = name, Path = p, Want = want, Nollie = nollie, InAir = inAir, Manual = manual });
 
         static void Build()
         {
@@ -167,6 +176,15 @@ namespace FlickCity.EditorTools
             Add("manual hold (half back)", P().To(180, 0.45f, 0.1f).Hold(0.8f).Lift(), null);
             Add("thumb rests in the middle", P().To(30, 0.2f, 0.1f).Hold(0.5f).Lift(), null);
             Add("pull back, drift, let go in the air", P().To(180, 1, 0.08f).Arc(180, 160, 1, 1, 0.05f).Hold(0.1f).Lift(), null, inAir: true);
+            Add("held back from the air into a manual, let go", P().To(180, 1, 0.08f).Hold(0.2f).Landed().Hold(0.4f).Lift(), null, inAir: true);
+            Add("manual, thumb resting, let go", P().To(180, 0.42f, 0.1f).Hold(0.8f).Lift(), null, manual: true);
+
+            // ----- out of manuals: the thumb resting on the tail short of the rim is the pull-back -----
+            Add("kickflip out of a manual", P().To(180, 0.42f, 0.1f).Hold(0.4f).To(45, 1, 0.08f).Lift(), TrickId.Kickflip, manual: true);
+            Add("ollie out of a manual", P().To(180, 0.4f, 0.1f).Hold(0.4f).To(0, 1, 0.08f).Lift(), TrickId.Ollie, manual: true);
+            Add("nollie out of a nose manual", P().To(0, 0.4f, 0.1f).Hold(0.4f).To(180, 1, 0.08f).Lift(), TrickId.Ollie, nollie: true, manual: true);
+            Add("bs shove-it out of a manual", P().To(180, 0.42f, 0.1f).Hold(0.3f).Arc(180, 85, 0.42f, 1f, 0.12f).Lift(), TrickId.BSShove, manual: true);
+            Add("held back from the air into a manual, flick", P().To(180, 1, 0.08f).Hold(0.2f).Landed().Hold(0.3f).To(0, 1, 0.07f).Lift(), TrickId.Ollie, inAir: true);
         }
 
         [MenuItem("Flick City/Test Trick Stick", priority = 30)]
@@ -188,14 +206,15 @@ namespace FlickCity.EditorTools
             failed = 0;
             foreach (Case c in cases)
             {
-                var stick = new FlickStick();
+                var stick = new FlickStick { HeldPull = c.Manual };
                 TrickId? got = null;
-                bool nollie = false;
+                bool nollie = false, air = c.InAir;
                 foreach (Frame f in c.Path.Frames)
                 {
+                    if (f.Landed) air = false;
                     FlickStick.Result r = f.Released
-                        ? stick.Update(f.Stick, false, true, c.InAir, Dt)
-                        : stick.Update(f.Stick, true, false, c.InAir, Dt);
+                        ? stick.Update(f.Stick, false, true, air, Dt)
+                        : stick.Update(f.Stick, true, false, air, Dt);
                     if (r.Fired) { got = r.Trick; nollie = r.Nollie; }
                     else if (r.Upgraded) got = r.Trick;
                 }

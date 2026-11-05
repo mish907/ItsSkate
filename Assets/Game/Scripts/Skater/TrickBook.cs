@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace FlickCity
 {
     public enum TrickId
@@ -94,12 +96,12 @@ namespace FlickCity
     }
 
     /// <summary>
-    /// Grinds and slides. Which one you get comes from the board's angle to the rail
-    /// (straight or sideways) and where the trick stick is held:
-    /// straight: none 50-50, down 5-0, up nosegrind, down-right smith, down-left feeble,
-    /// up-right crooked, up-left overcrook, right willy, left suski;
-    /// sideways: none boardslide (lipslide if the tail went over), down tailslide, up noseslide,
-    /// down-left/right bluntslide, up-left/right nosebluntslide.
+    /// Grinds and slides. Which one you get comes from the board's angle to the rail (straight or sideways) and which
+    /// way the trick stick is pushed, read against the side the rail is on: down is the tail, up the nose, and the
+    /// sideways part is toward the rail or away from it. Straight: toward 50-50, down and toward 5-0 (the tail
+    /// grind), up and toward nosegrind, down feeble, up crooked, down and away smith, up and away overcrook, away
+    /// willy. Sideways: toward boardslide (lipslide if the tail went over), down and toward tailslide, up and toward
+    /// noseslide, down bluntslide, up nosebluntslide.
     /// </summary>
     public static class GrindBook
     {
@@ -124,30 +126,33 @@ namespace FlickCity
 
         public static GrindDef Get(GrindId id) => defs[(int)id];
 
-        /// <param name="hold">The trick stick's 8-way hold zone (FlickStick.N ... NW), or -1.</param>
-        public static GrindId Pick(bool sideways, int hold)
+        /// <param name="stick">Which way the trick stick is pushed (screen left/right, up = the nose).</param>
+        /// <param name="railSide">Which side the rail was on as you came onto it: +1 your right, -1 your left.</param>
+        public static GrindId Pick(bool sideways, Vector2 stick, float railSide)
         {
+            // 0 up, 2 toward the rail, 4 down, 6 away from it (eighths of a turn)
+            float a = Mathf.Atan2(stick.x * railSide, stick.y) * Mathf.Rad2Deg;
+            int dir = Mathf.RoundToInt((a < 0f ? a + 360f : a) / 45f) % 8;
             if (sideways)
             {
-                switch (hold)
+                switch (dir)
                 {
-                    case FlickStick.S: return GrindId.Tailslide;
-                    case FlickStick.N: return GrindId.Noseslide;
-                    case FlickStick.SE: case FlickStick.SW: return GrindId.Bluntslide;
-                    case FlickStick.NE: case FlickStick.NW: return GrindId.Nosebluntslide;
+                    case 3: return GrindId.Tailslide;
+                    case 1: return GrindId.Noseslide;
+                    case 4: case 5: return GrindId.Bluntslide;
+                    case 0: case 7: return GrindId.Nosebluntslide;
                     default: return GrindId.Boardslide;
                 }
             }
-            switch (hold)
+            switch (dir)
             {
-                case FlickStick.S: return GrindId.FiveO;
-                case FlickStick.N: return GrindId.Nosegrind;
-                case FlickStick.SE: return GrindId.Smith;
-                case FlickStick.SW: return GrindId.Feeble;
-                case FlickStick.NE: return GrindId.Crooked;
-                case FlickStick.NW: return GrindId.Overcrook;
-                case FlickStick.E: return GrindId.Willy;
-                case FlickStick.W: return GrindId.Suski;
+                case 3: return GrindId.FiveO;
+                case 1: return GrindId.Nosegrind;
+                case 4: return GrindId.Feeble;
+                case 0: return GrindId.Crooked;
+                case 5: return GrindId.Smith;
+                case 7: return GrindId.Overcrook;
+                case 6: return GrindId.Willy;
                 default: return GrindId.FiftyFifty;
             }
         }

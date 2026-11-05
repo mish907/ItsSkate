@@ -168,25 +168,29 @@ namespace FlickCity
             Add(g, "Crail", "Hold down-right", Gesture.HoldAt(DownRight));
             Add(g, "Stalefish", "Hold down-left", Gesture.HoldAt(DownLeft));
 
-            Category r = Cat("GRINDS", "Come down on a rail, ledge or curb with the board straight along it, and hold the " +
-                                       "stick (switch any time). Flick to pop off.");
-            Add(r, "50-50", "Leave the stick", Gesture.None());
-            Add(r, "5-0", "Hold down", Gesture.HoldAt(Down));
-            Add(r, "Nosegrind", "Hold up", Gesture.HoldAt(Up));
-            Add(r, "Smith", "Hold down-right", Gesture.HoldAt(DownRight));
-            Add(r, "Feeble", "Hold down-left", Gesture.HoldAt(DownLeft));
-            Add(r, "Crooked", "Hold up-right", Gesture.HoldAt(UpRight));
-            Add(r, "Overcrook", "Hold up-left", Gesture.HoldAt(UpLeft));
-            Add(r, "Willy", "Hold right", Gesture.HoldAt(Right));
-            Add(r, "Suski", "Hold left", Gesture.HoldAt(Left));
+            // Grinds: pushed in the air as you come onto it, read against the rail's side (drawn here with the rail on
+            // your right): down then toward it, like the user's drawings.
+            Category r = Cat("GRINDS & WALLS", "Jump at a rail, ledge or curb and push the stick in the air (no push, no " +
+                                               "grind). Board straight along it. Drawn with the rail on your right; on your " +
+                                               "left, the other way. Hold another way to change grind.");
+            Add(r, "5-0 (Tail Grind)", "Down, then toward the rail", G().FromCenter().Line(Down, 0.6f).Line(131f, 0.92f));
+            Add(r, "Nosegrind", "Up, then toward the rail", G().FromCenter().Line(Up, 0.6f).Line(49f, 0.92f));
+            Add(r, "50-50", "Toward the rail", G().FromCenter().Line(Right));
+            Add(r, "Feeble", "Down", G().FromCenter().Line(Down));
+            Add(r, "Crooked", "Up", G().FromCenter().Line(Up));
+            Add(r, "Smith", "Down, then away from the rail", G().FromCenter().Line(Down, 0.6f).Line(229f, 0.92f));
+            Add(r, "Overcrook", "Up, then away from the rail", G().FromCenter().Line(Up, 0.6f).Line(311f, 0.92f));
+            Add(r, "Willy", "Away from the rail", G().FromCenter().Line(Left));
+            Add(r, "Wallride", "Going along a wall, jump and push toward it (here on your right)", G().FromCenter().Line(Right));
 
-            Category s = Cat("SLIDES & MANUALS", "Slides: come down on it with the board turned sideways. Manuals: on the " +
-                                                 "ground, hold the stick halfway.");
-            Add(s, "Boardslide", "Leave the stick (Lipslide if the tail went over)", Gesture.None());
-            Add(s, "Tailslide", "Hold down", Gesture.HoldAt(Down));
-            Add(s, "Noseslide", "Hold up", Gesture.HoldAt(Up));
-            Add(s, "Bluntslide", "Hold down-left or down-right", Gesture.HoldAt(DownRight));
-            Add(s, "Nosebluntslide", "Hold up-left or up-right", Gesture.HoldAt(UpRight));
+            Category s = Cat("SLIDES & MANUALS", "Slides: the same, with the board turned sideways across it. Manuals: on " +
+                                                 "the ground, hold the stick halfway, or land with it held; flick from there " +
+                                                 "for a trick out of it.");
+            Add(s, "Boardslide", "Toward the rail (Lipslide if the tail went over)", G().FromCenter().Line(Right));
+            Add(s, "Tailslide", "Down, then toward the rail", G().FromCenter().Line(Down, 0.6f).Line(131f, 0.92f));
+            Add(s, "Noseslide", "Up, then toward the rail", G().FromCenter().Line(Up, 0.6f).Line(49f, 0.92f));
+            Add(s, "Bluntslide", "Down", G().FromCenter().Line(Down));
+            Add(s, "Nosebluntslide", "Up", G().FromCenter().Line(Up));
             Add(s, "Manual", "Hold halfway back", Gesture.HoldAt(Down, 0.42f));
             Add(s, "Nose Manual", "Hold halfway up", Gesture.HoldAt(Up, 0.42f));
 

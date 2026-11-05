@@ -18,6 +18,9 @@ namespace FlickCity
     /// Carrying a move on right after its trick fires upgrades it (shove-it, swing on up = varial; kickflip, keep
     /// sweeping round = double kickflip; ollie, flick straight back down = impossible).
     /// In the air a quick flick out and back, with no pull-back, is a late flip or late shove-it.
+    /// In a manual the thumb rests on the tail (or nose) short of the rim; that counts as the pull-back, so you can
+    /// flick a trick straight out of it (HeldPull). A pull-back held from the air into a landing is for a manual, so
+    /// letting go of it isn't an ollie.
     /// It's forgiving with a thumb on glass (FlickStickTests plays sloppy thumb paths through it): the rim starts at
     /// half the stick's reach so curved swings stay swings; a flick is a straight line, so one that clips the rim on
     /// its way across still counts as a flick; a swing is measured in degrees, so a pull-back that drifts a little
@@ -45,6 +48,12 @@ namespace FlickCity
         public float lateFlickTime = 0.24f; // a late flick has to be out and back this fast
         public float straightness = 0.12f;  // a flick may bow this far off a straight line
 
+        /// <summary>
+        /// Set while the skater holds a manual: the thumb resting on the tail (or the nose) short of the rim is the
+        /// pull-back, so a flick from there pops a trick out of the manual.
+        /// </summary>
+        public bool HeldPull;
+
         const int PathSize = 48;
 
         readonly List<int> seq = new List<int>(16);
@@ -56,6 +65,8 @@ namespace FlickCity
         readonly float[] pathAngle = new float[PathSize];
         int samples;
         bool gesture, needRearm, upgrading, leftRim;
+        bool restPull;      // the move started from a thumb resting short of the rim (a manual) and hasn't reached it yet
+        bool startedInAir;  // ... started in the air: letting go of it after landing isn't an ollie
         float clock, sinceZone, maxMag, gestureStart, leftStartAt, upgradeTimer;
         float startAngle, rimAngle, rimRaw;   // where the move first reached the rim, and how far round it's gone since
         TrickId fired;
@@ -112,9 +123,12 @@ namespace FlickCity
         void Track(Vector2 stick, float mag, bool inAir, float dt, ref Result r)
         {
             sinceZone += dt;
-            if (mag >= outer)
+            int z = ZoneOf(stick);
+            // in a manual, the thumb resting on the tail (or nose) short of the rim: the pull-back, waiting for the flick
+            bool rest = HeldPull && mag >= center && (IsBack(z) || IsTop(z)) && holdZone == z && holdTimer >= 0.1f
+                        && (!gesture || (restPull && seq.Count == 1 && seq[0] == z));
+            if (mag >= outer || (rest && !gesture))
             {
-                int z = ZoneOf(stick);
                 float raw = AngleOf(stick);
                 if (!gesture)
                 {
@@ -127,8 +141,11 @@ namespace FlickCity
                     maxMag = 0f;
                     gestureStart = clock;
                     startAngle = rimAngle = raw;
+                    startedInAir = inAir;
+                    restPull = mag < outer;
                 }
                 else rimAngle += Mathf.DeltaAngle(rimRaw, raw);
+                if (mag >= outer) restPull = false;
                 rimRaw = raw;
                 Record(stick);
                 maxMag = Mathf.Max(maxMag, mag);
@@ -168,7 +185,13 @@ namespace FlickCity
             }
             else if (gesture)
             {
-                leftRim = true;
+                if (rest)
+                {
+                    sinceZone = 0f;
+                    leftStartAt = clock;   // the flick's snap counts from when it leaves the tail
+                }
+                // resting short of the rim isn't leaving it; only the middle is
+                if (!restPull || mag < center) leftRim = true;
                 Record(stick);
             }
             if (mag < outer && gesture && !upgrading)
@@ -280,6 +303,7 @@ namespace FlickCity
         {
             gesture = false;
             needRearm = false;
+            restPull = false;
             upgrading = false;
             leftRim = false;
             seq.Clear();
@@ -486,7 +510,8 @@ namespace FlickCity
                 return true;
             }
             if (!IsBack(s.First)) return false;
-            if (!inAir && maxMag >= fullPull) { trick = TrickId.Ollie; return true; }
+            // (a pull-back held from the air into the landing is for a manual, not an ollie)
+            if (!inAir && !startedInAir && maxMag >= fullPull) { trick = TrickId.Ollie; return true; }
             return false;
         }
 

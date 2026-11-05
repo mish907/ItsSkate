@@ -10,8 +10,10 @@ push, the trick list), **version 0.8** (`157f0f8`: tricks as shove-it +
 flip, and a switch button), **version 0.9** (`47bd295`: the legs: pushing,
 ollies and flips, and the same pushing foot in every stance), **version 0.10**
 (`70fa3c3`: the arms and hands), **version 0.11** (`3890380`: real-life scale physics,
-no crashes from small turns, the posture compared with Skate 3) and **version 0.12** (a real-looking city,
-challenges against the computer or a friend, spot goals; not committed until the user asks). Each version commit includes the version bump in
+no crashes from small turns, the posture compared with Skate 3) and **version 0.12** (`efa531b`: a real-looking city,
+challenges against the computer or a friend, spot goals). **Version 0.13** (wall rides, grinds only when you push
+the stick, tail and nose grinds, manual fixes, the switch button by the stick) is built but not committed yet. Each
+version commit includes the version bump in
 `ProjectSettings/ProjectSettings.asset`. The editor's own URP changes to
 `ProjectSettings/GraphicsSettings.asset` (linear light intensity and colour
 temperature), `QualitySettings.asset` (4x MSAA, no LOD cross-fade) and the new
@@ -26,8 +28,9 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.12 is built**: `Builds/Skate v0.12.apk` (59.6 MB, built
-  2026-11-05; the real-looking city, challenges and spot goals), and `Skate v0.11.apk`
+- **The APK of version 0.13 is built**: `Builds/Skate v0.13.apk` (59.6 MB, built 2026-11-05; wall rides, grinds
+  only when you push the stick, tail and nose grinds, manuals, the switch button by the stick), and `Skate v0.12.apk`
+  (the real-looking city, challenges and spot goals), `Skate v0.11.apk`
   (real-life scale physics and Skate 3's posture),
   `Skate v0.10.apk` (the arms and hands), `Skate v0.9.apk` (the legs: pushing,
   ollies and flips, the same pushing foot in every stance), `Skate v0.8.apk`
@@ -59,16 +62,67 @@ after 0.8, at the user's request.
   or the build overwrites that version's APK.
 - Look for `[Flick City] APK built:` in the log. The size printed there is
   Unity's uncompressed total (hundreds of MB), not the APK file size.
-- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.12`
-  (version code 12; 0.11 was 11, 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
+- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.13`
+  (version code 13; 0.12 was 12, 0.11 was 11, 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
   key, so a new build installs over an older one built on the same PC. A build
   from another PC has to be uninstalled first.
 - Install by copying the APK to the phone and opening it (allow installing
   unknown apps), or over USB with debugging on:
 
   ```bash
-  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.12.apk"
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.13.apk"
   ```
+
+## Version 0.13: wall rides, grinds you mean, manuals
+
+APK `Builds/Skate v0.13.apk` (built 2026-11-05, 12.6 minutes: the first Android build after the Windows harness
+builds re-imports for the platform switch). The user asked for: **wall rides** ("near walls, in the air, push the right controller to the wall side ... real
+physics and gravity"); **tail and nose grinds** (three drawings: down then left = BS tail grind, down then right = FS,
+up then right = nose grind) with grinds only when the stick is moved in the air, and leaving the grind when you jump
+off without moving it; **manuals** ("almost impossible to jump to tricks from manuals, or land to manual", "the nose
+manual shows like a regular manual"); and the **switch button** nearer the trick stick. The drawings were read as
+"push toward the rail's side": for this regular rider a rail on the left is backside, on the right frontside.
+
+| Area | Files | Summary |
+|---|---|---|
+| Ride intent | `Skater/Skater.cs` (`UpdateRideIntent`, `Disarm`, `RideIntent`, `rideNear`) | The trick stick pushed out (≥ 0.5) counts as meaning to grind or wall ride, for 0.2 s after too (`rideDir` keeps the direction). After any pop (`PopFromGround/Grind/Wall`) it's disarmed until the stick is let go or back under 0.3, so the pop's own flick never counts. In the air near a rail (`RailNear`: within 0.8 m sideways, −0.6..1.2 m up, running the way you go) or near a wall the stick points at (`WallNear`, 1.2 m), the stick's flicks don't fire late tricks and holds don't grab |
+| Grinds | `Skater/Skater.cs` (`TryStartGrind`, `StartGrind`, `PickGrind`, `UpdateHolds`), `Skater/TrickBook.cs` (`GrindBook.Pick(sideways, stick, railSide)`) | `TryStartGrind` locks on only with `RideIntent`. Without it a ledge or curb is just landed on; a **Rail** the board comes down onto (≤ 0.22 m sideways, at its top, falling) is a bail, "Hung up on the rail" (also when the body capsule lands on a thin bar, `HandleContact`). `railSide` (+1 right, −1 left of the way you go) comes from `cameFrom`; the pick reads the stick against it in eighths: toward 50-50, down+toward **5-0** (the trick list calls it "5-0 (Tail Grind)"), up+toward Nosegrind, down Feeble, up Crooked, down+away Smith (the School goal still works), up+away Overcrook, away Willy. **Suski has no direction now.** Slides: toward Boardslide/Lipslide, down+toward Tailslide, up+toward Noseslide, down / down+away Bluntslide, up / up+away Nosebluntslide. While grinding, a held zone (0.15 s) changes it; letting go keeps it. **Popping off** a grind adds 1.3 m/s toward the side you came from, so you come down beside it, not back on it. Ground rays skip thin bars (`GroundRay`, `IsBar`: capsule radius < 8 cm), so you can't roll along a rail top |
+| Wall rides | `Skater/Skater.cs` (`SkaterState.WallRide`, `TryStartWallRide`, `StartWallRide`, `WallRideStep`, `LeaveWall`, `PopFromWall`), `Skater/SkaterRig.cs` (`RigState.WallRide`, `wallBend`) | In the air at ≥ `wallMinSpeed` 2.5 m/s with the stick toward a wall face (`FindWall`: |normal.y| < 0.3, not a bar) within `wallReach` 0.75 m, and wall above it too. The part of the speed into the wall is lost; the rider turns the board `wallKick` 22° up the wall (speed kept). On it: real gravity in the wall's plane, rolling resistance and drag, the board pointing where it rolls, tilted `wallTilt` 70° onto the wall, only the into/out-of-wall distance corrected (an earlier version pulled up toward the ray's hit point and held the rider up). Off when slower than `wallOffSpeed` 1.6, pointing more than ~53° down, 0.3 m above the ground, the wall ends, or after 3 s: a 0.6 m/s push off, the board 70 % levelled. A flick pops off (`PopFromWall`: 0.45 × pop away, 0.7 × up, with the trick). Named "FS/BS Wallride" (facing the wall = FS), "Switch"/"Fakie" before it; 150 points + 260/s. The rig bends the body back upright (0.85 of the tilt, over hips, spine and chest) so the legs push out against the wall and the upper body stays up |
+| Manuals | `Skater/FlickStick.cs` (`HeldPull`, `restPull`, `startedInAir`), `Skater/Skater.cs` (`landedHolding`, `StickZone`, air grabs), `Skater/SkaterRig.cs` (`manualW`) | In a manual the thumb resting on the tail (or nose) at 0.3–0.5, short of the rim, starts the gesture as the pull-back (`HeldPull`, set from `manual`), so a flick from there pops a trick (the snap counted from when it leaves the tail). **Landing with the stick held back (up)** at any amount goes straight into a manual (nose manual), and once in one any amount keeps it. A pull-back held from the air into the landing never becomes a let-go ollie (`startedInAir`). In the air, back/up holds don't grab within 0.35 s of landing. **Nose manual pose**: the board was already nose-down, but the body was the same as a manual, so from behind they looked alike; now the hips go 8 cm over the down truck and the spine/chest tip 9°/7° toward it, and the nose manual tilts 16° (manual 14°) |
+| Switch button | `Game/Hud.cs` (`Layout`) | On the right edge just above the trick stick's resting ring (`StickRadius` × 2.45 up from the bottom), 3.1 × 1.45 units |
+| Docs in game | `Game/TrickList.cs`, `Game/Hud.cs` (help) | Tab "GRINDS & WALLS": the grinds drawn like the user's drawings (center, down, then toward the rail, the rail on your right) plus Wallride; slides likewise; manuals' note. Help screen: grinds, wall rides, manuals, where the switch button is |
+| Tests | `Editor/FlickStickTests.cs` | 67/67: seven new for manuals (`manual:` → `HeldPull`, `Landed()` frames switch to the ground): kickflip, ollie, nollie and BS shove-it out of a manual, held back from the air then flick, and two that must not fire |
+
+### Verification that was done
+
+- Compiles; stick tests 67/67.
+- The screenshot harness (`ride` and `wall` scripts; Windows build; test walls, a ledge and a rail made by the
+  script beside Main Street's flatground, the goofy real person), with the log of state, height and combo:
+  - Wall ride on a wall to the right (BS for this goofy rider) and to the left (FS): on at 0.40 m and 5.5 m/s, up
+    to 1.01 m, back down, off at about 0.3 m and landed clean about 0.75 s later; a kickflip popped off it landed;
+    an ollie past the wall without the stick stayed an ollie. The first run found the wall ride ending on its first
+    step (the ray that keeps it on the wall was too short to reach it from 0.6 m) and launching the rider up.
+  - The body on the wall: at first it stuck straight out like a flag. With the bend back up (0.85 of the tilt) the
+    head sits about 0.55 m above the hips on the wall; a run with the bend flipped (a temporary switch, removed) put
+    the head level with or below the hips, a dive, which confirmed the direction. Side on it reads as a wall ride;
+    from the low camera straight behind, the rider leans out from the wall.
+  - Ledge: no stick, landed on top; down+toward "BS 5-0 Grind"; up+toward "BS Nosegrind"; popped off mid-ledge
+    with no stick, came down beside it ("Ollie + BS 5-0 Grind + Ollie").
+  - Rail: no stick "Hung up on the rail"; stick down "BS Feeble Grind".
+  - Manuals: held back from the air into "Ollie + Manual", then an ollie flicked out; half back "Manual", then a
+    kickflip out; half up "Nose Manual", then back to "Manual". Side on and from behind the two now differ (weight
+    and tilt).
+  - The switch pill on the right edge above the trick stick, in touch layout.
+- The APK build (`Version` "0.13" / `VersionCode` 13): no compile or shader errors. (Its log has Unity failing
+  to read the PC's model and BIOS serial through WMI, "Invalid class": the PC's WMI, not the game.)
+
+### Not verified yet
+
+- **On the phone**: whether pushing the stick in the air for grinds feels natural; the 0.2 s grace; whether
+  `rideNear` (no late tricks and grabs by rails and walls) gets in the way; the switch button's place under a thumb.
+- Wall rides on the city's own walls (buildings, cars, the skatepark) and on curved or short walls; switch and
+  fakie wall rides; spins into them.
+- Slides with the new picks, lipslides, grinds on handrails down stairs.
 
 ## Version 0.12: a real-looking city, challenges and spot goals
 
@@ -773,6 +827,9 @@ customisable skater and make it more lifelike (not import a scanned model).
   `ReleaseShape`: letting go finishes a 360 at ≥ 20° past, a 180 at ≥ 45°.
   Re-run `FlickStickTests` after any change.
 - `SkaterRig.TurnTime` and the 0.13 m hop in `Animate` (the switch turn).
+- Wall rides: `Skater.wallReach`, `wallMinSpeed`, `wallOffSpeed`, `wallTilt`, `wallKick`; the rig's `wallWant` share
+  (0.85). Grinds and wall rides: the 0.5 push and 0.2 s grace in `UpdateRideIntent`, `RailNear`'s window, the
+  hang-up window in `TryStartGrind`, the 1.3 m/s sideways pop off a grind. Manuals: `manualW`'s 8 cm and 9°/7°.
 - `GrindBook` table: points, rate and friction per grind; `SurfaceFriction`
   per rail kind.
 - `PostFX` fields: exposure (stops), bloom, contrast and saturation (−100..100),
@@ -851,6 +908,9 @@ customisable skater and make it more lifelike (not import a scanned model).
   FlickCity.EditorTools.ShotBuild.Build -shotsOut <folder>`; `sheet.py`
   makes contact sheets). Temp folders can be cleared, so don't count on it.
   Delete both files and their `.meta`s before committing.
+- **The wall-ride harness** (`-script ride|wall`, plus everything 0.12's had) is in
+  `C:\Users\Misha\AppData\Local\Temp\claude\bd83f02e3b93f209\d1d62142-2b5a-4f66-9881-9f70b2c03c06\scratchpad\harness\`.
+  Its test walls are plain cubes, which show pink in the URP build (no material); that's only the harness.
 - A `Unity` process with no window is Unity Hub's own `unity.exe`, not the
   editor. Whether the project is open shows in `Temp/UnityLockfile`.
 
