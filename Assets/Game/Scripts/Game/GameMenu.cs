@@ -15,7 +15,7 @@ namespace FlickCity
     /// </summary>
     public class GameMenu : MonoBehaviour
     {
-        enum Page { Main, Maps, Spots, Settings, Tricks }
+        enum Page { Main, Maps, Spots, Settings, Tricks, Challenges, Goals, SpotGoals }
 
         struct Item
         {
@@ -36,8 +36,9 @@ namespace FlickCity
         GUIStyle title, item, value, small, cardName, cardHow, note;
         int styledFor = -1;
         int trickCat;
+        string goalSpot = "";
 
-        static readonly string[] PageNames = { "", "MAP", "SPOTS", "SETTINGS", "TRICK LIST" };
+        static readonly string[] PageNames = { "", "MAP", "SPOTS", "SETTINGS", "TRICK LIST", "CHALLENGES", "SPOT GOALS", "SPOT GOALS" };
 
         public void Init(Game g) => game = g;
 
@@ -77,6 +78,8 @@ namespace FlickCity
             {
                 case Page.Main:
                     Add(game.Started ? "RESUME" : "SKATE", null, d => { if (d == 0) game.Resume(); });
+                    Add("CHALLENGES", game.Challenges.Active ? "PLAYING" : null,
+                        d => { if (d == 0) Go(Page.Challenges); });
                     Add("MAP", Game.MapNames[game.Map].ToUpperInvariant(), d =>
                     {
                         if (d == 0) Go(Page.Maps);
@@ -122,6 +125,63 @@ namespace FlickCity
                     }
                     Add("BACK", null, d => { if (d == 0) Go(Page.Main); });
                     break;
+                case Page.Challenges:
+                {
+                    Challenges ch = game.Challenges;
+                    if (ch.Active)
+                        Add("QUIT " + Challenges.ModeNames[(int)ch.Mode], null, d =>
+                        {
+                            if (d != 0) return;
+                            ch.Quit();
+                            game.Resume();
+                        });
+                    Add("GAME OF S.K.A.T.E.", null, d => { if (d == 0) game.StartChallenge(ChallengeMode.Skate); });
+                    Add("1-UP", null, d => { if (d == 0) game.StartChallenge(ChallengeMode.OneUp); });
+                    Add("SCORE ATTACK", Short(game.Spots[game.SpotIndex].Name), d => { if (d == 0) game.StartChallenge(ChallengeMode.ScoreAttack); });
+                    Add("OPPONENT", Challenges.Opponents[ch.Opponent], d =>
+                    {
+                        int n = Challenges.Opponents.Length;
+                        ch.Opponent = (ch.Opponent + (d == 0 ? 1 : d) + n) % n;
+                        Build();
+                    });
+                    Add("SPOT GOALS", game.Goals.DoneCount + " / " + game.Goals.Goals.Count, d => { if (d == 0) Go(Page.Goals); });
+                    Add("BACK", null, d => { if (d == 0) Go(Page.Main); });
+                    break;
+                }
+                case Page.Goals:
+                {
+                    var seen = new HashSet<string>();
+                    foreach (City.Spot sp in game.Spots)
+                    {
+                        int n = 0, done = 0;
+                        foreach (Goal g in game.Goals.Goals)
+                            if (g.Spot == sp.Name)
+                            {
+                                n++;
+                                if (game.Goals.IsDone(g)) done++;
+                            }
+                        if (n == 0 || !seen.Add(sp.Name)) continue;
+                        string spot = sp.Name;
+                        Add(Short(spot), done + " / " + n, d =>
+                        {
+                            if (d != 0) return;
+                            goalSpot = spot;
+                            Go(Page.SpotGoals);
+                        });
+                    }
+                    Add("BACK", null, d => { if (d == 0) Go(Page.Challenges); });
+                    break;
+                }
+                case Page.SpotGoals:
+                {
+                    foreach (Goal g in game.Goals.Goals)
+                        if (g.Spot == goalSpot) Add(g.Text.ToUpperInvariant(), game.Goals.IsDone(g) ? "DONE" : null, d => { });
+                    int index = 0;
+                    for (int i = 0; i < game.Spots.Count; i++) if (game.Spots[i].Name == goalSpot) index = i;
+                    Add("SKATE HERE", null, d => { if (d == 0) game.GoToSpot(index); });
+                    Add("BACK", null, d => { if (d == 0) Go(Page.Goals); });
+                    break;
+                }
                 case Page.Settings:
                     Add("GRAPHICS", game.HighGraphics ? "HIGH" : "LOW", d => { game.ToggleGraphics(); Build(); });
                     Add("CAMERA", game.LowCamera ? "LOW" : "HIGH", d => { game.ToggleCamera(); Build(); });
@@ -134,7 +194,9 @@ namespace FlickCity
 
         void Back()
         {
-            if (page != Page.Main) Go(Page.Main);
+            if (page == Page.SpotGoals) Go(Page.Goals);
+            else if (page == Page.Goals) Go(Page.Challenges);
+            else if (page != Page.Main) Go(Page.Main);
             else if (game.Started) game.Resume();
         }
 
@@ -235,7 +297,8 @@ namespace FlickCity
         {
             Rect safe = Ui.SafeRect();
             float u = Ui.Unit;
-            float w = Mathf.Min(safe.width * (Columns > 1 ? 0.66f : 0.42f), u * (Columns > 1 ? 26f : 15f));
+            bool wide = Columns > 1 || page == Page.SpotGoals;
+            float w = Mathf.Min(safe.width * (wide ? 0.66f : 0.42f), u * (wide ? 26f : 15f));
             return new Rect(safe.x + u * 0.8f, safe.y, w, safe.height);
         }
 
@@ -300,10 +363,11 @@ namespace FlickCity
             var head = new Rect(panel.x + dx, safe.y + u * 0.9f, panel.width, u * 2.2f);
             Ui.Text(head, "FLICK CITY", title, new Color(1f, 1f, 1f, slide));
             Ui.Fill(new Rect(panel.x + dx, head.yMax + u * 0.05f, u * 2.6f, u * 0.13f), Ui.Accent);
-            string sub = page == Page.Main ? Game.MapNames[game.Map].ToUpperInvariant() : PageNames[(int)page];
+            string sub = page == Page.Main ? Game.MapNames[game.Map].ToUpperInvariant()
+                : page == Page.SpotGoals ? Short(goalSpot) : PageNames[(int)page];
             Ui.Text(new Rect(panel.x + dx + u * 2.9f, head.yMax - u * 0.25f, panel.width, u * 0.7f), sub, small, Ui.Accent);
 
-            bool items2 = Columns > 1;
+            bool items2 = Columns > 1 || page == Page.SpotGoals;
             GUIStyle itemStyle = item;
             int keepSize = item.fontSize;
             if (items2) item.fontSize = Mathf.RoundToInt(u * 0.68f);
@@ -321,7 +385,7 @@ namespace FlickCity
                 if (items[i].Value != null)
                 {
                     string v = items[i].Value;
-                    if (page == Page.Settings) v = "‹  " + v + "  ›";
+                    if (page == Page.Settings || (page == Page.Challenges && items[i].Label == "OPPONENT")) v = "‹  " + v + "  ›";
                     Ui.Text(new Rect(r.x, r.y, r.width - u * 0.2f, r.height), v, value, on ? Ui.Accent : new Color(1f, 1f, 1f, 0.55f));
                 }
             }

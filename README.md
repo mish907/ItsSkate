@@ -6,19 +6,48 @@ flick**, physics-based riding, a low board cam with a wide, slightly fisheye
 lens, a sunny city under a cloudy blue sky, a bare HUD with the trick line low
 in the middle, and ragdoll bails. Skate as a real person, in Flick City or in
 **World Spots**, a second map of famous street spots from San Francisco, LA,
-Barcelona, London, the East Coast and Israel. A menu opens the game and pauses
-it.
+Barcelona, London, the East Coast and Israel. The streets look like real ones:
+photo-scanned asphalt, paving, concrete and brick, buildings with window
+facades over shopfronts, trees, street lamps, traffic lights and parked cars.
+Play **challenges** against a computer rival or a friend on the same phone (a
+game of S.K.A.T.E., 1-Up, score attack) and tick off **spot goals**. A menu
+opens the game and pauses it.
 
 Everything is our own (the code, the cities, the code-built skater, the sounds
 generated in code, and the name), except the four real people, who are
 **Microsoft Rocketbox** avatars (MIT licence, see
-`Assets/Game/Resources/Skaters/ROCKETBOX_LICENSE.txt`). No content from EA's
+`Assets/Game/Resources/Skaters/ROCKETBOX_LICENSE.txt`), and the photo surfaces,
+which are **ambientCG** materials (CC0, public domain, see
+`Assets/Game/Resources/Surfaces/AMBIENTCG.txt`). No content from EA's
 *Skate* games or any other game is used. The real-world spots are built from
 memory of their layout, without their artworks. "Flick City" is a working title,
 so rename it if you like (see `ProjectSetup.cs`).
 
 ## What's in it
 
+- **Challenges** (Menu → Challenges), against the **computer** (a rival who is
+  one of the real people, Easy, Medium or Hard) or **2 players** passing the
+  phone:
+  - **Game of S.K.A.T.E.**: one sets a flatground trick, the other has to land
+    the same one (same stance, same spin, same grab, same manual) or take a
+    letter. Miss your own set and the other one sets. No grinds, drops or
+    powerslides, and no trick twice. Spell S.K.A.T.E. and you lose; on the last
+    letter you get two tries. 20 seconds a go.
+  - **1-Up**: one combo each, in turn; beat the last one or take a letter.
+    O.U.T. and you're out. 30 seconds a go.
+  - **Score attack**: two minutes at the spot you're at; beat the rival's
+    score, or your friend's run.
+
+  S.K.A.T.E. and 1-Up are played on a flat stretch of Main Street; whoever is
+  waiting stands to the side and the camera follows whoever is skating. A panel
+  at the top shows both names, the letters and what to do. The computer pushes,
+  pops, spins, grabs and manuals with the same controls you have, copies what
+  you set, and misses more often on Easy and on harder tricks.
+- **Spot goals**: 40 goals at the spots of both maps ("Kickflip down the
+  7-stair", "Boardslide the Hubba", "Ollie the Carlsbad gap", "Bomb the hill at
+  40 km/h", "Manual the whole manual pad", "Bank a 10,000 point combo here").
+  Menu → Challenges → Spot goals lists them by spot (with **Skate here**), the
+  spot's banner says how many you've done, and they're saved on the phone.
 - **Menu**: the title screen when the game starts and the pause menu after
   (**MENU** button, `Esc`, controller Start). Skate / Resume, **Map** (Flick
   City or World Spots), **Spots** (start at any spot on the map), **Trick
@@ -81,6 +110,21 @@ so rename it if you like (see `ProjectSetup.cs`).
   A board a little off straightens as it lands, a bit more is sketchy (you
   wobble and lose speed), and only coming down well sideways is a slam. Grind
   friction depends on the grind and the surface (metal rails are fast).
+- **A real-looking city**: every surface is a photo-scanned material at its real
+  size (sun-bleached cracked asphalt with the road paint on its grain, square
+  sidewalk slabs, smooth skatepark concrete, red brick, granite, marble, Jerusalem
+  stone, weathered planks, bark, brushed metal, corrugated steel, grass, roof
+  tiles), with normal maps and ambient occlusion, and the ground hides its
+  repeats. Office buildings have photo facades (brick and concrete window grids,
+  glass curtain walls) that line up with their floors and corners, over a ground
+  floor of shopfronts (windows, doors, signs, awnings) or a glass lobby, with a
+  cornice, rooftop machinery and old water tanks; plaster and stone buildings
+  have framed windows with sills; houses have windows, shutters, front doors and
+  chimneys. Trees and palms have bark trunks and branches and leaves that let the
+  sun through and sway. The streets have lamp posts with arms over the road,
+  traffic signals and street signs at every corner, stop lines, manhole covers,
+  drains, hydrants, bins, parking meters, newspaper boxes, bus shelters, and
+  parked sedans, hatchbacks, SUVs and vans.
 - **Graphics**: Unity's **Universal Render Pipeline (URP)** with physically
   based lighting: soft sun shadows in four cascades (sharp right round the
   skater), screen-space ambient occlusion (soft contact shadows in corners,
@@ -216,7 +260,7 @@ From the command line:
 | Hold the stick in the air | Grab (see below) |
 | Quick flick out and back in the air | Late trick (see below) |
 | Hold the stick while grinding | Pick the grind or slide (see below) |
-| Top-right buttons | **Menu** (maps, spots, skater, settings, help), **Reset**, **Cam** (low or high camera), **Switch** (ride with the other foot forward; gold while you are) |
+| Top-right buttons | **Menu** (challenges, maps, spots, skater, settings, help), **Reset**, **Cam** (low or high camera), **Switch** (ride with the other foot forward; gold while you are). In a challenge, Reset puts you back at the start if you haven't done anything yet |
 | In the menu | Tap what you want. Settings: tap to switch. |
 | In the Skater screen | Tap the arrows (or the value) to change something, drag the right side to turn the skater, **Random**, **Done** |
 
@@ -300,6 +344,8 @@ you wobble and lose speed.
 
 ```
 Assets/Game/Scripts/Game     Game.cs (starts everything, maps, lighting, graphics settings), Hud.cs, SkateCamera.cs,
+                             Challenges.cs (S.K.A.T.E., 1-Up, score attack: turns, letters, the second skater),
+                             RivalBrain.cs (the computer rival), GoalTracker.cs (spot goals),
                              PostFX.cs (the URP post-processing volume), CustomizeMenu.cs (Skater screen),
                              GameMenu.cs (title and pause menu), Ui.cs (the HUD's and menu's text and boxes)
 Assets/Game/Scripts/Skater   Skater.cs (physics and tricks), SkaterRig.cs (posing body and board),
@@ -311,16 +357,20 @@ Assets/Game/Scripts/Skater   Skater.cs (physics and tricks), SkaterRig.cs (posin
                              ScoreKeeper.cs,
                              Ragdoll.cs, SkateAudio.cs
 Assets/Game/Scripts/Input    RawInput.cs (touch/mouse/keyboard/controller), SkateControls.cs
-Assets/Game/Scripts/World    CityBuilder.cs (Flick City), WorldSpots.cs (the real-world spots), Shapes.cs (ramps, boxes, rails),
-                             GrindRail.cs, Palette.cs (colours, surfaces, detail textures),
+Assets/Game/Scripts/World    CityBuilder.cs (Flick City), WorldSpots.cs (the real-world spots), Shapes.cs (ramps, boxes, rails,
+                             merged detail meshes, facade meshes), Buildings.cs (facades, shopfronts, roofs, houses),
+                             Props.cs (lamps, signals, hydrants, cars ...), Trees.cs (trees, palms, the leaf texture),
+                             Goals.cs (spot goals),
+                             GrindRail.cs, Palette.cs (colours → photo surfaces, facades),
                              Sky.cs (the sky material, its cloud noise, the haze)
-Assets/Game/Shaders          FlickWorld.shader (city surfaces), FlickCharacter.shader (skin, hair,
+Assets/Game/Shaders          FlickWorld.shader (city surfaces), FlickFoliage.shader (leaves), FlickCharacter.shader (skin, hair,
                              cloth and the board's graphics), FlickHuman.shader (the real people),
                              FlickSky.shader (sky and clouds); all URP shaders
 Assets/Game/Resources/Skaters the four real people (Rocketbox: model, 1024² textures, MIT licence)
+Assets/Game/Resources/Surfaces the photo surfaces (ambientCG, CC0): <id>_c colour + smoothness, <id>_n normal, AO, height
 Assets/Game/Settings         the URP pipeline asset and its High/Low renderers (made by ProjectSetup)
 Assets/Game/Editor           ProjectSetup.cs (first-time setup, URP settings, version), BuildTools.cs (APK build),
-                             HumanImport.cs (import settings for the real people)
+                             HumanImport.cs (import settings for the real people), SurfaceImport.cs (the photo surfaces)
 ```
 
 Tuning values (push speed, gravity, pop height, spin speed ...) are at the top

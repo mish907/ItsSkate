@@ -22,13 +22,14 @@ namespace FlickCity.EditorTools
         public const string ProductName = "Flick City";
         public const string AppId = "com.misha.flickcity";
         /// <summary>The version players see (and the APK is named after); raise VersionCode with it so phones install it over the last one.</summary>
-        public const string Version = "0.11";
-        public const int VersionCode = 11;
+        public const string Version = "0.12";
+        public const int VersionCode = 12;
         const string ResourcesDir = "Assets/Game/Resources";
         const string BaseMatPath = ResourcesDir + "/FlickCity_Base.mat";
         const string SkyMatPath = ResourcesDir + "/FlickCity_Sky.mat";
         const string CharacterMatPath = ResourcesDir + "/FlickCity_Character.mat";
         const string HumanMatPath = ResourcesDir + "/FlickCity_Human.mat";
+        const string FoliageMatPath = ResourcesDir + "/FlickCity_Foliage.mat";
         const string SettingsDir = "Assets/Game/Settings";
         const string PipelinePath = SettingsDir + "/FlickCity_URP.asset";
         const string HighRendererPath = SettingsDir + "/FlickCity_URP_High.asset";
@@ -96,6 +97,10 @@ namespace FlickCity.EditorTools
             Shader human = Shader.Find("FlickCity/Human");
             if (human != null && AssetDatabase.LoadAssetAtPath<Material>(HumanMatPath) == null)
                 AssetDatabase.CreateAsset(new Material(human) { name = "FlickCity_Human" }, HumanMatPath);
+            // the trees' leaves (Trees.cs makes the leaf texture at runtime)
+            Shader foliage = Shader.Find("FlickCity/Foliage");
+            if (foliage != null && AssetDatabase.LoadAssetAtPath<Material>(FoliageMatPath) == null)
+                AssetDatabase.CreateAsset(new Material(foliage) { name = "FlickCity_Foliage" }, FoliageMatPath);
             // the cloudy sky (Sky.cs sets its colours, sun and clouds at runtime)
             Shader skyShader = Shader.Find("FlickCity/Sky");
             var skyMat = AssetDatabase.LoadAssetAtPath<Material>(SkyMatPath);

@@ -1,8 +1,27 @@
+using System;
 using UnityEngine;
 
 namespace FlickCity
 {
     public enum SkaterState { Ground, Air, Grind, Bail }
+
+    /// <summary>What happened in one air, reported when it lands clean (for challenges, spot goals and the rival).</summary>
+    public struct AirRecord
+    {
+        public bool HasTrick, HasLate;
+        public TrickId Trick, Late;
+        public bool Nollie;          // the trick stick's nollie flick (the other end popped)
+        public bool Fakie, Switch;   // rolling backward / riding switch at take-off
+        public int SpinDeg;          // the body spin rounded to 180s (0 none)
+        public bool SpinFS;
+        public int Grab;             // the last grab held (GrabBook kind, 0 none)
+        public bool Popped;          // an ollie or trick, not just rolling off something
+        public Vector3 Takeoff, Landing;
+        public float Peak;           // highest the board got above where it took off, m
+        public float Drop => Takeoff.y - Landing.y;
+        public float Distance => new Vector2(Landing.x - Takeoff.x, Landing.z - Takeoff.z).magnitude;
+        public string Name;          // the first trick as the combo names it ("Nollie Kickflip", "BS Flip")
+    }
 
     /// <summary>
     /// The skater's physics and state machine: rolling, pushing, carving, powerslides, popping,
@@ -52,6 +71,28 @@ namespace FlickCity
         public float sideLanding = 60f;      // ... further than this you can't ride it out
 
         const int SkaterLayer = 2;   // "Ignore Raycast"
+
+        /// <summary>A second skater (the rival or player 2): its bails and falls are its own, not the game's.</summary>
+        public bool Npc { get; set; }
+
+        public event Action<AirRecord> AirLanded;
+        public event Action<string> Bailed;
+        public event Action<GrindRail> GrindStarted;
+        /// <summary>The rail, the grind's name, and how far along it you went (m).</summary>
+        public event Action<GrindRail, string, float> GrindEnded;
+        /// <summary>A manual (or nose manual) held long enough to count: seconds, and where it started and ended.</summary>
+        public event Action<float, Vector3, Vector3> ManualEnded;
+
+        public bool InManual => manual;
+        /// <summary>How far the body has spun in this air, degrees (signed).</summary>
+        public float AirSpin => airSpin;
+        public float AirTime => State == SkaterState.Air ? airTime : 0f;
+        public Vector3 Velocity => body != null ? body.linearVelocity : Vector3.zero;
+        public ScoreKeeper Score => score;
+
+        AirRecord rec;
+        float grindStartS;
+        Vector3 manualStart;
         const int WorldMask = ~(1 << SkaterLayer);
 
         public SkaterState State { get; private set; }
@@ -192,6 +233,18 @@ namespace FlickCity
 
         public void SetShowroom(int mode) => Showroom = Mathf.Clamp(mode, 1, 2);
 
+        /// <summary>
+        /// Rolling straight off at a speed (negative rolls fakie), as if from a run-up: the computer rival uses it to
+        /// roll in fakie, which you can't push into from a standstill.
+        /// </summary>
+        public void Launch(float spd)
+        {
+            if (State != SkaterState.Ground) return;
+            speed = spd;
+            body.linearVelocity = forward * speed;
+            TravelDirection = speed < -0.05f ? -forward : forward;
+        }
+
         public void ExitShowroom()
         {
             Showroom = 0;
@@ -281,7 +334,11 @@ namespace FlickCity
             UpdateRig(f, dt);
             sfx.Tick(dt, State == SkaterState.Ground, Mathf.Abs(speed), State == SkaterState.Grind, grindSpeed);
 
-            if (transform.position.y < -30f) game.RespawnAtSpot();
+            if (transform.position.y < -30f)
+            {
+                if (Npc) Respawn(safePos, safeYaw);
+                else game.RespawnAtSpot();
+            }
         }
 
         void FixedUpdate()
@@ -537,7 +594,13 @@ namespace FlickCity
             trickActive = def.Duration > 0f;
             trickTime = sinceTrick;
             score.ReplacePart(trickPart, trickPrefix + def.Name, def.Points * trickBonus);
-            if (trickPart == firstTrickPart) firstTrick = id;
+            if (trickPart == firstTrickPart)
+            {
+                firstTrick = id;
+                rec.Trick = id;
+                rec.Name = trickPrefix + def.Name;
+            }
+            else if (rec.HasLate) rec.Late = id;
             rig.UpgradeFlip(def.Flip, def.Shove, def.Wrap, def.Duration, sinceTrick);
         }
 
@@ -596,6 +659,18 @@ namespace FlickCity
                 trickBonus = otherFoot && !leading ? 1.5f : otherFoot || leading ? 1.25f : 1f;
             }
             trickPart = score.Add(trickPrefix + def.Name, def.Points * trickBonus);
+            if (late)
+            {
+                rec.HasLate = true;
+                rec.Late = id;
+            }
+            else if (!rec.HasTrick)
+            {
+                rec.HasTrick = true;
+                rec.Trick = id;
+                rec.Nollie = nollie;
+                rec.Name = trickPrefix + def.Name;
+            }
             if (airTricks == 1)
             {
                 firstTrick = id;
@@ -627,6 +702,10 @@ namespace FlickCity
             airUp = transform.up;
             airForward = transform.forward;
             takeoffNormal = groundNormal;
+            rec = new AirRecord
+            {
+                Fakie = takeoffFakie, Switch = switchStance, Popped = popped, Takeoff = body.position, Name = "",
+            };
 
             Vector3 v = body.linearVelocity;
             vertLaunch = allowVert && groundNormal.y < 0.45f && v.y > 1f;
@@ -649,6 +728,7 @@ namespace FlickCity
         void AirStep(float dt)
         {
             airTime += dt;
+            rec.Peak = Mathf.Max(rec.Peak, body.position.y - rec.Takeoff.y);
             landGrace -= dt;
             pushQueued = false;
             ControlFrame f = controls.Current;
@@ -784,6 +864,9 @@ namespace FlickCity
             body.linearVelocity = forward * speed;
             body.MoveRotation(Quaternion.LookRotation(forward, n));
             TravelDirection = speed < -0.05f ? -forward : forward;
+
+            rec.Landing = gp;
+            AirLanded?.Invoke(rec);
         }
 
         void AddSpin()
@@ -794,11 +877,17 @@ namespace FlickCity
             int deg = k * 180;
             float pts = deg == 180 ? 200f : deg == 360 ? 450f : deg == 540 ? 750f : 1100f;
             bool fs = IsFrontside(airSpin, takeoffFakie);
+            rec.SpinDeg = deg;
+            rec.SpinFS = fs;
             // a single flip trick with a 180 has its own name: BS Flip, FS Heelflip, Bigspin ...
             if (deg == 180 && airTricks == 1 && firstTrickPart >= 0)
             {
                 string named = TrickBook.SpinName(firstTrick, fs);
-                if (named != null && score.MergePart(firstTrickPart, firstTrickPrefix + named, pts)) return;
+                if (named != null && score.MergePart(firstTrickPart, firstTrickPrefix + named, pts))
+                {
+                    rec.Name = firstTrickPrefix + named;
+                    return;
+                }
             }
             score.Add((fs ? "FS " : "BS ") + deg, pts);
         }
@@ -883,6 +972,8 @@ namespace FlickCity
             tailOver = Vector3.Dot(grindRot * Vector3.forward, cameFrom) > 0f;   // nose points back where we came from
 
             State = SkaterState.Grind;
+            grindStartS = s;
+            GrindStarted?.Invoke(r);
             grind = PickGrind(stick.HoldZone);
             grindName = GrindLabel(grind);
             GrindDef gd = GrindBook.Get(grind);
@@ -967,7 +1058,11 @@ namespace FlickCity
 
         void EndGrind()
         {
-            if (State == SkaterState.Grind) score.EndHold();
+            if (State == SkaterState.Grind)
+            {
+                score.EndHold();
+                if (rail != null) GrindEnded?.Invoke(rail, grindName, Mathf.Abs(railS - grindStartS));
+            }
             rail = null;
             sfx.GrindStop();
         }
@@ -993,6 +1088,7 @@ namespace FlickCity
                         {
                             score.BeginHold(name, 50f, rate);
                             manualTime = 0f;
+                            manualStart = body.position;
                         }
                         else if (isNose != noseManual) score.RenameHold(name, rate);
                         manual = true;
@@ -1008,6 +1104,7 @@ namespace FlickCity
                     if (g != 0 && !trickActive && airTime > 0.1f)
                     {
                         string name = GrabBook.Name(g);
+                        rec.Grab = g;
                         if (!grabbing) score.BeginHold(name, 150f, GrabBook.Rate(g));
                         else if (g != grabKind) score.RenameHold(name, GrabBook.Rate(g));
                         grabbing = true;
@@ -1039,7 +1136,11 @@ namespace FlickCity
             if (!manual) return;
             manual = false;
             if (manualTime < 0.35f) score.CancelHold();
-            else score.EndHold();
+            else
+            {
+                score.EndHold();
+                ManualEnded?.Invoke(manualTime, manualStart, body.position);
+            }
         }
 
         void EndGrab()
@@ -1075,14 +1176,18 @@ namespace FlickCity
             body.isKinematic = true;
             capsule.enabled = false;
             sfx.Bail();
-            game.OnBail(reason);
+            if (!Npc) game.OnBail(reason);
+            Bailed?.Invoke(reason);
         }
 
         void FinishBail()
         {
-            game.OnSlam(ragdoll != null ? ragdoll.SlamScore : 0);
+            if (!Npc) game.OnSlam(ragdoll != null ? ragdoll.SlamScore : 0);
             Respawn(safePos, safeYaw);
         }
+
+        /// <summary>Its sounds come from where it is (the rival's), instead of from the camera.</summary>
+        public void SoundIn3D() => sfx.Make3D();
 
         // ------------------------------------------------------------------ animation
 

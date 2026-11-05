@@ -237,6 +237,125 @@ namespace FlickCity
             return mesh;
         }
 
+        /// <summary>
+        /// Collects lots of small decorative pieces (window frames, signs, car parts, rooftop boxes) and merges them
+        /// into one mesh per material, so a block's details are a handful of objects instead of thousands.
+        /// Positions are in the space of the transform passed to <see cref="Flush"/>. Nothing here is solid.
+        /// </summary>
+        public class MeshBatch
+        {
+            readonly Dictionary<Material, List<CombineInstance>> parts = new Dictionary<Material, List<CombineInstance>>();
+            readonly Dictionary<Material, int> verts = new Dictionary<Material, int>();
+
+            public void Add(Mesh mesh, Matrix4x4 m, Material mat)
+            {
+                if (!parts.TryGetValue(mat, out var list)) parts[mat] = list = new List<CombineInstance>();
+                list.Add(new CombineInstance { mesh = mesh, transform = m });
+                verts[mat] = (verts.TryGetValue(mat, out int n) ? n : 0) + mesh.vertexCount;
+            }
+
+            public void Add(Mesh mesh, Matrix4x4 m, Color color, float gloss = 0.1f, float metallic = 0f) =>
+                Add(mesh, m, Palette.Get(color, gloss, metallic));
+
+            public void Box(Vector3 center, Vector3 size, Quaternion rot, Color color, float gloss = 0.1f, float metallic = 0f) =>
+                Add(Cube, Matrix4x4.TRS(center, rot, size), color, gloss, metallic);
+
+            public void Box(Vector3 center, Vector3 size, float yaw, Color color, float gloss = 0.1f) =>
+                Box(center, size, Quaternion.Euler(0f, yaw, 0f), color, gloss);
+
+            public void Cyl(Vector3 a, Vector3 b, float diameter, Color color, float gloss = 0.3f, float metallic = 0f)
+            {
+                Vector3 d = b - a;
+                float len = d.magnitude;
+                if (len < 1e-4f) return;
+                Add(Cylinder, Matrix4x4.TRS((a + b) * 0.5f, Quaternion.FromToRotation(Vector3.up, d / len),
+                    new Vector3(diameter, len * 0.5f, diameter)), color, gloss, metallic);
+            }
+
+            public bool Empty => parts.Count == 0;
+
+            public void Flush(Transform parent, string name, bool castShadows = true)
+            {
+                foreach (var kv in parts)
+                {
+                    var all = kv.Value;
+                    for (int start = 0; start < all.Count;)
+                    {
+                        // keep each mesh under the 32-bit-index-free limit where we can; very big ones use 32-bit indices
+                        int count = 0, v = 0;
+                        while (start + count < all.Count && (v + all[start + count].mesh.vertexCount <= 60000 || count == 0))
+                        {
+                            v += all[start + count].mesh.vertexCount;
+                            count++;
+                        }
+                        var mesh = new Mesh { name = name };
+                        if (v > 65000) mesh.indexFormat = IndexFormat.UInt32;
+                        mesh.CombineMeshes(all.GetRange(start, count).ToArray(), true, true);
+                        var go = new GameObject(name);
+                        go.transform.SetParent(parent, false);
+                        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                        var mr = go.AddComponent<MeshRenderer>();
+                        mr.sharedMaterial = kv.Key;
+                        mr.shadowCastingMode = castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                        start += count;
+                    }
+                }
+                parts.Clear();
+                verts.Clear();
+            }
+        }
+
+        /// <summary>
+        /// A building's facade above its ground floor: the four walls of the footprint (centre x, z; size sx × sz)
+        /// from y0 to y1, pushed out by <paramref name="outset"/>, with UVs in facade tiles so whole windows meet at
+        /// each corner and each floor starts at a floor line, and tangents along the walls for the normal map.
+        /// </summary>
+        public static Mesh FacadeMesh(float x, float z, float sx, float sz, float y0, float y1, Palette.FacadeLayout l, float outset = 0.02f)
+        {
+            var v = new List<Vector3>();
+            var n = new List<Vector3>();
+            var t = new List<Vector4>();
+            var uv = new List<Vector2>();
+            var tri = new List<int>();
+            float hx = sx * 0.5f + outset, hz = sz * 0.5f + outset;
+            float tileH = l.FloorHeight * l.Floors;
+            // the four walls, counter-clockwise seen from above, each from its left end to its right end seen from outside
+            Vector3[] a = { new Vector3(x - hx, 0f, z - hz), new Vector3(x + hx, 0f, z - hz), new Vector3(x + hx, 0f, z + hz), new Vector3(x - hx, 0f, z + hz) };
+            for (int w = 0; w < 4; w++)
+            {
+                Vector3 p0 = a[w], p1 = a[(w + 1) % 4];
+                Vector3 along = p1 - p0;
+                float len = along.magnitude;
+                Vector3 dir = along / len;
+                Vector3 normal = new Vector3(dir.z, 0f, -dir.x);   // outward
+                // whole window columns along the wall: stretch the tile a little so they fit
+                int cols = Mathf.Max(1, Mathf.RoundToInt(len / l.ColumnWidth));
+                float u1 = l.U0 + cols / (float)l.Columns;
+                float v0 = l.V0, v1 = l.V0 + (y1 - y0) / tileH;
+                int s = v.Count;
+                v.Add(new Vector3(p0.x, y0, p0.z)); uv.Add(new Vector2(l.U0, v0));
+                v.Add(new Vector3(p1.x, y0, p1.z)); uv.Add(new Vector2(u1, v0));
+                v.Add(new Vector3(p1.x, y1, p1.z)); uv.Add(new Vector2(u1, v1));
+                v.Add(new Vector3(p0.x, y1, p0.z)); uv.Add(new Vector2(l.U0, v1));
+                for (int k = 0; k < 4; k++)
+                {
+                    n.Add(normal);
+                    t.Add(new Vector4(dir.x, dir.y, dir.z, 1f));
+                }
+                // front faces wind clockwise seen from outside
+                tri.Add(s); tri.Add(s + 2); tri.Add(s + 1);
+                tri.Add(s); tri.Add(s + 3); tri.Add(s + 2);
+            }
+            var mesh = new Mesh { name = "Facade" };
+            mesh.SetVertices(v);
+            mesh.SetNormals(n);
+            mesh.SetTangents(t);
+            mesh.SetUVs(0, uv);
+            mesh.SetTriangles(tri, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
         /// <summary>Small helper for flat-shaded meshes.</summary>
         class MeshBuilder
         {

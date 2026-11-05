@@ -37,6 +37,19 @@ namespace FlickCity
             shots.spatialBlend = 0f;
         }
 
+        /// <summary>Sounds from where the skater is (a second skater), fading with distance.</summary>
+        public void Make3D()
+        {
+            foreach (AudioSource s in GetComponents<AudioSource>())
+            {
+                s.spatialBlend = 1f;
+                s.rolloffMode = AudioRolloffMode.Linear;
+                s.minDistance = 4f;
+                s.maxDistance = 45f;
+                s.dopplerLevel = 0f;
+            }
+        }
+
         AudioSource Loop(AudioClip clip)
         {
             var s = gameObject.AddComponent<AudioSource>();

@@ -1,0 +1,28 @@
+The photo surfaces in this folder come from ambientCG (https://ambientcg.com), downloaded 2026-11-04 at 1K.
+They are licensed CC0 1.0 Universal (public domain): free to use, change and ship, with no attribution required.
+https://docs.ambientcg.com/license/
+
+Each set was repacked into two textures: <id>_c.png (colour, smoothness = 1 - roughness in alpha) and
+<id>_n.png (OpenGL normal map x/y, ambient occlusion, height). 2:1 sets were repeated into squares, and the
+corrugated steel was turned 90 degrees so its ribs run up the wall.
+
+Asphalt031          streets (and the paint on them)
+Concrete024         concrete walls, curbs, docks, cornices
+Concrete034         skatepark ramps and slab
+PavingStones136     sidewalk slabs
+PavingStones122     red brick paving (EMB, the Brooklyn Banks)
+Bricks101           brick walls
+Bricks106A          Jerusalem stone
+Plaster001          painted plaster buildings and houses
+Granite002A         granite ledges, plinths and plazas
+Marble021           marble (MACBA)
+Planks033B          benches and wooden decks
+Bark014             tree and palm trunks
+Metal009            rails, posts and metal edges
+CorrugatedSteel009  warehouse walls
+Grass004            grass
+RoofingTiles013A    house roofs
+Facade018A          brick facade with a window grid
+Facade020A          brick facade with piers
+Facade019A          concrete facade with a window grid
+Facade006           glass curtain wall (towers)

@@ -5,9 +5,10 @@ namespace FlickCity
 {
     /// <summary>
     /// Shared materials (one per colour) so the whole city batches into a few draw calls.
-    /// Each colour is also a kind of surface (concrete, asphalt, brick ...), which gives it a
-    /// detail texture made in code at startup and drawn in world space by the FlickCity/World shader.
-    /// Colours that aren't city surfaces (the skater, cars) stay plain.
+    /// Each city colour is also a real surface: a photo-scanned material (ambientCG, CC0, in Resources/Surfaces)
+    /// drawn in world space by the FlickCity/World shader at its real size, tinted toward the colour.
+    /// Colours that aren't city surfaces (the skater, cars, paint, glass) stay plain.
+    /// Building facades have their own materials (<see cref="Facade"/>), mapped by the facade meshes' UVs.
     /// </summary>
     public static class Palette
     {
@@ -31,16 +32,31 @@ namespace FlickCity
         public static readonly Color Trunk = new Color(0.36f, 0.26f, 0.18f);
         public static readonly Color Window = new Color(0.20f, 0.28f, 0.36f);
         public static readonly Color Roof = new Color(0.33f, 0.30f, 0.29f);
+        public static readonly Color RoofEdge = new Color(0.55f, 0.54f, 0.52f);
         public static readonly Color Wood = new Color(0.55f, 0.40f, 0.26f);
         public static readonly Color Water = new Color(0.27f, 0.47f, 0.62f);
         public static readonly Color Lamp = new Color(1.00f, 0.93f, 0.70f);
         public static readonly Color WarehouseWall = new Color(0.45f, 0.48f, 0.50f);
         // the real-world spots
         public static readonly Color BrickPaving = new Color(0.56f, 0.31f, 0.24f);
-        public static readonly Color Marble = new Color(0.86f, 0.86f, 0.84f);
+        public static readonly Color Marble = new Color(0.76f, 0.76f, 0.74f);
         public static readonly Color JerusalemStone = new Color(0.83f, 0.75f, 0.61f);
-        public static readonly Color MuseumWhite = new Color(0.90f, 0.90f, 0.88f);
+        public static readonly Color MuseumWhite = new Color(0.84f, 0.84f, 0.82f);
         public static readonly Color PalmLeaves = new Color(0.30f, 0.46f, 0.20f);
+        // street details (plain: paint, plastic, glass)
+        public static readonly Color Glass = new Color(0.10f, 0.13f, 0.16f);
+        public static readonly Color Frame = new Color(0.16f, 0.17f, 0.18f);
+        public static readonly Color WhiteFrame = new Color(0.86f, 0.86f, 0.83f);
+        public static readonly Color Rubber = new Color(0.06f, 0.06f, 0.065f);
+        public static readonly Color Chrome = new Color(0.80f, 0.81f, 0.82f);
+        public static readonly Color HeadLight = new Color(0.95f, 0.95f, 0.92f);
+        public static readonly Color TailLight = new Color(0.65f, 0.05f, 0.05f);
+        public static readonly Color HydrantRed = new Color(0.72f, 0.10f, 0.08f);
+        public static readonly Color SignGreen = new Color(0.05f, 0.38f, 0.20f);
+        public static readonly Color SignWhite = new Color(0.92f, 0.92f, 0.90f);
+        public static readonly Color TrafficYellow = new Color(0.85f, 0.65f, 0.08f);
+        public static readonly Color BinGreen = new Color(0.12f, 0.25f, 0.18f);
+        public static readonly Color Manhole = new Color(0.17f, 0.17f, 0.17f);
 
         public static readonly Color[] Buildings =
         {
@@ -58,54 +74,94 @@ namespace FlickCity
         public static readonly Color[] Cars =
         {
             new Color(0.70f, 0.12f, 0.12f), new Color(0.15f, 0.30f, 0.60f), new Color(0.85f, 0.85f, 0.85f),
-            new Color(0.12f, 0.12f, 0.13f), new Color(0.85f, 0.65f, 0.15f),
+            new Color(0.12f, 0.12f, 0.13f), new Color(0.85f, 0.65f, 0.15f), new Color(0.45f, 0.47f, 0.50f),
+            new Color(0.20f, 0.24f, 0.22f), new Color(0.92f, 0.92f, 0.90f),
         };
 
-        enum Pattern { Concrete, Slabs, Asphalt, Granite, Brick, Planks, Brushed, Grass, Leaves, Windows, Plaster }
+        // Shop signs and awnings
+        public static readonly Color[] ShopColours =
+        {
+            new Color(0.62f, 0.10f, 0.10f), new Color(0.10f, 0.25f, 0.45f), new Color(0.12f, 0.35f, 0.22f),
+            new Color(0.80f, 0.55f, 0.12f), new Color(0.15f, 0.15f, 0.16f), new Color(0.85f, 0.85f, 0.82f),
+            new Color(0.45f, 0.18f, 0.40f),
+        };
+
+        // ------------------------------------------------------------------ the photo surfaces
+
+        /// <summary>The mean linear colour of each photo set's albedo (measured when it was packed), for tinting.</summary>
+        static readonly Dictionary<string, Vector3> Means = new Dictionary<string, Vector3>
+        {
+            { "Asphalt031", new Vector3(0.1954f, 0.1953f, 0.1952f) },
+            { "Concrete024", new Vector3(0.2534f, 0.2404f, 0.2311f) },
+            { "Concrete034", new Vector3(0.4819f, 0.4819f, 0.4819f) },
+            { "PavingStones136", new Vector3(0.362f, 0.3117f, 0.174f) },
+            { "PavingStones122", new Vector3(0.1739f, 0.128f, 0.0885f) },
+            { "Bricks101", new Vector3(0.3628f, 0.1774f, 0.1163f) },
+            { "Bricks106A", new Vector3(0.293f, 0.1979f, 0.0967f) },
+            { "Plaster001", new Vector3(0.6801f, 0.6537f, 0.6306f) },
+            { "Granite002A", new Vector3(0.4904f, 0.469f, 0.4437f) },
+            { "Marble021", new Vector3(0.901f, 0.89f, 0.8759f) },
+            { "Planks033B", new Vector3(0.3392f, 0.1892f, 0.102f) },
+            { "Bark014", new Vector3(0.1993f, 0.1389f, 0.0858f) },
+            { "Metal009", new Vector3(0.2883f, 0.2989f, 0.3139f) },
+            { "CorrugatedSteel009", new Vector3(0.2293f, 0.2275f, 0.2274f) },
+            { "Grass004", new Vector3(0.1269f, 0.1613f, 0.0343f) },
+            { "RoofingTiles013A", new Vector3(0.0315f, 0.0303f, 0.0364f) },
+            { "Facade018A", new Vector3(0.1858f, 0.156f, 0.1481f) },
+            { "Facade020A", new Vector3(0.1438f, 0.1349f, 0.1369f) },
+            { "Facade019A", new Vector3(0.1272f, 0.1307f, 0.1351f) },
+            { "Facade006", new Vector3(0.2496f, 0.2716f, 0.2719f) },
+        };
 
         struct Surface
         {
-            public Pattern Pattern;
-            public float Scale;           // texture tiles per metre
-            public float Tone, Macro, GlossVar, Joints, Grime, Metallic;
+            public string Photo;
+            public float Metres;        // how big one tile of the photo is
+            public float Tint;          // 0 the photo's own colour, 1 the palette colour
+            public float Smooth, Normal, AO, Macro, AntiTile, Grime, Metallic;
         }
 
         static readonly Dictionary<int, Surface> surfaces = new Dictionary<int, Surface>();
         static readonly Dictionary<long, Material> cache = new Dictionary<long, Material>();
-        static readonly Dictionary<Pattern, Texture2D> textures = new Dictionary<Pattern, Texture2D>();
-        static readonly Dictionary<Pattern, Texture2D> bumps = new Dictionary<Pattern, Texture2D>();
+        static readonly Dictionary<string, Texture2D> photos = new Dictionary<string, Texture2D>();
         static Material template;
+        static Texture2D macro;
 
         static readonly int ColorId = Shader.PropertyToID("_Color");
+        static readonly int TintId = Shader.PropertyToID("_Tint");
         static readonly int GlossId = Shader.PropertyToID("_Glossiness");
+        static readonly int SmoothScaleId = Shader.PropertyToID("_SmoothScale");
         static readonly int MetallicId = Shader.PropertyToID("_Metallic");
-        static readonly int DetailTexId = Shader.PropertyToID("_DetailTex");
-        static readonly int DetailScaleId = Shader.PropertyToID("_DetailScale");
-        static readonly int DetailStrengthId = Shader.PropertyToID("_DetailStrength");
+        static readonly int MainTexId = Shader.PropertyToID("_MainTex");
+        static readonly int NormTexId = Shader.PropertyToID("_NormTex");
+        static readonly int PhotoId = Shader.PropertyToID("_Photo");
+        static readonly int ScaleId = Shader.PropertyToID("_Scale");
+        static readonly int NormalId = Shader.PropertyToID("_NormalStrength");
+        static readonly int AOId = Shader.PropertyToID("_AOStrength");
         static readonly int MacroId = Shader.PropertyToID("_MacroStrength");
-        static readonly int GlossVarId = Shader.PropertyToID("_GlossVariation");
-        static readonly int JointId = Shader.PropertyToID("_JointStrength");
+        static readonly int AntiTileId = Shader.PropertyToID("_AntiTile");
         static readonly int GrimeId = Shader.PropertyToID("_Grime");
-        static readonly int BumpTexId = Shader.PropertyToID("_DetailBump");
-        static readonly int BumpId = Shader.PropertyToID("_Bump");
+        static readonly int FacadeId = Shader.PropertyToID("_Facade");
+        static readonly int MacroTexId = Shader.PropertyToID("_FlickMacro");
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
             cache.Clear();
-            textures.Clear();
-            bumps.Clear();
+            photos.Clear();
             surfaces.Clear();
+            facades.Clear();
             template = null;
+            macro = null;
         }
 
-        static void Define(Color c, Pattern p, float scale, float tone, float macro = 0f, float glossVar = 0f,
-            float joints = 0f, float grime = 0f, float metallic = 0f)
+        static void Define(Color c, string photo, float metres, float tint, float smooth = 1f, float normal = 1f,
+            float ao = 1f, float macroStrength = 0.12f, float antiTile = 0f, float grime = 0f, float metallic = 0f)
         {
             surfaces[Key(c)] = new Surface
             {
-                Pattern = p, Scale = scale, Tone = tone, Macro = macro, GlossVar = glossVar, Joints = joints,
-                Grime = grime, Metallic = metallic,
+                Photo = photo, Metres = metres, Tint = tint, Smooth = smooth, Normal = normal, AO = ao,
+                Macro = macroStrength, AntiTile = antiTile, Grime = grime, Metallic = metallic,
             };
         }
 
@@ -114,40 +170,44 @@ namespace FlickCity
         static void DefineSurfaces()
         {
             if (surfaces.Count > 0) return;
-            Define(Asphalt, Pattern.Asphalt, 0.4f, 0.5f, 0.35f, 0.5f);
-            Define(YellowLine, Pattern.Concrete, 0.5f, 0.25f, 0.3f);
-            Define(WhiteLine, Pattern.Concrete, 0.5f, 0.25f, 0.3f);
-            Define(Sidewalk, Pattern.Slabs, 1f / 1.5f, 0.3f, 0.25f, 0.5f, 0.45f);
-            Define(CurbEdge, Pattern.Concrete, 0.5f, 0.35f, 0.25f, 0.5f);
-            Define(Concrete, Pattern.Concrete, 0.5f, 0.3f, 0.15f, 0.6f, 0f, 0.4f);
-            Define(ParkConcrete, Pattern.Concrete, 0.5f, 0.22f, 0.12f, 0.6f);
-            Define(Ramp, Pattern.Concrete, 0.5f, 0.25f, 0.12f, 0.6f);
-            Define(RampDeck, Pattern.Concrete, 0.5f, 0.35f, 0.25f, 0.5f);
-            Define(Granite, Pattern.Granite, 1f / 1.2f, 0.45f, 0.1f, 0.3f, 0.35f, 0.3f);
-            Define(LightGranite, Pattern.Granite, 1f / 1.2f, 0.45f, 0.1f, 0.3f, 0.35f, 0.3f);
-            Define(Brick, Pattern.Brick, 1f / 0.9f, 0.8f, 0.2f, 0.3f, 0f, 0.6f);
-            Define(Grass, Pattern.Grass, 0.5f, 0.7f, 0.4f, 0.2f);
-            Define(Leaves, Pattern.Leaves, 1f, 0.6f, 0f, 0.3f);
-            Define(LeavesLight, Pattern.Leaves, 1f, 0.6f, 0f, 0.3f);
-            Define(Trunk, Pattern.Planks, 2f, 0.5f);
-            Define(Wood, Pattern.Planks, 1f / 0.6f, 0.6f, 0.1f, 0.4f, 0.6f);
-            Define(Metal, Pattern.Brushed, 1f, 0.25f, 0f, 0.4f, 0f, 0f, 0.8f);
-            Define(DarkMetal, Pattern.Brushed, 1f, 0.25f, 0f, 0.4f, 0f, 0f, 0.6f);
-            Define(Window, Pattern.Windows, 1f / 6.4f, 0.75f, 0f, 0.6f);
-            Define(Roof, Pattern.Concrete, 0.5f, 0.4f, 0.3f, 0.3f);
-            Define(WarehouseWall, Pattern.Plaster, 0.5f, 0.3f, 0.18f, 0.3f, 0f, 0.6f);
-            Define(BrickPaving, Pattern.Brick, 1f / 0.6f, 0.7f, 0.2f, 0.3f, 0f, 0.2f);
-            Define(Marble, Pattern.Granite, 1f / 1.5f, 0.25f, 0.08f, 0.5f, 0.3f);
-            Define(JerusalemStone, Pattern.Slabs, 1f / 1.2f, 0.4f, 0.2f, 0.4f, 0.4f, 0.3f);
-            Define(MuseumWhite, Pattern.Plaster, 0.5f, 0.15f, 0.1f, 0.2f, 0f, 0.3f);
-            Define(PalmLeaves, Pattern.Leaves, 1f, 0.6f, 0f, 0.3f);
-            foreach (Color c in Buildings) Define(c, Pattern.Plaster, 0.5f, 0.25f, 0.16f, 0.3f, 0f, 0.5f);
-            foreach (Color c in Houses) Define(c, Pattern.Plaster, 0.5f, 0.25f, 0.16f, 0.3f, 0f, 0.4f);
+            // streets: sun-bleached asphalt with its cracks, the paint on it shows the asphalt's grain
+            Define(Asphalt, "Asphalt031", 3f, 0.55f, 0.9f, 1.2f, 1f, 0.25f, 1f);
+            Define(YellowLine, "Asphalt031", 3f, 1f, 0.9f, 1f, 1f, 0.15f, 1f);
+            Define(WhiteLine, "Asphalt031", 3f, 1f, 0.9f, 1f, 1f, 0.15f, 1f);
+            // pavements: square concrete slabs, the curb a band of smooth concrete
+            Define(Sidewalk, "PavingStones136", 3.6f, 0.75f, 0.8f, 1.2f, 1f, 0.15f, 0.6f);
+            Define(CurbEdge, "Concrete024", 2.5f, 0.7f, 0.8f, 1f, 1f, 0.1f);
+            Define(Concrete, "Concrete024", 2.5f, 0.6f, 0.8f, 1f, 1f, 0.18f, 0.6f, 0.5f);
+            Define(RoofEdge, "Concrete024", 2.5f, 0.7f, 0.8f, 1f, 1f, 0.15f, 0f, 0.3f);
+            // the skatepark's smooth troweled concrete
+            Define(ParkConcrete, "Concrete034", 1.6f, 0.5f, 1.2f, 0.8f, 1f, 0.15f, 1f);
+            Define(Ramp, "Concrete034", 1.6f, 0.5f, 1.2f, 0.8f, 1f, 0.12f);
+            Define(RampDeck, "Concrete024", 2.5f, 0.7f, 0.8f, 1f, 1f, 0.15f);
+            // honed, not polished: the photo's fine speckle at a larger size, and rough (polished, it shimmered and mirrored the sky)
+            Define(Granite, "Granite002A", 2.6f, 0.85f, 0.3f, 0.4f, 1f, 0.1f, 0.5f, 0.3f);
+            Define(LightGranite, "Granite002A", 2.6f, 0.75f, 0.3f, 0.4f, 1f, 0.1f, 0.5f, 0.3f);
+            Define(Brick, "Bricks101", 2f, 0.15f, 1f, 1.2f, 1f, 0.1f, 0f, 0.5f);
+            Define(Grass, "Grass004", 1.4f, 0.35f, 0.8f, 1f, 1f, 0.3f, 1f);
+            Define(Leaves, "Grass004", 0.8f, 0.6f, 0.8f, 1f, 1f, 0f);
+            Define(LeavesLight, "Grass004", 0.8f, 0.6f, 0.8f, 1f, 1f, 0f);
+            Define(PalmLeaves, "Grass004", 0.8f, 0.6f, 0.8f, 1f, 1f, 0f);
+            Define(Trunk, "Bark014", 1.2f, 0.3f, 1f, 1.3f);
+            Define(Wood, "Planks033B", 1.5f, 0.35f, 1f, 1.1f, 1f, 0.1f, 0.5f);
+            Define(Metal, "Metal009", 1f, 0.6f, 1f, 0.6f, 0f, 0f, 0f, 0f, 0.8f);
+            Define(DarkMetal, "Metal009", 1f, 0.9f, 0.8f, 0.6f, 0f, 0f, 0f, 0f, 0.3f);
+            Define(Roof, "RoofingTiles013A", 2.9f, 0.6f, 1f, 1f, 1f, 0.15f);
+            Define(WarehouseWall, "CorrugatedSteel009", 2f, 0.6f, 1f, 1f, 1f, 0.1f, 0f, 0.6f, 0.4f);
+            Define(BrickPaving, "PavingStones122", 3f, 0.2f, 1f, 1f, 1f, 0.12f, 0.6f);
+            Define(Marble, "Marble021", 2f, 1f, 0.6f, 0.6f, 1f, 0.08f, 0.5f);
+            Define(JerusalemStone, "Bricks106A", 2.4f, 0.35f, 1f, 1f, 1f, 0.1f, 0.4f, 0.3f);
+            Define(MuseumWhite, "Plaster001", 2f, 0.8f, 0.8f, 0.6f, 1f, 0.06f, 0f, 0.3f);
+            foreach (Color c in Buildings) Define(c, "Plaster001", 2f, 1f, 0.8f, 0.8f, 1f, 0.15f, 0f, 0.5f);
+            foreach (Color c in Houses) Define(c, "Plaster001", 2f, 1f, 0.8f, 0.8f, 1f, 0.12f, 0f, 0.4f);
         }
 
         public static Material Get(Color color, float gloss = 0.1f, float metallic = 0f) => Make(color, gloss, metallic, false);
 
-        /// <summary>A material that never gets a city surface's detail, for things that move (the board's metal parts).</summary>
+        /// <summary>A material that never gets a city surface's photo, for things that move (the board's metal parts).</summary>
         public static Material Plain(Color color, float gloss = 0.1f, float metallic = 0f) => Make(color, gloss, metallic, true);
 
         static Material Make(Color color, float gloss, float metallic, bool plain)
@@ -162,22 +222,50 @@ namespace FlickCity
             m = new Material(Template()) { name = "Colour " + ColorUtility.ToHtmlStringRGB(color) };
             m.SetColor(ColorId, color);
             m.SetFloat(GlossId, gloss);
-            if (!plain && surfaces.TryGetValue(Key(c), out Surface s) && m.HasProperty(DetailTexId))
+            m.SetFloat(MetallicId, metallic);
+            m.SetFloat(PhotoId, 0f);
+            if (!plain && surfaces.TryGetValue(Key(c), out Surface s) && m.HasProperty(MainTexId))
             {
-                m.SetFloat(MetallicId, Mathf.Max(metallic, s.Metallic));
-                m.SetTexture(DetailTexId, Texture(s.Pattern));
-                m.SetFloat(DetailScaleId, s.Scale);
-                m.SetFloat(DetailStrengthId, s.Tone);
-                m.SetFloat(MacroId, s.Macro);
-                m.SetFloat(GlossVarId, s.GlossVar);
-                m.SetFloat(JointId, s.Joints);
-                m.SetFloat(GrimeId, s.Grime);
-                m.SetTexture(BumpTexId, Bump(s.Pattern));
-                m.SetFloat(BumpId, BumpStrength(s.Pattern));
+                Texture2D col = Photo(s.Photo + "_c"), nrm = Photo(s.Photo + "_n");
+                if (col != null && nrm != null)
+                {
+                    m.SetFloat(PhotoId, 1f);
+                    m.SetTexture(MainTexId, col);
+                    m.SetTexture(NormTexId, nrm);
+                    m.SetFloat(ScaleId, 1f / s.Metres);
+                    m.SetVector(TintId, Tint(color, s.Photo, s.Tint));
+                    m.SetFloat(SmoothScaleId, s.Smooth);
+                    m.SetFloat(NormalId, s.Normal);
+                    m.SetFloat(AOId, s.AO);
+                    m.SetFloat(MacroId, s.Macro);
+                    m.SetFloat(AntiTileId, s.AntiTile);
+                    m.SetFloat(GrimeId, s.Grime);
+                    m.SetFloat(MetallicId, Mathf.Max(metallic, s.Metallic));
+                }
             }
-            else m.SetFloat(MetallicId, metallic);
             cache[key] = m;
             return m;
+        }
+
+        // What the photo's colour is multiplied by: 1 keeps the photo, the palette colour over the photo's mean
+        // turns it that colour (both linear).
+        static Vector4 Tint(Color color, string photo, float amount)
+        {
+            if (!Means.TryGetValue(photo, out Vector3 mean)) return Vector4.one;
+            Color lin = color.linear;
+            return new Vector4(
+                Mathf.Lerp(1f, Mathf.Clamp(lin.r / Mathf.Max(mean.x, 0.01f), 0.05f, 6f), amount),
+                Mathf.Lerp(1f, Mathf.Clamp(lin.g / Mathf.Max(mean.y, 0.01f), 0.05f, 6f), amount),
+                Mathf.Lerp(1f, Mathf.Clamp(lin.b / Mathf.Max(mean.z, 0.01f), 0.05f, 6f), amount), 1f);
+        }
+
+        static Texture2D Photo(string name)
+        {
+            if (photos.TryGetValue(name, out Texture2D t) && t != null) return t;
+            t = Resources.Load<Texture2D>("Surfaces/" + name);
+            if (t == null) Debug.LogWarning("[Flick City] Missing surface texture " + name);
+            photos[name] = t;
+            return t;
         }
 
         // The editor setup saves a FlickCity/World material in Resources so the
@@ -191,177 +279,88 @@ namespace FlickCity
             {
                 template = new Material(world != null ? world : Shader.Find("Universal Render Pipeline/Lit"));
             }
+            Shader.SetGlobalTexture(MacroTexId, MacroNoise());
             return template;
         }
 
-        // ------------------------------------------------------------------ detail textures
+        // ------------------------------------------------------------------ facades
 
-        const int Size = 256;
+        public enum FacadeKind { BrickGrid, BrickPiers, ConcreteGrid, GlassTower }
 
-        static Texture2D Texture(Pattern p)
+        /// <summary>How a facade photo is laid out: floors and window columns per tile, and where a pier and a floor start.</summary>
+        public struct FacadeLayout
         {
-            if (!textures.TryGetValue(p, out Texture2D t) || t == null) Make(p);
-            return textures[p];
+            public string Photo;
+            public int Floors, Columns;
+            public float FloorHeight, U0, V0;
+            public float ColumnWidth => FloorHeight * Floors / Columns;
         }
 
-        static Texture2D Bump(Pattern p)
+        public static FacadeLayout Layout(FacadeKind k)
         {
-            if (!bumps.TryGetValue(p, out Texture2D t) || t == null) Make(p);
-            return bumps[p];
-        }
-
-        // How much each surface's pattern stands out as a bump (the shader's _Bump).
-        static float BumpStrength(Pattern p)
-        {
-            switch (p)
+            switch (k)
             {
-                case Pattern.Brick: return 1f;
-                case Pattern.Asphalt: return 0.8f;
-                case Pattern.Planks:
-                case Pattern.Grass:
-                case Pattern.Leaves: return 0.7f;
-                case Pattern.Concrete:
-                case Pattern.Slabs: return 0.5f;
-                case Pattern.Plaster:
-                case Pattern.Windows: return 0.4f;
-                case Pattern.Granite: return 0.25f;
-                default: return 0.15f;
+                case FacadeKind.BrickGrid: return new FacadeLayout { Photo = "Facade018A", Floors = 6, Columns = 6, FloorHeight = 3.4f, U0 = 0.078f, V0 = 0.078f };
+                case FacadeKind.BrickPiers: return new FacadeLayout { Photo = "Facade020A", Floors = 6, Columns = 6, FloorHeight = 3.4f, U0 = 0.078f, V0 = 0.078f };
+                case FacadeKind.ConcreteGrid: return new FacadeLayout { Photo = "Facade019A", Floors = 6, Columns = 6, FloorHeight = 3.5f, U0 = 0.078f, V0 = 0.094f };
+                default: return new FacadeLayout { Photo = "Facade006", Floors = 8, Columns = 14, FloorHeight = 3.6f, U0 = 0f, V0 = 0f };
             }
         }
 
-        // The detail texture, and its bump: the slope of a height made from the tone, with joints sunk in.
-        static void Make(Pattern p)
+        static readonly Dictionary<long, Material> facades = new Dictionary<long, Material>();
+
+        /// <summary>A facade material, tinted a little toward <paramref name="tint"/> so neighbours differ.</summary>
+        public static Material Facade(FacadeKind kind, Color tint)
         {
-            var px = new Color32[Size * Size];
-            var height = new float[Size * Size];
-            int seed = 17 + (int)p * 101;
-            for (int y = 0; y < Size; y++)
-                for (int x = 0; x < Size; x++)
-                {
-                    float u = (x + 0.5f) / Size, v = (y + 0.5f) / Size;
-                    Vector4 d = Sample(p, u, v, x, y, seed);
-                    px[y * Size + x] = new Color32(B(d.x), B(d.y), B(d.z), B(d.w));
-                    height[y * Size + x] = d.x - d.w * 0.6f;
-                }
-            var bp = new Color32[Size * Size];
-            for (int y = 0; y < Size; y++)
-                for (int x = 0; x < Size; x++)
-                {
-                    int xl = (x + Size - 1) % Size, xr = (x + 1) % Size, yd = (y + Size - 1) % Size, yu = (y + 1) % Size;
-                    float sx = (height[y * Size + xl] - height[y * Size + xr]) * 2f;
-                    float sy = (height[yd * Size + x] - height[yu * Size + x]) * 2f;
-                    bp[y * Size + x] = new Color32(B(0.5f + 0.5f * Mathf.Clamp(sx, -1f, 1f)), B(0.5f + 0.5f * Mathf.Clamp(sy, -1f, 1f)), 255, 255);
-                }
-            textures[p] = Upload("Detail " + p, px);
-            bumps[p] = Upload("Bump " + p, bp);
+            Color32 c = tint;
+            long key = ((long)kind << 24) | ((long)c.r << 16) | ((long)c.g << 8) | c.b;
+            if (facades.TryGetValue(key, out Material m) && m != null) return m;
+            FacadeLayout l = Layout(kind);
+            m = new Material(Template()) { name = "Facade " + kind };
+            m.SetFloat(PhotoId, 1f);
+            m.SetFloat(FacadeId, 1f);
+            m.SetTexture(MainTexId, Photo(l.Photo + "_c"));
+            m.SetTexture(NormTexId, Photo(l.Photo + "_n"));
+            m.SetVector(TintId, Tint(tint, l.Photo, kind == FacadeKind.GlassTower ? 0.12f : 0.3f) * 1.25f);
+            m.SetFloat(SmoothScaleId, 1.1f);
+            m.SetFloat(NormalId, 1f);
+            m.SetFloat(AOId, 1f);
+            m.SetFloat(MacroId, 0.08f);
+            m.SetFloat(GrimeId, 0f);
+            m.SetFloat(MetallicId, kind == FacadeKind.GlassTower ? 0.2f : 0f);
+            facades[key] = m;
+            return m;
         }
 
-        static Texture2D Upload(string name, Color32[] px)
+        // ------------------------------------------------------------------ the macro noise
+
+        const int MacroSize = 128;
+
+        // R: big blotches (sampled every ~27 m), G: where the ground's second texture copy shows (every ~9 m).
+        static Texture2D MacroNoise()
         {
-            var t = new Texture2D(Size, Size, TextureFormat.RGBA32, true, true)
+            if (macro != null) return macro;
+            var px = new Color32[MacroSize * MacroSize];
+            for (int y = 0; y < MacroSize; y++)
+                for (int x = 0; x < MacroSize; x++)
+                {
+                    float u = (x + 0.5f) / MacroSize, v = (y + 0.5f) / MacroSize;
+                    float r = Mathf.Clamp01(0.5f + (Fbm(u, v, 4, 4, 0.55f, 71) - 0.5f) * 2.2f);
+                    float g = Mathf.Clamp01(0.5f + (Fbm(u, v, 5, 3, 0.5f, 913) - 0.5f) * 2.6f);
+                    px[y * MacroSize + x] = new Color32(B(r), B(g), 128, 255);
+                }
+            macro = new Texture2D(MacroSize, MacroSize, TextureFormat.RGBA32, true, true)
             {
-                name = name,
+                name = "Macro noise",
                 wrapMode = TextureWrapMode.Repeat,
                 filterMode = FilterMode.Trilinear,
-                anisoLevel = 4,
             };
-            t.SetPixels32(px);
-            t.Apply(true, true);
-            return t;
+            macro.SetPixels32(px);
+            macro.Apply(true, true);
+            return macro;
         }
 
         static byte B(float f) => (byte)Mathf.Clamp(Mathf.RoundToInt(f * 255f), 0, 255);
-
-        // R tone, G blotches, B gloss, A joints. Everything tiles.
-        static Vector4 Sample(Pattern p, float u, float v, int x, int y, int seed)
-        {
-            float grain = Hash(x, y, seed) - 0.5f;          // per-pixel speckle
-            float blotch = Fbm(u, v, 3, 3, 0.5f, seed + 7);
-            switch (p)
-            {
-                case Pattern.Concrete:
-                case Pattern.Slabs:
-                {
-                    float tone = 0.5f + (Fbm(u, v, 8, 5, 0.55f, seed) - 0.5f) * 0.9f + grain * 0.12f;
-                    if (Hash(x, y, seed + 3) < 0.03f) tone -= 0.12f;   // little pits
-                    float joint = p == Pattern.Slabs ? Edge(u, v, 1, 1, 2.2f / Size) : 0f;
-                    return new Vector4(tone, blotch, 0.5f + (Fbm(u, v, 16, 3, 0.5f, seed + 1) - 0.5f), joint);
-                }
-                case Pattern.Asphalt:
-                {
-                    float tone = 0.5f + (Fbm(u, v, 32, 3, 0.5f, seed) - 0.5f) * 0.5f;
-                    float stone = Hash(x, y, seed + 5);
-                    if (stone < 0.1f) tone += 0.25f;        // pale aggregate
-                    else if (stone < 0.2f) tone -= 0.15f;
-                    tone += grain * 0.1f;
-                    return new Vector4(tone, blotch, 0.5f - (stone < 0.1f ? 0.2f : 0f) + grain * 0.2f, 0f);
-                }
-                case Pattern.Granite:
-                {
-                    float tone = 0.5f + (Fbm(u, v, 24, 3, 0.6f, seed) - 0.5f) * 0.4f + grain * 0.5f;
-                    return new Vector4(tone, blotch, 0.5f + grain * 0.3f, Edge(u, v, 1, 1, 1.6f / Size));
-                }
-                case Pattern.Brick:
-                {
-                    // 12 courses of 7.5 cm, 4 bricks of 22.5 cm, every other course offset
-                    int row = Mathf.FloorToInt(v * 12f);
-                    float bu = u * 4f + (row % 2 == 1 ? 0.5f : 0f);
-                    int brick = Mathf.FloorToInt(bu) % 4;
-                    float mortar = Mathf.Max(Edge(bu - Mathf.Floor(bu), 0.5f, 1, 0, 2.5f / 64f),
-                        Edge(0.5f, v * 12f - row, 0, 1, 2.5f / (Size / 12f)));
-                    float tone = 0.42f + Hash(brick, row, seed) * 0.22f + (Fbm(u, v, 16, 3, 0.5f, seed) - 0.5f) * 0.25f + grain * 0.08f;
-                    tone = Mathf.Lerp(tone, 0.22f, mortar);
-                    return new Vector4(tone, blotch, 0.5f - mortar * 0.4f, 0f);
-                }
-                case Pattern.Planks:
-                {
-                    // grain along u; four planks across v with gaps
-                    float g = Fbm2(u, v, 2, 48, 4, seed);
-                    float plank = Mathf.Floor(v * 4f);
-                    float tone = 0.5f + (g - 0.5f) * 0.7f + (Hash((int)plank, 0, seed) - 0.5f) * 0.2f;
-                    float gap = Edge(0.5f, v * 4f - plank, 0, 1, 2.5f / 64f);
-                    return new Vector4(Mathf.Lerp(tone, 0.25f, gap), blotch, 0.5f + (g - 0.5f) * 0.5f, gap);
-                }
-                case Pattern.Brushed:
-                {
-                    float g = Fbm2(u, v, 1, 96, 3, seed);
-                    return new Vector4(0.5f + (g - 0.5f) * 0.35f + grain * 0.05f, blotch, 0.5f + (g - 0.5f) * 0.6f, 0f);
-                }
-                case Pattern.Grass:
-                {
-                    float tone = 0.5f + (Fbm(u, v, 16, 4, 0.6f, seed) - 0.5f) * 1.0f + grain * 0.35f;
-                    return new Vector4(tone, blotch, 0.5f + grain * 0.4f, 0f);
-                }
-                case Pattern.Leaves:
-                {
-                    float tone = 0.5f + (Fbm(u, v, 24, 3, 0.6f, seed) - 0.5f) * 1.1f + grain * 0.3f;
-                    return new Vector4(tone, blotch, 0.5f + grain * 0.5f, 0f);
-                }
-                case Pattern.Windows:
-                {
-                    // four 1.6 m windows per tile, each a slightly different shade, with pale frames between
-                    float wu = u * 4f;
-                    int win = Mathf.FloorToInt(wu);
-                    float f = wu - win;
-                    float frame = Mathf.Clamp01((0.06f - Mathf.Min(f, 1f - f)) / 0.015f);   // crisp mullions
-                    float tone = 0.5f + (Hash(win, 1, seed) - 0.5f) * 0.3f + (v - 0.5f) * 0.12f;
-                    return new Vector4(Mathf.Lerp(tone, 0.95f, frame), blotch, Mathf.Lerp(0.6f, 0.1f, frame), 0f);
-                }
-                default: // plaster
-                {
-                    float tone = 0.5f + (Fbm(u, v, 12, 5, 0.5f, seed) - 0.5f) * 0.5f + grain * 0.06f;
-                    return new Vector4(tone, blotch, 0.5f + grain * 0.2f, 0f);
-                }
-            }
-        }
-
-        // 1 on the cell's border lines (in u and/or v, both 0..1), fading out over `w` (same units).
-        static float Edge(float u, float v, int inU, int inV, float w)
-        {
-            float du = inU > 0 ? Mathf.Min(u, 1f - u) : 1f;
-            float dv = inV > 0 ? Mathf.Min(v, 1f - v) : 1f;
-            return Mathf.Clamp01(1f - Mathf.Min(du, dv) / w);
-        }
 
         static float Hash(int x, int y, int seed)
         {
@@ -397,21 +396,6 @@ namespace FlickCity
                 norm += amp;
                 amp *= gain;
                 cells *= 2;
-            }
-            return sum / norm;
-        }
-
-        // Stretched noise for grain and brushed streaks.
-        static float Fbm2(float u, float v, int cx, int cy, int octaves, int seed)
-        {
-            float sum = 0f, amp = 1f, norm = 0f;
-            for (int o = 0; o < octaves; o++)
-            {
-                sum += amp * Noise(u, v, cx, cy, seed + o * 31);
-                norm += amp;
-                amp *= 0.5f;
-                cx *= 2;
-                cy *= 2;
             }
             return sum / norm;
         }

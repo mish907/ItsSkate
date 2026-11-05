@@ -36,7 +36,7 @@ namespace FlickCity
         bool endBanked;
         float endTimer;
 
-        string banner = "";
+        string banner = "", bannerSub = "";
         float bannerTimer;
 
         GUIStyle big, smallCentered, button, help, title, trick, points, bannerStyle, label;
@@ -47,6 +47,16 @@ namespace FlickCity
             skater = s;
             score = sc;
             controls = c;
+        }
+
+        /// <summary>Shows another skater's trick line and speed (whoever's go it is in a challenge).</summary>
+        public void Watch(Skater s, ScoreKeeper sc)
+        {
+            if (s == skater && sc == score) return;
+            skater = s;
+            score = sc;
+            lastCount = 0;
+            endTimer = 0f;
         }
 
         public void Flash(string bigText, string smallText, Color color)
@@ -68,10 +78,11 @@ namespace FlickCity
         }
 
         /// <summary>The name of the place slides in at the top left, the way the skate games announce a spot.</summary>
-        public void ShowLocation(string name)
+        public void ShowLocation(string name, string sub = null)
         {
             SpotName = name;
             banner = name;
+            bannerSub = sub ?? "";
             bannerTimer = 3.2f;
         }
 
@@ -220,6 +231,8 @@ namespace FlickCity
             float x = safe.x + u * 0.6f - (1f - slide) * u * 4f, y = safe.y + u * 2.6f;
             Ui.Fill(new Rect(x, y, u * 2.2f * slide, u * 0.14f), new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, a));
             Ui.Text(new Rect(x, y + u * 0.2f, safe.xMax - x - u * 6f, u * 1.6f), banner.ToUpperInvariant(), bannerStyle, new Color(1f, 1f, 1f, a));
+            if (bannerSub.Length > 0)
+                Ui.Text(new Rect(x, y + u * 1.7f, safe.xMax - x - u * 6f, u * 0.8f), bannerSub.ToUpperInvariant(), label, new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, a), 0.85f);
         }
 
         // Low in the middle: the tricks in the combo, and under them the points and multiplier. A trick joining the

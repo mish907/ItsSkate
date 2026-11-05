@@ -1,24 +1,30 @@
-// The city's surfaces (URP): physically based lighting plus world-space (triplanar) detail, so boxes of any
-// size get concrete grain, sidewalk joints, asphalt aggregate, bricks, planks or window frames without UVs,
-// and the same pattern as a bump. The detail textures are made in code (Palette.cs):
-// _DetailTex  R = tone, G = big blotches, B = gloss variation, A = joints (top faces only).
-// _DetailBump RG = the pattern's slope as a tangent-space normal's xy (0.5 = flat).
+// The city's surfaces (URP): physically based lighting with photo-scanned materials (ambientCG, CC0) drawn in
+// world space (triplanar), so boxes of any size get real asphalt, concrete, paving, brick, stone, wood and metal
+// without UVs. Building facades are the exception: their meshes carry UVs (in facade tiles) and tangents, so the
+// window grid lines up with the floors and corners (_Facade = 1).
+// _MainTex  RGB albedo, A smoothness
+// _NormTex  RG normal xy (0.5 = flat), B ambient occlusion, A height
+// _Photo = 0 draws a plain colour (lines, lamps, glass, cars).
+// _FlickMacro (global, set by Palette): tileable noise for big blotches and to hide the tiling.
 Shader "FlickCity/World"
 {
     Properties
     {
-        _Color ("Colour", Color) = (1,1,1,1)
-        _Glossiness ("Smoothness", Range(0,1)) = 0.1
+        _Color ("Colour (plain surfaces)", Color) = (1,1,1,1)
+        _Tint ("Photo tint (linear)", Vector) = (1,1,1,1)
+        _Glossiness ("Smoothness (plain)", Range(0,1)) = 0.1
+        _SmoothScale ("Smoothness scale (photo)", Range(0,2)) = 1
         _Metallic ("Metallic", Range(0,1)) = 0
-        _DetailTex ("Detail (R tone, G blotches, B gloss, A joints)", 2D) = "gray" {}
-        _DetailBump ("Detail slope (RG)", 2D) = "gray" {}
-        _DetailScale ("Detail tiles per metre", Float) = 1
-        _DetailStrength ("Tone variation", Range(0,1)) = 0
+        _MainTex ("Colour (A smoothness)", 2D) = "white" {}
+        _NormTex ("Normal xy, AO, height", 2D) = "gray" {}
+        _Photo ("Photo surface", Float) = 0
+        _Scale ("Tiles per metre", Float) = 1
+        _NormalStrength ("Normal strength", Range(0,3)) = 1
+        _AOStrength ("Ambient occlusion", Range(0,1)) = 1
         _MacroStrength ("Blotches", Range(0,1)) = 0
-        _GlossVariation ("Gloss variation", Range(0,1)) = 0
-        _JointStrength ("Joints", Range(0,1)) = 0
+        _AntiTile ("Hide tiling on the ground", Range(0,1)) = 0
         _Grime ("Grime at the foot of walls", Range(0,1)) = 0
-        _Bump ("Bump", Range(0,2)) = 0
+        _Facade ("Facade (mesh UVs)", Float) = 0
     }
     SubShader
     {
@@ -28,11 +34,14 @@ Shader "FlickCity/World"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
             half4 _Color;
-            half _Glossiness, _Metallic, _DetailStrength, _MacroStrength, _GlossVariation, _JointStrength, _Grime, _Bump;
-            float _DetailScale;
+            half4 _Tint;
+            half _Glossiness, _SmoothScale, _Metallic, _Photo, _NormalStrength, _AOStrength, _MacroStrength, _AntiTile, _Grime, _Facade;
+            float _Scale;
+            float4 _MainTex_ST, _NormTex_ST;
         CBUFFER_END
-        TEXTURE2D(_DetailTex); SAMPLER(sampler_DetailTex);
-        TEXTURE2D(_DetailBump); SAMPLER(sampler_DetailBump);
+        TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
+        TEXTURE2D(_NormTex); SAMPLER(sampler_NormTex);
+        TEXTURE2D(_FlickMacro); SAMPLER(sampler_FlickMacro);
         ENDHLSL
 
         Pass
@@ -54,6 +63,8 @@ Shader "FlickCity/World"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float4 tangentOS : TANGENT;
+                float2 uv : TEXCOORD0;
             };
 
             struct Varyings
@@ -61,58 +72,121 @@ Shader "FlickCity/World"
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
-                half fogFactor : TEXCOORD2;
+                float4 tangentWS : TEXCOORD2;
+                float2 uv : TEXCOORD3;
+                half fogFactor : TEXCOORD4;
             };
 
             Varyings vert(Attributes v)
             {
                 Varyings o;
                 VertexPositionInputs p = GetVertexPositionInputs(v.positionOS.xyz);
+                VertexNormalInputs n = GetVertexNormalInputs(v.normalOS, v.tangentOS);
                 o.positionCS = p.positionCS;
                 o.positionWS = p.positionWS;
-                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                o.normalWS = n.normalWS;
+                o.tangentWS = float4(n.tangentWS, v.tangentOS.w * GetOddNegativeScale());
+                o.uv = v.uv;
                 o.fogFactor = ComputeFogFactor(p.positionCS.z);
                 return o;
+            }
+
+            // One plane of the triplanar projection, with explicit gradients so it can sit inside a branch.
+            void SamplePlane(float2 uv, float2 dx, float2 dy, out half4 c, out half4 n)
+            {
+                c = SAMPLE_TEXTURE2D_GRAD(_MainTex, sampler_MainTex, uv, dx, dy);
+                n = SAMPLE_TEXTURE2D_GRAD(_NormTex, sampler_NormTex, uv, dx, dy);
             }
 
             half4 frag(Varyings i) : SV_Target
             {
                 float3 n = normalize(i.normalWS);
-                float3 w = n * n;
-                w *= w;
-                w /= w.x + w.y + w.z;
+                half macro = SAMPLE_TEXTURE2D(_FlickMacro, sampler_FlickMacro, i.positionWS.xz * 0.037).r;
+                // which copy of the ground texture shows where (sampled out here: it needs its own gradients)
+                half tileMix = SAMPLE_TEXTURE2D(_FlickMacro, sampler_FlickMacro, i.positionWS.xz * 0.11).g;
 
-                float3 p = i.positionWS * _DetailScale;
-                half4 dx = SAMPLE_TEXTURE2D(_DetailTex, sampler_DetailTex, p.zy);
-                half4 dy = SAMPLE_TEXTURE2D(_DetailTex, sampler_DetailTex, p.xz);
-                half4 dz = SAMPLE_TEXTURE2D(_DetailTex, sampler_DetailTex, p.xy);
-                half4 d = dx * w.x + dy * w.y + dz * w.z;
+                half3 albedo = _Color.rgb;
+                half smooth = _Glossiness;
+                half ao = 1;
+                float3 nb = n;
+
+                if (_Photo > 0.5)
+                {
+                    half4 c, t;
+                    if (_Facade > 0.5)
+                    {
+                        // facades: mesh UVs in facade tiles, tangent frame from the mesh
+                        c = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
+                        t = SAMPLE_TEXTURE2D(_NormTex, sampler_NormTex, i.uv);
+                        half2 s = (t.rg * 2 - 1) * _NormalStrength;
+                        float3 tw = normalize(i.tangentWS.xyz);
+                        float3 bw = cross(n, tw) * i.tangentWS.w;
+                        nb = normalize(n + tw * s.x + bw * s.y);
+                    }
+                    else
+                    {
+                        float3 w = n * n;
+                        w *= w;
+                        w /= w.x + w.y + w.z;
+                        float3 p = i.positionWS * _Scale;
+                        float3 pdx = ddx(p), pdy = ddy(p);
+                        c = 0; t = 0;
+                        half4 pc, pt;
+                        float3 acc = 0;
+                        [branch] if (w.x > 0.02)
+                        {
+                            SamplePlane(p.zy, pdx.zy, pdy.zy, pc, pt);
+                            c += pc * w.x; t += pt * w.x;
+                            half2 s = (pt.rg * 2 - 1) * _NormalStrength;
+                            acc += float3(n.x, n.y + s.y, n.z + s.x) * w.x;
+                        }
+                        [branch] if (w.y > 0.02)
+                        {
+                            SamplePlane(p.xz, pdx.xz, pdy.xz, pc, pt);
+                            // the ground: a second, larger and turned copy blended in by the noise hides the repeats
+                            [branch] if (_AntiTile > 0.01)
+                            {
+                                const float2x2 r = float2x2(0.8, -0.6, 0.6, 0.8);
+                                float2 uv2 = mul(r, p.xz) * 0.61 + 0.37;
+                                half4 qc, qt;
+                                SamplePlane(uv2, mul(r, pdx.xz) * 0.61, mul(r, pdy.xz) * 0.61, qc, qt);
+                                half k = saturate((tileMix - 0.35h) * 3.3h) * _AntiTile;
+                                pc = lerp(pc, qc, k);
+                                pt = lerp(pt, qt, k);
+                            }
+                            c += pc * w.y; t += pt * w.y;
+                            half2 s = (pt.rg * 2 - 1) * _NormalStrength;
+                            acc += float3(n.x + s.x, n.y, n.z + s.y) * w.y;
+                        }
+                        [branch] if (w.z > 0.02)
+                        {
+                            SamplePlane(p.xy, pdx.xy, pdy.xy, pc, pt);
+                            c += pc * w.z; t += pt * w.z;
+                            half2 s = (pt.rg * 2 - 1) * _NormalStrength;
+                            acc += float3(n.x + s.x, n.y + s.y, n.z) * w.z;
+                        }
+                        float wsum = (w.x > 0.02 ? w.x : 0) + (w.y > 0.02 ? w.y : 0) + (w.z > 0.02 ? w.z : 0);
+                        c /= wsum;
+                        t /= wsum;
+                        nb = normalize(acc);
+                    }
+                    albedo = c.rgb * _Tint.rgb;
+                    smooth = c.a * _SmoothScale;
+                    ao = lerp(1, t.b, _AOStrength);
+                }
+
                 // big blotches every ~25 m break up the tiling
-                half macro = SAMPLE_TEXTURE2D(_DetailTex, sampler_DetailTex, i.positionWS.xz * 0.043).g;
-
-                half tone = 1 + (d.r - 0.5h) * 2 * _DetailStrength;
-                tone *= 1 + (macro - 0.5h) * 2 * _MacroStrength;
-                half joint = dy.a * w.y * _JointStrength;
-                tone *= 1 - joint;
+                half tone = 1 + (macro - 0.5h) * 2 * _MacroStrength;
                 // walls get dirtier toward the street
-                half grime = _Grime * 0.35h * saturate(1 - (i.positionWS.y - 0.15) / 1.2) * (1 - w.y);
+                half wall = 1 - saturate(abs(n.y) * 1.5);
+                half grime = _Grime * 0.35h * saturate(1 - (i.positionWS.y - 0.15) / 1.4) * wall;
                 tone *= 1 - grime;
 
-                // the pattern's bump, blended per plane ("whiteout" blend: the slopes are added to the face's normal)
-                half2 bx = (SAMPLE_TEXTURE2D(_DetailBump, sampler_DetailBump, p.zy).rg * 2 - 1) * _Bump;
-                half2 by = (SAMPLE_TEXTURE2D(_DetailBump, sampler_DetailBump, p.xz).rg * 2 - 1) * _Bump;
-                half2 bz = (SAMPLE_TEXTURE2D(_DetailBump, sampler_DetailBump, p.xy).rg * 2 - 1) * _Bump;
-                float3 nb = float3(n.x, n.y + bx.y, n.z + bx.x) * w.x
-                          + float3(by.x + n.x, n.y, by.y + n.z) * w.y
-                          + float3(bz.x + n.x, bz.y + n.y, n.z) * w.z;
-                nb = normalize(nb);
-
                 SurfaceData s = (SurfaceData)0;
-                s.albedo = _Color.rgb * tone;
+                s.albedo = albedo * tone;
                 s.metallic = _Metallic;
-                s.smoothness = saturate(_Glossiness * (1 + (d.b - 0.5h) * 2 * _GlossVariation) * (1 - joint));
-                // joints and the dirt at the foot of walls catch less light from the sky
-                s.occlusion = (1 - joint * 0.8h) * (1 - grime * 0.6h);
+                s.smoothness = min(saturate(smooth), 0.9h);
+                s.occlusion = ao * (1 - grime * 0.6h);
                 s.alpha = 1;
 
                 InputData input = (InputData)0;
@@ -126,9 +200,9 @@ Shader "FlickCity/World"
                 input.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
                 input.shadowMask = half4(1, 1, 1, 1);
 
-                half4 c = UniversalFragmentPBR(input, s);
-                c.rgb = MixFog(c.rgb, i.fogFactor);
-                return half4(c.rgb, 1);
+                half4 col = UniversalFragmentPBR(input, s);
+                col.rgb = MixFog(col.rgb, i.fogFactor);
+                return half4(col.rgb, 1);
             }
             ENDHLSL
         }

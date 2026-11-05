@@ -63,6 +63,29 @@ namespace FlickCity
             }
         }
 
+        /// <summary>Every part of the combo, not just the last few (to compare two tricks in a challenge).</summary>
+        public string FullText
+        {
+            get
+            {
+                var sb = new StringBuilder();
+                for (int i = 0; i < parts.Count; i++)
+                {
+                    if (i > 0) sb.Append(" + ");
+                    sb.Append(parts[i]);
+                }
+                if (holding)
+                {
+                    if (parts.Count > 0) sb.Append(" + ");
+                    sb.Append(holdName);
+                }
+                return sb.ToString();
+            }
+        }
+
+        /// <summary>The whole of the last combo that was banked or lost.</summary>
+        public string LastFullText { get; private set; } = "";
+
         /// <returns>The part's index in this combo, for <see cref="ReplacePart"/> and <see cref="MergePart"/>.</returns>
         public int Add(string name, float pts)
         {
@@ -150,6 +173,7 @@ namespace FlickCity
         {
             long value = ComboValue;
             string text = ComboText;
+            LastFullText = FullText;
             Total += value;
             if (value > BestCombo) BestCombo = value;
             Clear();
@@ -158,6 +182,7 @@ namespace FlickCity
 
         public void Bail()
         {
+            LastFullText = FullText;
             if (HasCombo) Lost?.Invoke(ComboText);
             Clear();
         }

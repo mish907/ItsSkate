@@ -58,7 +58,9 @@ namespace FlickCity
                 b.localPosition = BlockCenter(col, row);
                 build(b, city);
                 Corners(b);
+                FlushDetail(b);
             }
+            FlushDetail(root);
 
             StaticBatchingUtility.Combine(root.gameObject);
             return city;
@@ -97,17 +99,7 @@ namespace FlickCity
             if (r - sr > 0.5f) GrindRail.Add(b, new Vector3(sr, y, z + 0.08f), new Vector3(r, y, z + 0.08f), "Ledge");
         }
 
-        static void PalmTree(Transform b, Vector3 basePos, float height)
-        {
-            Vector3 top = basePos + new Vector3(0.25f, height, 0.1f);
-            Shapes.Bar(b, "Palm trunk", basePos, top, 0.34f, Palette.Trunk);
-            for (int i = 0; i < 7; i++)
-            {
-                Quaternion q = Quaternion.Euler(0f, i * 51f + Range(-10f, 10f), 0f) * Quaternion.Euler(Range(18f, 32f), 0f, 0f);
-                Shapes.Visual(b, "Palm leaf", Shapes.Sphere, Palette.PalmLeaves, top + q * new Vector3(0f, -0.25f, 1.4f), q,
-                    new Vector3(0.7f, 0.12f, 3.0f), 0.1f);
-            }
-        }
+        static void PalmTree(Transform b, Vector3 basePos, float height) => Trees.Palm(b, basePos, height, Rng);
 
         static void Pond(Transform b, float x, float z, float sx, float sz, float rim)
         {
@@ -166,6 +158,10 @@ namespace FlickCity
             Bench(b, new Vector3(-9f, B, -10f), 90f);
             Bench(b, new Vector3(9f, B, -10f), 90f);
             Add(city, b, "Hollywood High 16 · LA", new Vector3(-1.3f, B + h + 0.05f, 16f), 180f);   // beside the rail, not into it
+            const string hh = "Hollywood High 16 · LA";
+            city.TrickGoal(b, hh, "Ollie the Hollywood 16", null, new Vector3(-2.6f, B + h - 0.4f, 1f), new Vector3(2.6f, B + h + 2f, 7f),
+                new Vector3(-6f, -0.5f, -12f), new Vector3(6f, B + 0.6f, -2.4f), 2.2f);
+            city.GrindGoal(b, hh, "Boardslide the Hollywood High rail", "Boardslide", new Vector3(-0.9f, B, -3f), new Vector3(0.9f, B + h + 2f, 2.6f), 2f);
         }
 
         // El Toro: twenty stairs, the handrail down one side, a long run-up across the yard.
@@ -179,6 +175,8 @@ namespace FlickCity
             Handrail(b, new Vector3(-2.25f, B + h + 0.9f, 0.2f), new Vector3(-2.25f, B + 0.9f, -19 * 0.32f - 0.25f), 0.9f);
             Building(b, 7f, 19f, 18f, 9f, B + h, 9f, Palette.Buildings[0]);
             Add(city, b, "El Toro 20 · LA", new Vector3(-4f, B + h + 0.05f, 14f), 180f);
+            city.TrickGoal(b, "El Toro 20 · LA", "Ollie El Toro", null, new Vector3(-6.2f, B + h - 0.4f, -0.5f), new Vector3(-1.8f, B + h + 2f, 5f),
+                new Vector3(-9f, -0.5f, -16f), new Vector3(1f, B + 0.6f, -6.2f), 2.8f);
         }
 
         // Carlsbad: off the end of the raised walkway, over the path, onto a bank going away.
@@ -194,6 +192,8 @@ namespace FlickCity
             Tree(b, new Vector3(13f, B, 8f), 1f);
             Building(b, 0f, -19f, 34f, 9f, B, 8f, Palette.Buildings[3]);
             Add(city, b, "Carlsbad Gap · LA", new Vector3(0f, B + 1.25f, 20f), 180f);
+            city.GapGoal(b, "Carlsbad Gap · LA", "Ollie the Carlsbad gap", new Vector3(-5.2f, B + 0.8f, 1.8f), new Vector3(5.2f, B + 3f, 6f),
+                new Vector3(-5.2f, -0.5f, -12f), new Vector3(5.2f, B + 1.2f, -2.2f));
         }
 
         // ------------------------------------------------------------------ Barcelona and London
@@ -214,6 +214,9 @@ namespace FlickCity
             Ledge(b, new Vector3(16f, B, 2f), 90f, 5f, 0.6f, 0.45f, Palette.Marble);
             Ledge(b, new Vector3(-2f, B, -16f), 90f, 6f, 0.6f, 0.45f, Palette.Marble);
             Add(city, b, "MACBA · Barcelona", new Vector3(4f, B + 0.05f, -20f), 0f);
+            city.GrindGoal(b, "MACBA · Barcelona", "Grind 6 m of the long marble ledge", null, new Vector3(-12.5f, B + 0.2f, 7.8f), new Vector3(20.5f, B + 1.2f, 9.4f), 6f);
+            city.TrickGoal(b, "MACBA · Barcelona", "Kickflip down the MACBA three", TrickId.Kickflip, new Vector3(-22f, B + 0.3f, -13f), new Vector3(-7.8f, B + 2f, -1f),
+                new Vector3(-6.8f, -0.5f, -14f), new Vector3(2f, B + 0.5f, 0f), 0.4f);
         }
 
         // Southbank: banks and pillars under the concrete of the arts centre, every surface sprayed.
@@ -244,6 +247,7 @@ namespace FlickCity
             Shapes.Wedge(b, "Bank W", new Vector3(-3f, B, 1f), 90f, 5f, 3f, 0.9f, Palette.Concrete);
             Ledge(b, new Vector3(0f, B, -8f), 90f, 7f, 0.8f, 0.4f, Palette.Concrete);
             Add(city, b, "Southbank · London", new Vector3(0f, B + 0.05f, -19f), 0f);
+            city.ComboGoal(b, "Southbank · London", "Bank an 8,000 point combo under the Southbank", new Vector3(-24f, -1f, -24f), new Vector3(24f, 6f, 24f), 8000f);
         }
 
         // ------------------------------------------------------------------ the East Coast
@@ -263,6 +267,9 @@ namespace FlickCity
                     Ledge(b, new Vector3(x, B, z), 0f, 6f, 0.6f, 0.5f, Palette.Granite);
             Ledge(b, new Vector3(0f, B, -18f), 90f, 8f, 0.6f, 0.5f, Palette.Granite);
             Add(city, b, "Love Park · Philadelphia", new Vector3(0f, B + 1.05f, 9.5f), 180f);
+            city.TrickGoal(b, "Love Park · Philadelphia", "Kickflip down the Love Park steps", TrickId.Kickflip, new Vector3(-7.5f, B + 0.6f, 2.5f), new Vector3(7.5f, B + 2.5f, 9f),
+                new Vector3(-9f, -0.5f, -9f), new Vector3(9f, B + 0.6f, 1.2f), 0.8f);
+            city.GrindGoal(b, "Love Park · Philadelphia", "Grind 3 m of a granite ledge", null, new Vector3(-12.5f, B + 0.2f, -17f), new Vector3(12.5f, B + 1.1f, -1.5f), 3f);
         }
 
         // The Brooklyn Banks: steep red brick banks either side, a wall along the top, the bridge overhead.
@@ -280,6 +287,7 @@ namespace FlickCity
             Shapes.Box(b, "Bridge deck", new Vector3(0f, B + 12.75f, 0f), new Vector3(52f, 1.5f, 10f), Palette.DarkMetal, 0f, false);
             Ledge(b, new Vector3(0f, B, 2f), 0f, 10f, 0.6f, 0.5f, Palette.BrickPaving);
             Add(city, b, "Brooklyn Banks · NYC", new Vector3(0f, B + 0.05f, -19f), 0f);
+            city.GrindGoal(b, "Brooklyn Banks · NYC", "Grind 6 m of the wall on top of the banks", null, new Vector3(-18f, B + 2.4f, -15f), new Vector3(18f, B + 3.8f, 15f), 6f);
         }
 
         // ------------------------------------------------------------------ San Francisco
@@ -301,6 +309,7 @@ namespace FlickCity
             Building(b, 0f, 19f, 40f, 8f, B + h, 12f, Palette.Buildings[6]);
             Bench(b, new Vector3(-10f, B, -10f), 90f);
             Add(city, b, "Hubba Hideout · SF", new Vector3(0f, B + h + 0.05f, 12f), 180f);
+            city.GrindGoal(b, "Hubba Hideout · SF", "Boardslide the Hubba", "slide", new Vector3(-3.4f, B, -0.5f), new Vector3(3.4f, B + h + 1.5f, 3.6f), 1.5f);
         }
 
         // Wallenberg: the schoolyard ends in four huge steps, the 4-block, over a two metre drop.
@@ -313,6 +322,8 @@ namespace FlickCity
             Stairs(b, new Vector3(0f, B + h, 0f), 0f, 8f, 0.5f, 1f, B, Palette.Concrete);
             Building(b, 0f, 20.5f, 36f, 6f, B + h, 10f, Palette.Brick);
             Add(city, b, "Wallenberg 4 · SF", new Vector3(0f, B + h + 0.05f, 15f), 180f);
+            city.TrickGoal(b, "Wallenberg 4 · SF", "Ollie the Wallenberg 4", null, new Vector3(-4.2f, B + h - 0.4f, -0.5f), new Vector3(4.2f, B + h + 2f, 5f),
+                new Vector3(-8f, -0.5f, -12f), new Vector3(8f, B + 0.6f, -3.2f), 1.8f);
         }
 
         // Pier 7: rows of long smooth ledges on the waterfront, benches, and the pier's wooden deck.
@@ -328,6 +339,7 @@ namespace FlickCity
             Bench(b, new Vector3(-16f, B, 17f), 90f);
             Bench(b, new Vector3(4f, B, 17f), 90f);
             Add(city, b, "Pier 7 · SF", new Vector3(-21f, B + 0.05f, -12f), 90f);
+            city.GrindGoal(b, "Pier 7 · SF", "Grind 5 m of a Pier 7 ledge", null, new Vector3(-14f, B + 0.2f, -16f), new Vector3(16f, B + 1f, 14f), 5f);
         }
 
         // EMB (Justin Herman Plaza): red brick, the raised platform and its steps (the Gonz gap), granite ledges, and
@@ -348,6 +360,8 @@ namespace FlickCity
             }
             Planter(b, new Vector3(-17f, B, -16f), 3f, 0.6f, true);
             Add(city, b, "EMB · SF", new Vector3(-4f, B + 1.05f, 9f), 180f);
+            city.TrickGoal(b, "EMB · SF", "Kickflip down the EMB steps", TrickId.Kickflip, new Vector3(-16f, B + 0.6f, -3.5f), new Vector3(8f, B + 2.5f, 11f),
+                new Vector3(-17f, -0.5f, -14f), new Vector3(9f, B + 0.6f, -5.2f), 0.8f);
         }
 
         // ------------------------------------------------------------------ Israel
@@ -368,6 +382,7 @@ namespace FlickCity
             Planter(b, new Vector3(-15f, B, 6f), 3f, 0.6f, true);
             Planter(b, new Vector3(-15f, B, -8f), 3f, 0.6f, true);
             Add(city, b, "Tel Aviv Museum of Art", new Vector3(-10f, B + 0.05f, -20f), 0f);
+            city.GrindGoal(b, "Tel Aviv Museum of Art", "Grind 5 m of a museum ledge", null, new Vector3(-3.5f, B + 0.2f, -16.6f), new Vector3(11.5f, B + 1f, -3.4f), 5f);
         }
 
         // Safra Square (Jerusalem city hall): Jerusalem stone, palms, a wide stair with a rail down the middle.
@@ -388,6 +403,8 @@ namespace FlickCity
             Ledge(b, new Vector3(-9f, B, -4f), 90f, 5f, 0.6f, 0.45f, Palette.JerusalemStone);
             Ledge(b, new Vector3(9f, B, -4f), 90f, 5f, 0.6f, 0.45f, Palette.JerusalemStone);
             Add(city, b, "Safra Square · Jerusalem", new Vector3(-2.5f, B + h + 0.05f, 7f), 180f);   // beside the rail
+            city.TrickGoal(b, "Safra Square · Jerusalem", "Kickflip the Safra stairs", TrickId.Kickflip, new Vector3(-5.2f, B + h - 0.4f, 0.5f), new Vector3(5.2f, B + h + 2f, 6f),
+                new Vector3(-7f, -0.5f, -10f), new Vector3(7f, B + 0.6f, -2.2f), 1.2f);
         }
 
         // The Tel Aviv Port boardwalk: a wooden deck rolling in dunes, big wooden steps down toward the sea.
@@ -404,6 +421,8 @@ namespace FlickCity
             Stairs(b, new Vector3(4f, B + 1.35f, 14f), 180f, 16f, 0.45f, 0.9f, B, Palette.Wood);
             Shapes.Block(b, "Hangar", -15f, 16f, 14f, 12f, B, 7f, Palette.WarehouseWall);
             Add(city, b, "Tel Aviv Port", new Vector3(10f, B + 0.05f, -20f), 0f);
+            city.TrickGoal(b, "Tel Aviv Port", "Ollie down the big wooden steps", null, new Vector3(-4.2f, B + 1f, 9f), new Vector3(12.2f, B + 3f, 14.6f),
+                new Vector3(-5f, -0.5f, 15.6f), new Vector3(13f, B + 0.6f, 24f), 1f);
         }
 
         // Rabin Square: the big open square, the city hall on its columns, three steps up, the pool.
@@ -420,6 +439,7 @@ namespace FlickCity
             Pond(b, 11f, -6f, 12f, 8f, 0.45f);
             for (float z = -16f; z <= 8.1f; z += 8f) Tree(b, new Vector3(-20f, B, z), 1f);
             Add(city, b, "Rabin Square · Tel Aviv", new Vector3(-6f, B + 0.05f, -19f), 0f);
+            city.GrindGoal(b, "Rabin Square · Tel Aviv", "Grind a Rabin Square handrail", null, new Vector3(-9f, B, 10f), new Vector3(9f, B + 2.2f, 12.8f), 1f);
         }
 
         // Hayarkon Park's skatepark: quarter pipes, a pyramid, a bank to ledge and rails.
@@ -444,6 +464,7 @@ namespace FlickCity
             FlatRail(b, new Vector3(4f, g, -14f), new Vector3(4f, g, -6f), 0.4f);
             Ledge(b, new Vector3(10f, g, -15f), 90f, 6f, 0.7f, 0.4f, Palette.Ramp);
             Add(city, b, "Hayarkon Skatepark · Tel Aviv", new Vector3(-4f, 0.08f, -21f), 0f);
+            city.AirGoal(b, "Hayarkon Skatepark · Tel Aviv", "Air out of the big quarter pipe", new Vector3(-11.5f, 1f, 13f), new Vector3(11.5f, 4f, 17f), 0.8f);
         }
     }
 }

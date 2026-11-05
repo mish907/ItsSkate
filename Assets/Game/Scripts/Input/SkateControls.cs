@@ -57,8 +57,31 @@ namespace FlickCity
             TouchMode = Application.isMobilePlatform;
         }
 
+        /// <summary>Driven from outside (the computer rival, or player 2's skater fed by Challenges): reads no input itself.</summary>
+        public bool External;
+
+        /// <summary>Everything the player did this frame, even while <see cref="SkateLocked"/> keeps it from the skater.</summary>
+        public ControlFrame Raw;
+
+        /// <summary>
+        /// Someone else is skating (a challenge turn): <see cref="Current"/> keeps the menu, camera, help and reset
+        /// buttons, but nothing that moves the skater.
+        /// </summary>
+        public bool SkateLocked;
+
+        public static ControlFrame Idle => new ControlFrame { DirectTrick = -1 };
+
+        /// <summary>A frame with only the skating in it (for handing the player's input to another skater).</summary>
+        public static ControlFrame SkatingOnly(ControlFrame f) => new ControlFrame
+        {
+            Steer = f.Steer, PushHeld = f.PushHeld, PushPressed = f.PushPressed, Brake = f.Brake, Flick = f.Flick,
+            FlickActive = f.FlickActive, FlickReleased = f.FlickReleased, DirectTrick = f.DirectTrick, NollieKey = f.NollieKey,
+            GrabKey = f.GrabKey, ManualKey = f.ManualKey, Switch = f.Switch, AnyPress = f.AnyPress,
+        };
+
         void Update()
         {
+            if (External) return;
             var f = new ControlFrame { DirectTrick = -1 };
             if ((menu != null && menu.Visible) || (gameMenu != null && gameMenu.Visible))
             {
@@ -66,7 +89,7 @@ namespace FlickCity
                 if (touches.Count > 0) TouchMode = true;
                 leftId = rightId = -1;
                 mouseStick = false;
-                Current = f;
+                Raw = Current = f;
                 return;
             }
             ReadTouches(ref f);
@@ -74,6 +97,15 @@ namespace FlickCity
             ReadKeyboard(ref f);
             ReadPad(ref f);
             f.Steer = Vector2.ClampMagnitude(f.Steer, 1f);
+            Raw = f;
+            if (SkateLocked)
+            {
+                f = new ControlFrame
+                {
+                    DirectTrick = -1, Reset = f.Reset, CameraToggle = f.CameraToggle, Help = f.Help, GraphicsToggle = f.GraphicsToggle,
+                    Customize = f.Customize, Menu = f.Menu, AnyPress = f.AnyPress,
+                };
+            }
             Current = f;
         }
 

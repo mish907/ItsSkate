@@ -1,6 +1,6 @@
 # Flick City handoff
 
-Written 2026-10-29, updated 2026-11-04. Everything is on the branch
+Written 2026-10-29, updated 2026-11-05. Everything is on the branch
 `realism-update` (made from `main` at `c28dff5`, no remote), not merged into
 `main` yet. The commits on it, oldest first: "Switch to URP and make the
 skater look and ride more realistically", "Give the game a Skate 3 style look"
@@ -9,8 +9,9 @@ the menu), **version 0.7** (`66920ec`: a forgiving trick stick, the fakie
 push, the trick list), **version 0.8** (`157f0f8`: tricks as shove-it +
 flip, and a switch button), **version 0.9** (`47bd295`: the legs: pushing,
 ollies and flips, and the same pushing foot in every stance), **version 0.10**
-(`70fa3c3`: the arms and hands) and **version 0.11** (real-life scale physics,
-no crashes from small turns, the posture compared with Skate 3). Each version commit includes the version bump in
+(`70fa3c3`: the arms and hands), **version 0.11** (`3890380`: real-life scale physics,
+no crashes from small turns, the posture compared with Skate 3) and **version 0.12** (a real-looking city,
+challenges against the computer or a friend, spot goals; not committed until the user asks). Each version commit includes the version bump in
 `ProjectSettings/ProjectSettings.asset`. The editor's own URP changes to
 `ProjectSettings/GraphicsSettings.asset` (linear light intensity and colour
 temperature), `QualitySettings.asset` (4x MSAA, no LOD cross-fade) and the new
@@ -25,8 +26,9 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.11 is built**: `Builds/Skate v0.11.apk` (44.5 MB, built
-  2026-11-04; real-life scale physics and Skate 3's posture), and
+- **The APK of version 0.12 is built**: `Builds/Skate v0.12.apk` (59.6 MB, built
+  2026-11-05; the real-looking city, challenges and spot goals), and `Skate v0.11.apk`
+  (real-life scale physics and Skate 3's posture),
   `Skate v0.10.apk` (the arms and hands), `Skate v0.9.apk` (the legs: pushing,
   ollies and flips, the same pushing foot in every stance), `Skate v0.8.apk`
   (tricks as shove-it + flip, the switch button), `Skate v0.7.apk` and
@@ -37,6 +39,7 @@ after 0.8, at the user's request.
   `Skate3 (before skater update).apk`). `Builds/` is git-ignored. Burst comes
   in with URP, so a build also leaves a
   `Flick City_BurstDebugInformation_DoNotShip` folder there; it isn't needed.
+- The 0.12 APK is 15 MB bigger than 0.11, almost all of it the photo surfaces.
 - **None of the updates has run on a phone yet.** The "Not verified" lists are
   the work that's left to check.
 
@@ -56,16 +59,85 @@ after 0.8, at the user's request.
   or the build overwrites that version's APK.
 - Look for `[Flick City] APK built:` in the log. The size printed there is
   Unity's uncompressed total (hundreds of MB), not the APK file size.
-- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.11`
-  (version code 11; 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
+- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.12`
+  (version code 12; 0.11 was 11, 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
   key, so a new build installs over an older one built on the same PC. A build
   from another PC has to be uninstalled first.
 - Install by copying the APK to the phone and opening it (allow installing
   unknown apps), or over USB with debugging on:
 
   ```bash
-  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.11.apk"
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.12.apk"
   ```
+
+## Version 0.12: a real-looking city, challenges and spot goals
+
+APK `Builds/Skate v0.12.apk` (built 2026-11-05). The user asked: "make the world look like real world" and
+"add challenges against other player like S.K.A.T.E game etc". Asked to choose, they took: a **computer rival
+and pass-the-phone 2 players** (online play was offered as a much bigger job, not chosen); **downloading CC0
+photo textures** from ambientCG (approved); and **1-Up, Score attack and Spot goals** besides S.K.A.T.E.
+
+| Area | Files | Summary |
+|---|---|---|
+| Photo surfaces | `Resources/Surfaces/*` (42 PNGs + `AMBIENTCG.txt`), `Editor/SurfaceImport.cs` | 20 ambientCG CC0 sets at 1K (see `AMBIENTCG.txt` for which is which). Packed with Python/PIL: `<id>_c` = sRGB albedo + smoothness (1 − roughness) in A; `<id>_n` = linear OpenGL normal xy, AO in B, height in A. 2:1 sets (Concrete034, PavingStones122, CorrugatedSteel009) were tiled to squares; the corrugated steel turned 90° (normal xy swizzled) so its ribs run up the wall. `SurfaceImport` (AssetPostprocessor, `GetVersion` 1): default texture type, sRGB off for `_n`, mipmaps (Kaiser), repeat, trilinear, aniso 4, max 1024, Android override ASTC 6×6. The packing script isn't in the repo; to add a set, pack it the same way and add its mean linear colour to `Palette.Means` |
+| World shader | `Shaders/FlickWorld.shader` | Rewritten round the photos: triplanar `_MainTex`/`_NormTex` at `_Scale` tiles per metre, each plane sampled with explicit gradients inside a `[branch]` (axis-aligned faces read one plane). The ground plane (`_AntiTile`) blends in a second copy turned 37° and scaled 0.61, where the global `_FlickMacro` noise (G, every ~9 m) says, to hide repeats. `_Tint` (linear) multiplies the photo; `_Photo` 0 draws a plain `_Color` (paint, glass, cars, skater parts). `_Facade` 1 uses the mesh's UVs and tangents instead (building facades). Normals: the photo's xy added to the face normal per plane (as before, UDN-style). Smoothness capped at 0.9. The old procedural detail textures are gone |
+| Palette | `World/Palette.cs` | Each world colour `Define`s a photo, its real tile size in metres, how far it's tinted toward the palette colour (`Tint`, from the photo's measured mean), smoothness and normal scale, AO, blotches, anti-tiling, wall grime, metallic. Facade materials (`Palette.Facade(kind, tint)`, `FacadeLayout`: floors and window columns per tile, the U/V offsets where a pier and a floor line start, measured from the photos by folding their brightness by the window period). The macro noise texture (128², R blotches, G anti-tile mix) is made at startup and set global. New plain colours for street details (glass, frames, rubber, chrome, lights, hydrant red, sign green ...), `RoofEdge`, more car colours, `ShopColours` |
+| Buildings | `World/Buildings.cs`, `World/Shapes.cs` (`MeshBatch`, `FacadeMesh`), `World/CityBuilder.cs` | `CityBuilder.Building` now calls `Buildings.Building`: a solid core box, a low granite plinth, a ground floor of **shopfronts** on walls facing away from the block's middle (shop window with mullions and a sill panel, a glass door with a handle, a sign with a pale lettering strip, an awning on some, a door light), service doors and vents on the inner walls, a **glass lobby** for towers, a stone band over the ground floor, then either a **photo facade** (brick grid, brick piers, concrete grid, glass curtain wall; `FacadeMesh` gives each wall whole window columns and starts at a floor line) or **framed windows** (plaster and Jerusalem stone: frame, glass, mullion, sill, lintel, some blinds), a cornice and parapet, rooftop units, a stair bulkhead and on some an old **wooden water tank on legs**. Warehouses: corrugated steel, high strip windows, roller doors. Houses get windows with sills, some shutters, a front door with a step and a light, and a chimney (`HouseDetails`). All the small parts go into a per-block `Shapes.MeshBatch` (`CityBuilder.Detail`, flushed per block by `FlushDetail`): one mesh per material per block, no colliders |
+| Trees | `World/Trees.cs`, `Shaders/FlickFoliage.shader`, `Resources/FlickCity_Foliage.mat` (made by `ProjectSetup`) | Trees: a tapered bark trunk (Bark014 photo, capsule collider) and 4–5 branches, and a crown of 16–21 clumps of three crossed leaf cards with normals bent out from the crown's middle (it shades as a round mass). Palms: a curved six-segment trunk and 10–13 drooping fronds. The leaf atlas (512×256: a leaf clump, a palm frond) is drawn in code; its mipmaps get their alpha boosted so far trees don't thin out, and the see-through background is leaf green so edges don't darken. `FlickCity/Foliage`: alpha-tested, two-sided, light through the leaves when looking toward the sun, wind sway by vertex colour alpha (also in the shadow and depth passes) |
+| Street props | `World/Props.cs`, `World/CityBuilder.cs` (`StreetFurniture`, `RoadMarkings`, `LightPole`, `Car`) | Street lamps with an arm over the road (toward the nearest block edge), a traffic signal on every corner of ordinary blocks (mast arm, heads facing the traffic coming in, a pedestrian button, green street-name signs), hydrants, bins beside benches, parking meters, newspaper boxes, bus shelters (glass, invisible box colliders), manhole covers in the lanes, drains in the gutters, stop lines before the crossings. **Cars**: sedan, hatchback, SUV, van, lofted from side-profile stations into a smooth body with glass where the cabin is (sides and the sloping windscreen/rear window), tyres, chrome rims, dark wheel arches, lights, grille, plates, mirrors; one box collider. Cars are parked along the curbs of office and house blocks (40 % of the slots, nose the way traffic goes, keeping right) |
+| Spot goals | `World/Goals.cs`, `Game/GoalTracker.cs`, both map builders | 40 goals, made next to the spots they belong to with boxes in block space: Trick (took off in A, landed in B, at least a drop, a given trick or any), Gap (A to B either way), Grind (on a rail in A, metres, name contains), Manual (start and end in A, metres), Air (peak above the take-off), Combo (banked in A), Speed (m/s in A). `GoalTracker` listens to the player's skater (`AirLanded`, `GrindEnded`, `ManualEnded`, `score.Banked`, speed each frame), flashes "Goal! … n / 40" and saves done goals in PlayerPrefs (`goals0`, `goals1`). The spot banner says how many are done there |
+| Challenges | `Game/Challenges.cs`, `Game/RivalBrain.cs`, `Skater/Skater.cs`, `Skater/ScoreKeeper.cs`, `Input/SkateControls.cs`, `Skater/SkateAudio.cs` | **S.K.A.T.E.** (flatground: a grind, a drop of more than 0.35 m, a powerslide or a repeat doesn't count as a set; 20 s a go; two tries on the last letter), **1-Up** (beat the last combo or take a letter, O.U.T.; 30 s a go; a letter resets the bar), **Score attack** (2 minutes at the current spot; vs the computer a target of about 12k / 30k / 60k by level, or player 2's run). Played on `City.Battle` (Main Street, x = −1.5, heading north from z = −104, both maps), the waiting skater 3 m to the side. A second `Skater` (`Npc = true`: its bails don't flash or respawn the game) with its own `ScoreKeeper` and an `External` `SkateControls`; `Challenges` (execution order −45, after input, before the skaters) gives the frame to whoever's go it is: the player's own (`SkateLocked` keeps the menu, camera, help and reset), player 2 (`SkatingOnly(main.Raw)`), or `RivalBrain.Tick()`. The camera and the HUD's trick line follow the one skating (`Hud.Watch`). Pass the phone: a "Player 2's go · tap to start" screen when the human changes. Matching is by the banked combo's full text (`ScoreKeeper.LastFullText`), so stance prefixes, spin names, grabs and manuals must all match. **The rival** (`RivalBrain`): a `Recipe` of `Move`s (pops with trick/nollie/spin/grab/late trick, manuals), skated frame by frame with the real controls (push to speed, `DirectTrick` + `NollieKey`, steer through the spin until `AirSpin` is within 25° of it, hold the grab, flick the late trick, hold `ManualKey` into the landing for manual chains, roll away), or `Launch`ed in fakie. When copying, it skates the recipe recorded from your go (`AirRecord`s and manuals). It lands with chance `base − difficulty × penalty` (Easy 0.82/0.55, Medium 0.92/0.38, Hard 0.985/0.2) and misses by bailing as it comes down. It sets tricks from a pool per level (Hard: 360 flips, lasers, doubles, impossibles ...) with nollie, switch, 180s and manuals, not repeating its own; in 1-Up it chains pops and manuals until its estimate beats the bar. Skater: `AirRecord` (trick, nollie, stance, spin, grab, take-off, landing, peak, name), events, `Npc`, `Launch`, `AirSpin`; rival sounds are 3D (`SoundIn3D`) |
+| Menu | `Game/GameMenu.cs`, `Game/Game.cs`, `Game/Hud.cs` | Main menu: **CHALLENGES** (second). Its page: S.K.A.T.E., 1-Up, Score attack (at the current spot), **Opponent** ‹ Computer Easy / Medium / Hard / 2 players › (saved, `opponent`), **Spot goals** (n / 40) → a page of spots with goals (done / total) → that spot's goals (DONE) and **Skate here**; Quit challenge while one is on. During a challenge: the menu pauses it, Reset only restarts a go nothing has happened in yet, T (next spot) and the Skater screen are off, the "Bail!"/slam flashes are left to the challenge's own messages. Changing map or going to a spot ends it |
+
+### Verification that was done
+
+- Compiles with no errors or warnings in our code (batch compile, then the Windows and Android builds).
+- A new temporary screenshot harness (Windows build, 1600×900; `ShotHarness.cs` and `ShotBuild.cs`, deleted
+  again; a copy is in this session's scratchpad `harness/` folder), scripts:
+  - `look`: street views at eye height in both maps (Main Street, a junction, offices, towers, houses, the park,
+    the parking lot, the skatepark, the plaza, close up on a car and a shopfront, an aerial) and the spots from
+    the game camera. Fixed from those: polished granite shimmered like snow and mirrored the sky (plazas, the
+    School, Hubba Hideout) → honed (2.6 m tiles, smoothness × 0.3); MACBA's marble washed out to white → darker.
+  - `skate`: a game of S.K.A.T.E. against Medium, the harness setting kickflips, heelflips and shove-its (and
+    missing every third go on purpose). The rival copied every kickflip and heelflip, missed an FS 360 shove-it
+    match and some sets by bailing ("Over-flipped it", ragdoll), set its own tricks ("FS 360 Shove-it",
+    "Varial Kickflip + Manual", "Switch Hardflip"), letters lit up, the "already done" rule fired. Fixed from
+    it: "You sets again" wording, the rival setting a trick that was already done (it now predicts the name),
+    the panel line naming the wrong skater during a result, long lines cut off (they shrink to fit now).
+  - `oneup`: 1-Up against Hard: "You put up 2,445", the rival's letters O, U, the rival putting up 4,332 with a
+    manual line, "2,436 didn't beat 4,332". Fixed: the rival opened with needlessly hard lines (it now picks the
+    likeliest to land of a dozen that beat the bar).
+  - `attack`: score attack with 2 players: the pass-the-phone screen, the clock, "Time!", player 2's go.
+  - `menu`: the main menu with CHALLENGES, its page (opponent ‹ 2 players ›, spot goals 0 / 21), the spot goals
+    list by spot and the Plaza's goals with Skate here.
+  - `goals`: from the Hilltop down the hill: "Bomb the hill at 40 km/h" ticked at 11.3 m/s.
+  - A second round after the fixes (rebuilt): S.K.A.T.E. again: the rival no longer set a repeat, set
+    "Nollie Hardflip", "BS Pop Shove-it", "Varial Heelflip + Manual", "Varial Kickflip", "Hardflip", the wording
+    read right ("You set again", "You have to land it"), and with four letters the last go said "two tries".
+    The granite and marble views again (honed granite reads as paving, no mirror). The marble was toned down
+    once more after that and not shot again.
+- Not shown by the harness: player 2's go in score attack. The harness's "tap" is written after the challenge
+  has read the input that frame, so the pass-the-phone screen never saw it (a real tap is read first, by
+  `SkateControls` at order −50). The screen itself, the first run's clock and "Time!" were shot.
+
+### Not verified yet
+
+- **On the phone**, all of it, and especially: frame rate and memory with the photo textures (40 at up to 1K,
+  ASTC 6×6), the facades, the leaf cards (alpha test overdraw) and the merged detail meshes; startup time
+  (the per-block mesh merging and the leaf atlas are made at load); the APK size; the challenge panel's text
+  sizes and the pass-the-phone screen with a thumb.
+- **Spot goals** were only checked by riding the hill (the Speed goal) and by reading the boxes against the
+  builders' geometry. The trick, gap, grind, manual, air and combo goals haven't been completed in a run: a box
+  can be off by a step or a rail's height. If one doesn't tick, check its boxes in `CityBuilder`/`WorldSpots`
+  (they're in the block's local space, next to the spot that builds the obstacle).
+- **The rival copying harder sets**: the runs only had it copy kickflips, heelflips, shove-its and its own lines.
+  A set with a 180 depends on the rival's spin landing the same FS/BS (the steer sign is worked out from the
+  rival's own stance and fakie); a late trick, a grab or a nose manual in a set haven't been copied in a run.
+  Flatground 360 spins can't be done in a flat ollie's air, by the player or the rival.
+- 2 players in S.K.A.T.E. and 1-Up (only score attack was run with 2 players); a gamepad for player 2.
+- Score attack's computer targets (12k / 30k / 60k) are guesses at what a player scores in two minutes.
+- Cars, trees and props were seen from the street, not close up from every side; the parked cars along curbs
+  may get in the way of lines in the street that were clear before.
 
 ## Version 0.11: real-life scale physics and Skate 3's posture
 
@@ -745,6 +817,10 @@ customisable skater and make it more lifelike (not import a scanned model).
 - During a build URP's performance-test package writes
   `Assets/Resources/PerformanceTestRunInfo.json` and removes it again. If a
   build is killed half way, delete the folder by hand.
+- The 0.12 APK build ended with `d3d12: Unrecoverable GPU device error` (exit code 21) in URP's
+  performance-test cleanup **after** the APK was written: the APK was whole (zip test), signed with the debug
+  key and version 0.12 / 12 (`apksigner verify`, `aapt2 dump badging` from the SDK's build-tools 36). If a
+  build ends like that, check the APK the same way before building again.
 - The 0.9 APK build once crashed with `D3D12Fence::Wait ... Device removal`
   (the graphics driver dropped the GPU; exit code 21, no APK). It wasn't our
   code: deleting `Assets/Resources` (above) and building again worked.
@@ -759,7 +835,11 @@ customisable skater and make it more lifelike (not import a scanned model).
 - The screenshot harness needs `Application.runInBackground = true`, and even
   then the player crawled when its window wasn't in front. If a run stalls,
   run it again or split it into parts.
-- The latest copy of the harness (with `-script physics|arms|legs|switch|tricks|body|world|tour`;
+- **0.12's harness** (`-script look|skate|oneup|attack|menu|goals`, `-map N`; it drives the challenges by
+  writing `SkateControls.Raw`/`Current` and logs `Challenges`' private state by reflection into `log.txt`) is in
+  `C:\Users\Misha\AppData\Local\Temp\claude\ccaba83ea13bc6f7\995871de-dccc-4b48-9cb9-374d9d81e43c\scratchpad\harness\`
+  with the same `ShotBuild.cs` and `sheet.py` as below. Temp folders can be cleared.
+- The 0.11 harness (with `-script physics|arms|legs|switch|tricks|body|world|tour`;
   `legs` adds views 4, close side on, and 5, behind the tail, and slow-motion
   `Marks`; `physics` measures into `log.txt` instead of taking pictures;
   `compare` shoots the Skate 3 comparison moments from the game camera and
@@ -776,7 +856,12 @@ customisable skater and make it more lifelike (not import a scanned model).
 
 ## Ideas for next steps
 
-1. Install `Builds/Skate v0.11.apk` on a phone, play it, and work through the "Not
+0. From 0.12: **online challenges** (real players over the internet; it was offered and set aside as a much
+   bigger job: an online service such as Unity Gaming Services on the user's account, matchmaking, relays);
+   a rival that skates obstacles too (S.K.A.T.E. is flatground only because it can't yet); people walking and
+   cars driving; closer-up car models; more spot goals and a goal list on the HUD at a spot; night time with
+   the street lamps on (the pipeline has additional lights off).
+1. Install `Builds/Skate v0.12.apk` on a phone, play it, and work through the "Not
    verified" lists: the push's feel now that it takes effect when the foot
    touches down, the new legs and arms, the real-scale jumps and turning, the shove-it + flip moves with a thumb, the switch
    button, frame rate, the Skater screen on a small screen, touch thresholds,

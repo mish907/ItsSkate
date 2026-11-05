@@ -25,6 +25,8 @@ namespace FlickCity
         Hud hud;
         CustomizeMenu menu;
         GameMenu gameMenu;
+        Challenges challenges;
+        GoalTracker goals;
         bool skaterFromMenu, helpFromMenu;
         ReflectionProbe reflections;
         SkaterLook look;
@@ -87,6 +89,11 @@ namespace FlickCity
 
             score.Banked += (pts, text) => hud.ComboEnded(pts, text, true);
             score.Lost += text => hud.ComboEnded(0, text, false);
+            goals = gameObject.AddComponent<GoalTracker>();
+            goals.Init(this, skater, score, hud);
+            goals.SetMap(city, map);
+            challenges = gameObject.AddComponent<Challenges>();
+            challenges.Init(this, skater, score, controls, hud, skateCam, look);
             RespawnAtSpot();
             OpenGameMenu();
         }
@@ -116,8 +123,8 @@ namespace FlickCity
             if (menu.Visible) return;
             if (gameMenu.Visible)
             {
-                // the world stays alive behind the menu while the skater is just standing there; a ride pauses
-                Time.timeScale = skater.State == SkaterState.Ground && skater.Speed < 0.3f ? 1f : 0f;
+                // the world stays alive behind the menu while the skater is just standing there; a ride (or a challenge) pauses
+                Time.timeScale = skater.State == SkaterState.Ground && skater.Speed < 0.3f && !challenges.Active ? 1f : 0f;
                 return;
             }
             if (hud.HelpVisible)
@@ -135,13 +142,17 @@ namespace FlickCity
                 OpenHelp();
                 return;
             }
-            if (f.Customize)
+            if (f.Customize && !challenges.Active)
             {
                 OpenMenu();
                 return;
             }
-            if (f.Reset) RespawnAtSpot();
-            if (f.NextSpot) SetSpot((spot + 1) % city.Spots.Count);
+            if (f.Reset)
+            {
+                if (challenges.Active) challenges.OnReset();
+                else RespawnAtSpot();
+            }
+            if (f.NextSpot && !challenges.Active) SetSpot((spot + 1) % city.Spots.Count);
             if (f.CameraToggle)
             {
                 ToggleCamera();
@@ -162,12 +173,14 @@ namespace FlickCity
         {
             m = Mathf.Clamp(m, 0, MapNames.Length - 1);
             if (m == map && city != null) return;
+            challenges.Stop();
             // switched off now (colliders, grind lines), gone at the end of the frame
             city.Root.gameObject.SetActive(false);
             Destroy(city.Root.gameObject);
             map = m;
             city = BuildMap(map);
             PlayerPrefs.SetInt("map", map);
+            goals.SetMap(city, map);
             SetSpot(0);
             if (reflections != null) reflections.RenderProbe();
             Resources.UnloadUnusedAssets();
@@ -189,6 +202,9 @@ namespace FlickCity
         public bool HighGraphics => highGraphics;
         public bool LowCamera => skateCam.lowMode;
         public bool SoundOn => AudioListener.volume > 0.5f;
+        public City CurrentCity => city;
+        public Challenges Challenges => challenges;
+        public GoalTracker Goals => goals;
         /// <summary>False on the title screen, until the player first skates.</summary>
         public bool Started { get; private set; }
 
@@ -209,12 +225,20 @@ namespace FlickCity
             bool first = !Started;
             Started = true;
             if (first && PlayerPrefs.GetInt("seenHelp", 0) == 0) OpenHelp();
-            else hud.ShowLocation(city.Spots[spot].Name);
+            else if (!challenges.Active) hud.ShowLocation(city.Spots[spot].Name, goals.SpotSummary(city.Spots[spot].Name));
         }
 
         public void GoToSpot(int s)
         {
+            challenges.Stop();
             SetSpot(s);
+            Resume();
+        }
+
+        /// <summary>Starts a challenge from the menu (Challenges.cs).</summary>
+        public void StartChallenge(ChallengeMode m)
+        {
+            challenges.Begin(m);
             Resume();
         }
 
@@ -331,17 +355,18 @@ namespace FlickCity
             City.Spot s = city.Spots[spot];
             skater.Respawn(s.Position, s.Yaw);
             skateCam.Snap();
-            hud.ShowLocation(s.Name);
+            hud.ShowLocation(s.Name, goals != null ? goals.SpotSummary(s.Name) : null);
         }
 
         public void OnBail(string reason)
         {
+            if (challenges != null && challenges.Active) return;   // the challenge says what happened
             hud.Flash("Bail!", reason, new Color(1f, 0.42f, 0.35f));
         }
 
         public void OnSlam(int slam)
         {
-            if (slam <= 0) return;
+            if (slam <= 0 || (challenges != null && challenges.Active)) return;
             bool best = slam > score.BestSlam;
             if (best) score.BestSlam = slam;
             hud.Flash("Slam " + slam.ToString("N0"), best ? "Your hardest slam yet" : "", new Color(1f, 0.6f, 0.3f));

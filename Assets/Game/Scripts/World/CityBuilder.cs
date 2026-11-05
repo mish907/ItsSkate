@@ -13,7 +13,14 @@ namespace FlickCity
         }
 
         public readonly List<Spot> Spots = new List<Spot>();
+        public readonly List<Goal> Goals = new List<Goal>();
         public Transform Root;
+
+        /// <summary>
+        /// Where the challenges (S.K.A.T.E., 1-Up) are played: flat, smooth and clear for 40 m ahead, wide enough for
+        /// the one waiting to stand to the side.
+        /// </summary>
+        public Spot Battle = new Spot { Name = "Main Street flatground", Position = new Vector3(-1.5f, 0.05f, -104f), Yaw = 0f };
 
         public void AddSpot(string name, Vector3 pos, float yaw)
         {
@@ -42,10 +49,18 @@ namespace FlickCity
 
         static System.Random rng;
 
+        /// <summary>The current block's small details (windows, signs, lamps, cars ...), merged when the block is done.</summary>
+        internal static Shapes.MeshBatch Detail = new Shapes.MeshBatch();
+
+        /// <summary>Merges the details collected so far into a few meshes under t.</summary>
+        internal static void FlushDetail(Transform t) => Detail.Flush(t, "Details");
+
         /// <summary>Restarts the random choices (tree shapes, benches ...), so a map comes out the same every time.</summary>
         internal static void Seed(int seed) => rng = new System.Random(seed);
 
         internal static Vector3 BlockCenter(int col, int row) => new Vector3(-90f + Pitch * col, 0f, -90f + Pitch * row);
+
+        internal static System.Random Rng => rng;
 
         internal static T Pick<T>(T[] items) => items[rng.Next(items.Length)];
         internal static float Range(float a, float b) => a + (float)rng.NextDouble() * (b - a);
@@ -80,8 +95,10 @@ namespace FlickCity
                         case "houses": Houses(b); break;
                         default: Offices(b, false); break;
                     }
+                    FlushDetail(b);
                 }
             Hill(root, city);
+            FlushDetail(root);
 
             StaticBatchingUtility.Combine(root.gameObject);
             return city;
@@ -117,18 +134,48 @@ namespace FlickCity
                 }
             }
 
-            // zebra crossings on every side of every junction
+            // zebra crossings on every side of every junction, and the stop lines before them
             for (int i = 0; i < 5; i++)
                 for (int j = 0; j < 5; j++)
                 {
                     float cx = -120f + Pitch * i, cz = -120f + Pitch * j;
                     for (int side = -1; side <= 1; side += 2)
+                    {
                         for (float o = -4.5f; o <= 4.6f; o += 1.5f)
                         {
                             Shapes.Paint(t, "Crossing", new Vector3(cx + o, 0.003f, cz + side * 8.2f), 0.6f, 2.6f, Palette.WhiteLine);
                             Shapes.Paint(t, "Crossing", new Vector3(cx + side * 8.2f, 0.003f, cz + o), 2.6f, 0.6f, Palette.WhiteLine);
                         }
+                        // traffic keeps right: the stop line is across the right-hand lane coming in
+                        Shapes.Paint(t, "Stop line", new Vector3(cx - side * 3f, 0.003f, cz + side * 10f), 5.6f, 0.4f, Palette.WhiteLine);
+                        Shapes.Paint(t, "Stop line", new Vector3(cx + side * 10f, 0.003f, cz + side * 3f), 0.4f, 5.6f, Palette.WhiteLine);
+                    }
                 }
+
+            // manhole covers in the lanes and drains in the gutters
+            var d = Detail;
+            var r = new System.Random(99);
+            for (int k = 0; k < 5; k++)
+            {
+                float c = -120f + Pitch * k;
+                for (float s = -110f; s < 110f; s += 22f + (float)r.NextDouble() * 14f)
+                {
+                    if (NearCrossing(s)) continue;
+                    float lane = r.NextDouble() < 0.5 ? -3f : 3f;
+                    Props.Manhole(d, new Vector3(c + lane, 0f, s));
+                    Props.Manhole(d, new Vector3(s + 3f, 0f, c - lane));
+                }
+                for (int j = 0; j < 4; j++)
+                {
+                    float m = -90f + Pitch * j;
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        Props.Drain(d, new Vector3(c + side * 5.75f, 0f, m + 15f), 90f);
+                        Props.Drain(d, new Vector3(m - 15f, 0f, c + side * 5.75f), 0f);
+                    }
+                }
+            }
+            d.Flush(t, "Road details", false);
         }
 
         static void Perimeter(Transform root)
@@ -161,23 +208,10 @@ namespace FlickCity
             Shapes.Paint(b, "Curb band", new Vector3(Half - 0.2f, CurbH + 0.003f, 0f), 0.4f, BlockSize, Palette.CurbEdge);
         }
 
+        /// <summary>A building on the footprint (centre x, z; size sx × sz): shopfronts, facade or windows, roof (Buildings.cs).</summary>
         internal static void Building(Transform b, float x, float z, float sx, float sz, float baseY, float height, Color color)
         {
-            Shapes.Block(b, "Building", x, z, sx, sz, baseY, height, color);
-            // a stone plinth along the street
-            Shapes.Box(b, "Plinth", new Vector3(x, baseY + 0.4f, z), new Vector3(sx + 0.08f, 0.8f, sz + 0.08f), Palette.Granite, 0f, false, 0.3f);
-            if (height > 24f)
-            {
-                // a downtown glass tower: windows nearly floor to floor, thin bands of wall between, a glass lobby
-                for (float y = baseY + 1f; y + 2.5f < baseY + height - 0.6f; y += 3.5f)
-                    Shapes.Box(b, "Windows", new Vector3(x, y + 1.25f, z), new Vector3(sx + 0.1f, 2.5f, sz + 0.1f), Palette.Window, 0f, false, 0.7f);
-            }
-            else
-            {
-                for (float y = baseY + 2.6f; y < baseY + height - 1.2f; y += 3.5f)
-                    Shapes.Box(b, "Windows", new Vector3(x, y + 0.65f, z), new Vector3(sx + 0.1f, 1.3f, sz + 0.1f), Palette.Window, 0f, false, 0.7f);
-            }
-            Shapes.Box(b, "Roof edge", new Vector3(x, baseY + height + 0.2f, z), new Vector3(sx + 0.3f, 0.4f, sz + 0.3f), Palette.Roof, 0f, false);
+            Buildings.Building(b, Detail, x, z, sx, sz, baseY, height, color, rng);
         }
 
         /// <summary>A grindable box (bench, ledge, curb block) standing on pos.</summary>
@@ -246,37 +280,23 @@ namespace FlickCity
             if (tree) Tree(b, pos + Vector3.up * height, 0.8f);
         }
 
-        internal static void Tree(Transform b, Vector3 basePos, float scale)
-        {
-            Shapes.Bar(b, "Trunk", basePos, basePos + Vector3.up * (2.4f * scale), 0.3f * scale, Palette.Trunk);
-            // a crown of a few overlapping clumps, so it isn't a perfect ball
-            Shapes.Visual(b, "Leaves", Shapes.Sphere, Palette.Leaves, basePos + Vector3.up * (3.3f * scale),
-                Quaternion.identity, new Vector3(2.6f, 2.3f, 2.6f) * scale, 0.05f);
-            for (int i = 0; i < 4; i++)
-            {
-                float a = i * 90f + Range(-25f, 25f);
-                Vector3 off = Quaternion.Euler(0f, a, 0f) * new Vector3(0.85f, Range(0.1f, 0.7f), 0f) * scale;
-                Shapes.Visual(b, "Leaves", Shapes.Sphere, i % 2 == 0 ? Palette.LeavesLight : Palette.Leaves,
-                    basePos + Vector3.up * (3.3f * scale) + off, Quaternion.identity, Vector3.one * (Range(1.4f, 1.9f) * scale), 0.05f);
-            }
-        }
+        internal static void Tree(Transform b, Vector3 basePos, float scale) => Trees.Tree(b, basePos, scale, rng);
 
+        /// <summary>A street lamp whose arm reaches toward the nearest edge of the block (the road).</summary>
         internal static void LightPole(Transform b, Vector3 pos)
         {
-            Shapes.Bar(b, "Pole", pos, pos + Vector3.up * 5.5f, 0.16f, Palette.DarkMetal);
-            Shapes.Box(b, "Lamp", pos + new Vector3(0f, 5.6f, 0f), new Vector3(0.5f, 0.2f, 0.5f), Palette.Lamp, 0f, false);
+            Vector3 outDir = Mathf.Abs(pos.x) > Mathf.Abs(pos.z) ? new Vector3(Mathf.Sign(pos.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(pos.z));
+            Props.StreetLamp(b, Detail, pos, outDir);
         }
 
         internal static void Car(Transform b, Vector3 pos, float yaw, Color color)
         {
-            Quaternion q = Quaternion.Euler(0f, yaw, 0f);
-            Shapes.Box(b, "Car", pos + Vector3.up * 0.6f, new Vector3(1.8f, 0.8f, 4.3f), color, yaw, true, 0.6f);
-            Shapes.Box(b, "Car cabin", pos + Vector3.up * 1.3f + q * new Vector3(0f, 0f, -0.2f), new Vector3(1.6f, 0.6f, 2.2f), Palette.Window, yaw, true, 0.7f);
-            for (int i = -1; i <= 1; i += 2)
-                for (int j = -1; j <= 1; j += 2)
-                    Shapes.Visual(b, "Wheel", Shapes.Cylinder, Palette.DarkMetal, pos + q * new Vector3(0.85f * i, 0.33f, 1.35f * j),
-                        q * Quaternion.Euler(0f, 0f, 90f), new Vector3(0.66f, 0.12f, 0.66f));
+            double r = rng.NextDouble();
+            Props.CarKind kind = r < 0.45 ? Props.CarKind.Sedan : r < 0.7 ? Props.CarKind.Hatch : r < 0.92 ? Props.CarKind.Suv : Props.CarKind.Van;
+            Props.Car(b, Detail, pos, yaw, color, kind);
         }
+
+        static readonly string[] StreetNames = { "Market St", "5th Ave", "Mission St", "Ocean Blvd", "Harbor Way", "Elm St", "Grand Ave", "Pine St" };
 
         internal static void PicnicTable(Transform b, Vector3 pos)
         {
@@ -295,17 +315,42 @@ namespace FlickCity
                 new Vector3(4.4f, 0.03f, 4.4f), 0.8f, false);
         }
 
-        internal static void StreetFurniture(Transform b)
+        internal static void StreetFurniture(Transform b, bool parkedCars = true)
         {
+            var d = Detail;
             for (int side = 0; side < 4; side++)
             {
                 float yaw = side * 90f;
                 Quaternion q = Quaternion.Euler(0f, yaw, 0f);
+                Vector3 outDir = q * Vector3.back;
                 LightPole(b, q * new Vector3(-12f, CurbH, -Half + 1.0f));
                 LightPole(b, q * new Vector3(12f, CurbH, -Half + 1.0f));
-                if (rng.NextDouble() < 0.85) Bench(b, q * new Vector3(Range(-9f, 9f), CurbH, -Half + 2.7f), yaw + 90f);
+                float benchX = Range(-9f, 9f);
+                bool bench = rng.NextDouble() < 0.85;
+                if (bench)
+                {
+                    Bench(b, q * new Vector3(benchX, CurbH, -Half + 2.7f), yaw + 90f);
+                    Props.Bin(b, d, q * new Vector3(benchX + (benchX > 0f ? -1.9f : 1.9f), CurbH, -Half + 2.6f));
+                }
                 if (rng.NextDouble() < 0.35)
                     Planter(b, q * new Vector3(rng.NextDouble() < 0.5 ? -17f : 17f, CurbH, -Half + 3.0f), 1.6f, 0.5f, false);
+                // the corner on this side's right: a traffic signal (both roads meet there)
+                Vector3 corner = q * new Vector3(Half - 1.2f, CurbH, -Half + 1.2f);
+                Props.TrafficSignal(b, d, corner, outDir, q * Vector3.right, StreetNames[rng.Next(StreetNames.Length)]);
+                // a hydrant, parking meters, a newspaper box, now and then a bus stop
+                Props.Hydrant(b, d, q * new Vector3(Range(-19f, -14f), CurbH, -Half + 0.55f));
+                if (rng.NextDouble() < 0.5)
+                    for (int m = 0; m < 3; m++)
+                        Props.ParkingMeter(b, d, q * new Vector3(4f + m * 3.2f, CurbH, -Half + 0.45f), outDir);
+                if (rng.NextDouble() < 0.3)
+                    Props.NewsBox(b, d, q * new Vector3(-7f, CurbH, -Half + 0.9f), outDir, Pick(Palette.ShopColours));
+                if (rng.NextDouble() < 0.2 && !bench)
+                    Props.BusShelter(b, d, q * new Vector3(0f, CurbH, -Half + 1.8f), outDir);
+                // cars parked along the curb, nose the way traffic goes on this side (it keeps right)
+                if (parkedCars)
+                    for (float x = -18f; x <= 18f; x += 6.5f)
+                        if (rng.NextDouble() < 0.4)
+                            Car(b, q * new Vector3(x + Range(-0.6f, 0.6f), 0f, -Half - 1.25f), yaw - 90f + (rng.NextDouble() < 0.1 ? 4f : 0f), Pick(Palette.Cars));
             }
         }
 
@@ -342,6 +387,7 @@ namespace FlickCity
                     float x = -14f + i * 14f, z = j == 0 ? -10f : 10f;
                     float w = Range(8.5f, 10.5f), d = 8f, h = 4.5f + rng.Next(0, 3) * 2.5f;
                     Shapes.Block(b, "House", x, z, w, d, CurbH, h, Pick(Palette.Houses));
+                    Buildings.HouseDetails(Detail, x, z, w, d, CurbH, h, j == 0, rng);
                     float s = d / Mathf.Sqrt(2f);
                     Shapes.BoxR(b, "Roof", new Vector3(x, CurbH + h, z), new Vector3(w + 0.5f, s, s), Quaternion.Euler(45f, 0f, 0f),
                         Palette.Roof, false);
@@ -390,6 +436,12 @@ namespace FlickCity
 
             // the skatepark is where you start
             city.Spots.Insert(0, new City.Spot { Name = "Skatepark", Position = b.TransformPoint(new Vector3(-4f, 0.08f, -21f)), Yaw = 0f });
+            const string park = "Skatepark";
+            city.AirGoal(b, park, "Air a metre out of the vert ramp", new Vector3(-8.5f, 1.5f, 13.5f), new Vector3(8.5f, 4.5f, 18f), 1f);
+            city.GrindGoal(b, park, "50-50 the funbox edge", "50-50", new Vector3(-2.6f, 0.4f, -5f), new Vector3(2.6f, 1.6f, 1f), 2f);
+            city.TrickOffGoal(b, park, "Kickflip off the kicker", TrickId.Kickflip, new Vector3(-1.6f, -0.2f, -15.5f), new Vector3(1.6f, 1.2f, -12.8f));
+            city.ManualGoal(b, park, "Manual the whole manual pad", new Vector3(-9.6f, 0.1f, 4f), new Vector3(-6.4f, 1f, 10f), 3.6f);
+            city.ComboGoal(b, park, "Bank a 10,000 point combo here", new Vector3(-24f, -1f, -24f), new Vector3(24f, 10f, 24f), 10000f);
         }
 
         static void Plaza(Transform b, City city)
@@ -427,6 +479,11 @@ namespace FlickCity
             LightPole(b, new Vector3(20f, CurbH, -21f));
 
             city.AddSpot("Plaza", b.TransformPoint(new Vector3(1f, top + 0.05f, 10f)), 180f);
+            city.TrickGoal(b, "Plaza", "Kickflip down the 7-stair", TrickId.Kickflip, new Vector3(-5f, top - 0.3f, 3.2f), new Vector3(7.4f, top + 1.5f, 9f),
+                new Vector3(-6f, -0.5f, -9f), new Vector3(8f, 0.9f, 2f), 1f);
+            city.GrindGoal(b, "Plaza", "Grind the hubba ledge", null, new Vector3(5.4f, 0f, 0f), new Vector3(7.6f, 3.2f, 5f), 1.5f);
+            city.GrindGoal(b, "Plaza", "Boardslide a handrail", "Boardslide", new Vector3(-5.6f, 0.6f, 0f), new Vector3(2f, 3.2f, 4.8f), 1.5f);
+            city.ManualGoal(b, "Plaza", "Manual across the manual pad", new Vector3(-3.4f, 0.2f, -13.6f), new Vector3(3.4f, 1.2f, -10.4f), 4.5f);
         }
 
         static void School(Transform b, City city)
@@ -452,6 +509,11 @@ namespace FlickCity
 
             // far enough from the building that the low camera fits behind the rider
             city.AddSpot("School", b.TransformPoint(new Vector3(0f, top + 0.05f, 5f)), 180f);
+            city.GapGoal(b, "School", "Ollie the planter gap", new Vector3(-16.7f, 0.6f, -16.7f), new Vector3(-13.3f, 2.2f, -13.3f),
+                new Vector3(-10.7f, 0.6f, -16.7f), new Vector3(-7.3f, 2.2f, -13.3f));
+            city.TrickGoal(b, "School", "Kickflip the school stairs", TrickId.Kickflip, new Vector3(-4.2f, top - 0.3f, 1.5f), new Vector3(4.2f, top + 1.5f, 7f),
+                new Vector3(-5f, -0.5f, -7f), new Vector3(5f, 0.6f, 0.4f), 0.6f);
+            city.GrindGoal(b, "School", "Smith grind the school handrail", "Smith", new Vector3(-0.9f, 0.5f, -0.6f), new Vector3(0.9f, 2.6f, 2.8f), 1f);
         }
 
         static void Parking(Transform b, City city)
@@ -486,6 +548,8 @@ namespace FlickCity
             Shapes.Wedge(b, "Dock bank", new Vector3(16f, 0f, 14f), -90f, 4f, 6f, 1.1f, Palette.Concrete);
 
             city.AddSpot("Parking lot", b.TransformPoint(new Vector3(0f, 0.05f, -21f)), 0f);
+            city.GrindGoal(b, "Parking lot", "Grind 5 m of the loading dock", null, new Vector3(-22f, 0.7f, 11.4f), new Vector3(10f, 1.7f, 12.8f), 5f);
+            city.GrindGoal(b, "Parking lot", "Grind 3 m of a parking curb", null, new Vector3(-16.5f, 0f, -15.5f), new Vector3(8.5f, 0.7f, 15.5f), 3f);
         }
 
         static void Warehouse(Transform b, City city)
@@ -505,6 +569,9 @@ namespace FlickCity
                 Shapes.Block(b, "Crate", 10f + (i % 2) * 1.3f, -17f + (i / 2) * 1.3f, 1.2f, 1.2f, CurbH, 1.2f, Palette.Wood);
 
             city.AddSpot("Warehouse dock", b.TransformPoint(new Vector3(-12f, top + 0.05f, 2f)), 90f);
+            city.GrindGoal(b, "Warehouse dock", "Boardslide 3 m of the flat rail", "Boardslide", new Vector3(-16.5f, 0.3f, -10.7f), new Vector3(16.5f, 1.4f, -9.3f), 3f);
+            city.TrickGoal(b, "Warehouse dock", "Heelflip off the dock", TrickId.Heelflip, new Vector3(-18f, top - 0.3f, -0.2f), new Vector3(18f, top + 1.5f, 4.2f),
+                new Vector3(-24f, -0.5f, -9f), new Vector3(24f, 0.7f, -0.2f), 0.8f);
         }
 
         static void Ditch(Transform b, City city)
@@ -531,6 +598,8 @@ namespace FlickCity
             Tree(b, new Vector3(-19f, ly, -18f), 1.1f);
 
             city.AddSpot("Ditch", b.TransformPoint(new Vector3(0f, 0.05f, -28f)), 0f);
+            city.GrindGoal(b, "Ditch", "Grind 4 m of the ditch's lip", null, new Vector3(-7.2f, ly - 0.4f, -24f), new Vector3(7.2f, ly + 0.8f, 24f), 4f);
+            city.ComboGoal(b, "Ditch", "Bank an 8,000 point combo in the ditch", new Vector3(-24f, -1f, -24f), new Vector3(24f, 8f, 24f), 8000f);
         }
 
         static void Park(Transform b)
@@ -608,6 +677,9 @@ namespace FlickCity
             Bench(t, new Vector3(22f, h, zt + 30f), 0f);
 
             city.AddSpot("Hilltop", new Vector3(0f, h + 0.05f, zt + 8f), 180f);
+            city.SpeedGoal(t, "Hilltop", "Bomb the hill at 40 km/h", new Vector3(-6.5f, -1f, z0 - 30f), new Vector3(6.5f, h + 3f, zt), 40f / 3.6f);
+            city.GrindGoal(t, "Hilltop", "Grind 10 m along the hilltop wall", null, new Vector3(-30.5f, h + 0.5f, zt - 0.5f), new Vector3(30.5f, h + 1.6f, zt + 44.5f), 10f);
+            city.AirGoal(t, "Hilltop", "Air out of the hilltop quarter pipe", new Vector3(-5.5f, h + 0.5f, zt + 38.5f), new Vector3(5.5f, h + 3f, zt + 42f), 0.6f);
         }
     }
 }
