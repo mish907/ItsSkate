@@ -54,6 +54,12 @@ namespace FlickCity
         /// </summary>
         public bool HeldPull;
 
+        /// <summary>
+        /// Letting go of a full pull-back pops an ollie (the stick's way). Off on the trick board: there a thumb resting
+        /// on the tail is only getting ready, and lifting it off isn't a trick.
+        /// </summary>
+        public bool ReleaseOllie = true;
+
         const int PathSize = 48;
 
         readonly List<int> seq = new List<int>(16);
@@ -511,7 +517,7 @@ namespace FlickCity
             }
             if (!IsBack(s.First)) return false;
             // (a pull-back held from the air into the landing is for a manual, not an ollie)
-            if (!inAir && !startedInAir && maxMag >= fullPull) { trick = TrickId.Ollie; return true; }
+            if (ReleaseOllie && !inAir && !startedInAir && maxMag >= fullPull) { trick = TrickId.Ollie; return true; }
             return false;
         }
 

@@ -1,8 +1,9 @@
 # Flick City
 
 An open-world skateboarding game for Android, made with **Unity 6**, that plays
-and looks like the console skate games: a trick stick you **pull back and
-flick**, physics-based riding, a low board cam with a wide, slightly fisheye
+and looks like the console skate games: tricks you **draw on a board on the
+screen** from its tail or nose while you **tilt the phone to steer** (or a trick
+stick you pull back and flick), physics-based riding, a low board cam with a wide, slightly fisheye
 lens, a sunny city under a cloudy blue sky, a bare HUD with the trick line low
 in the middle, and ragdoll bails. Skate as a real person, in Flick City or in
 **World Spots**, a second map of famous street spots from San Francisco, LA,
@@ -76,6 +77,13 @@ so rename it if you like (see `ProjectSetup.cs`).
   **school** (stairs with a centre rail, planter gap, picnic tables), a
   **ditch**, a **parking lot** with a loading dock, a **warehouse** dock, a
   **park**, and a long **hill** up to a hilltop deck.
+- **Trick board and tilt steering** (the phone's default; Settings → Controls):
+  a skateboard drawn bottom right, nose up. Put your thumb where your foot
+  would go (the tail to pop, the nose for a nollie, an edge for a 360) and
+  swipe the move from there; tap then hold the tail for a manual, hold part of
+  it in the air to grab, press it at a rail to grind. Tilt the phone like a
+  wheel to steer; the left thumb pushes and brakes. The moves are the trick
+  stick's, drawn on the board.
 - **Trick stick**: ollie, kickflip, heelflip, double and triple flips,
   shove-its and 360 shove-its, varial flips, hardflip, inward heelflip,
   impossible, 360 flip, laser flip, 360 hardflip, 360 inward heelflip, and
@@ -261,7 +269,34 @@ From the command line:
 
 ## Controls
 
-### Phone
+### Phone: tilt + trick board (the default)
+
+**Menu → Settings → Controls** picks how the phone is played: **Tilt + board**
+(the default), **Thumb + board** (the left thumb steers instead of tilting), or
+**Trick stick** (the stick below). The trick board is a skateboard drawn bottom
+right, seen from above with its nose up. You do tricks on it from where your
+foot would go: where your thumb first lands picks where the move starts (tail,
+nose, an edge, a corner or the middle), and from there it's the same moves as
+the trick stick ("back" is the tail, "up" the nose, the stick's sides the
+board's edges). Sideways movement counts for more than up and down, because the
+board is narrow.
+
+| | |
+|---|---|
+| **Tilt the phone** like a steering wheel | Steer (and spin in the air). **Settings → Tilt steering** low / medium / high, **Center tilt** sets "straight" to how you're holding it |
+| **Left side of the screen** | Tap to push, hold it up to keep pushing, hold it down to brake (fast = powerslide). With Thumb + board it steers too |
+| Thumb on the **tail**, swipe up the board | Ollie (resting on the tail first is fine: it crouches ready to pop, and lifting off isn't a trick) |
+| Tail, then up and out past the nose's right / left corner (an angled flick; straight up with a little drift is still an ollie) | Kickflip / heelflip |
+| Tail, round the right / left edge | BS / FS shove-it |
+| Left edge, round the tail, out past the nose's right corner | 360 flip (all the shove-it + flip moves work the same way as on the stick) |
+| Start on the **nose** instead | Nollie anything |
+| **Tap** the tail, **then hold** it (nose: nose manual) | Manual, or land with your thumb on the tail / nose; swipe from there for a trick out of it |
+| In the air, **hold** part of the board | Grab: right edge indy, left edge melon, tail / nose grabs, the corners mute, method, crail, stalefish |
+| In the air, **tap** the board | Late trick: right edge kickflip, left edge heelflip, a tail corner shove-it, nose impossible |
+| In the air at a rail, **press** the board | Grind: the middle 50-50 (boardslide sideways), the tail's corner on the rail's side 5-0, the nose's corner nosegrind, tail feeble, nose crooked, and so on. Press the edge on a wall's side for a wall ride |
+| **Switch** button (beside the board's nose) | Ride with the other foot forward |
+
+### Phone: trick stick
 
 | | |
 |---|---|

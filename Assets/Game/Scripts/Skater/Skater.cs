@@ -349,6 +349,7 @@ namespace FlickCity
             UpdateRideIntent(f, dt);
 
             stick.HeldPull = manual;
+            stick.ReleaseOllie = !f.Board;
             FlickStick.Result r = stick.Update(f.Flick, f.FlickActive, f.FlickReleased, State == SkaterState.Air, dt);
             // in the air by a rail or a wall, the stick is for getting onto it, not for late tricks
             bool stickFree = !(State == SkaterState.Air && rideNear);
@@ -403,6 +404,12 @@ namespace FlickCity
             {
                 rideIntentAt = rideClock;
                 rideDir = f.Flick / m;
+            }
+            else if (f.BoardPress)
+            {
+                // a finger pressed on the trick board's middle: both trucks on it (a 50-50, or a boardslide)
+                rideIntentAt = rideClock;
+                rideDir = Vector2.zero;
             }
         }
 
@@ -1119,7 +1126,9 @@ namespace FlickCity
         // which grind the stick pushed this way makes (read against the side the rail was on)
         GrindId PickGrind(Vector2 dir)
         {
-            GrindId g = GrindBook.Pick(grindSideways, dir, railSide);
+            // no way at all: the middle of the trick board pressed down, the plain grind or slide
+            GrindId g = dir == Vector2.zero ? (grindSideways ? GrindId.Boardslide : GrindId.FiftyFifty)
+                : GrindBook.Pick(grindSideways, dir, railSide);
             return g == GrindId.Boardslide && tailOver ? GrindId.Lipslide : g;
         }
 
@@ -1362,10 +1371,13 @@ namespace FlickCity
                     // Half way back (up) starts a manual (nose manual); all the way is setting up an ollie. Once in one,
                     // or landing with the stick held back (up), any amount keeps it, so the thumb can sit on the tail
                     // ready to flick a trick out of it.
+                    // (On the trick board a thumb on the tail is getting ready to pop: manuals there come from a tap
+                    // then a hold on the tail or nose, which SkateControls sends as ManualKey.)
                     int now = StickZone(f);
                     bool held = manual || landedHolding;
-                    bool tail = (FlickStick.IsBack(hold) && mag < 0.78f) || f.ManualKey == 1 || (held && FlickStick.IsBack(now));
-                    bool nose = (FlickStick.IsTop(hold) && mag < 0.78f) || f.ManualKey == 2 || (held && FlickStick.IsTop(now));
+                    bool halfway = mag < 0.78f && !f.Board;
+                    bool tail = (FlickStick.IsBack(hold) && halfway) || f.ManualKey == 1 || (held && FlickStick.IsBack(now));
+                    bool nose = (FlickStick.IsTop(hold) && halfway) || f.ManualKey == 2 || (held && FlickStick.IsTop(now));
                     landedHolding = false;
                     if ((tail || nose) && !powersliding && Mathf.Abs(speed) > 0.8f && groundNormal.y > 0.85f)
                     {

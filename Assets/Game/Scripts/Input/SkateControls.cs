@@ -11,6 +11,8 @@ namespace FlickCity
         public Vector2 Flick;          // trick stick, inside the unit circle
         public bool FlickActive;       // a finger / mouse / stick is on the trick stick
         public bool FlickReleased;     // it was let go this frame (Flick = where it was)
+        public bool Board;             // the trick input comes from the trick board, not a stick
+        public bool BoardPress;        // a finger held on the trick board's middle (in the air: a 50-50)
         public int DirectTrick;        // keyboard shortcut (TrickId), -1 = none
         public bool NollieKey;
         public int GrabKey;            // 0 none, 1 indy, 2 melon, 3 tail grab, 4 nose grab
@@ -19,9 +21,23 @@ namespace FlickCity
         public bool Reset, CameraToggle, NextSpot, Help, GraphicsToggle, Customize, Menu, AnyPress;
     }
 
+    /// <summary>How the phone is played (Settings → Controls).</summary>
+    public enum ControlScheme
+    {
+        TiltBoard,    // tilt the phone to steer, left thumb pushes, right thumb does tricks on the board
+        ThumbBoard,   // left thumb steers and pushes, right thumb does tricks on the board
+        Stick,        // left thumb steers and pushes, right thumb is a trick stick (pull back, then flick)
+    }
+
     /// <summary>
-    /// Phone: left side of the screen = steering pad (drag up to push, down to brake, tap to push),
-    /// right side = trick stick (pull back, then flick). PC: keyboard and mouse. Also game controllers.
+    /// Phone, the board schemes (the default): a skateboard drawn bottom right, seen from above with its nose up
+    /// (<see cref="BoardPad"/>). Tricks are drawn on it starting where you'd put a foot: from the tail up the board is an
+    /// ollie, off the nose's corner a flip, round an edge a shove-it; start on the nose for a nollie. Tap the tail (nose)
+    /// then hold it for a manual (nose manual). In the air, hold part of it to grab, tap an edge for a late flip, or
+    /// press it as you reach a rail to grind. Steering is by tilting the phone like a wheel, or the left thumb.
+    /// Left side of the screen: push (tap, or hold up), brake (hold down); in the thumb schemes it steers too.
+    /// Phone, the stick scheme: right side = trick stick (pull back, then flick).
+    /// PC: keyboard and mouse. Also game controllers.
     /// </summary>
     [DefaultExecutionOrder(-50)]
     public class SkateControls : MonoBehaviour
@@ -34,13 +50,79 @@ namespace FlickCity
 
         int leftId = -1, rightId = -1;
         Vector2 leftOrigin, leftPos, rightOrigin, rightPos;
-        float leftStart;
+        float leftStart, rightStart;
         bool leftMoved;
         bool mouseStick;
         Vector2 mouseOrigin, mousePos;
         float keyStickTimer = 99f;
         readonly List<TouchPoint> touches = new List<TouchPoint>();
-        Texture2D ring, dot;
+        Texture2D ring, dot, boardTex;
+
+        // the trick board
+        readonly BoardPad board = new BoardPad();
+        float lastTapAt = -9f;
+        int lastTapZone = -9;
+        bool tapHold;   // this touch came straight after a tap on the same end: a manual
+
+        // tilt steering
+        float tiltSteer;
+        bool tiltOk;
+
+        // ---------- settings (kept in PlayerPrefs) ----------
+
+        public static ControlScheme Scheme
+        {
+            get => (ControlScheme)Mathf.Clamp(PlayerPrefs.GetInt("controls", 0), 0, 2);
+            set
+            {
+                PlayerPrefs.SetInt("controls", (int)value);
+                PlayerPrefs.Save();
+            }
+        }
+
+        /// <summary>Tilt steering: 0 low (a big tilt for a full turn) .. 2 high.</summary>
+        public static int TiltLevel
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt("tiltLevel", 1), 0, 2);
+            set
+            {
+                PlayerPrefs.SetInt("tiltLevel", Mathf.Clamp(value, 0, 2));
+                PlayerPrefs.Save();
+            }
+        }
+
+        /// <summary>Where "straight" is for tilt steering: the sideways share of gravity when held level (0 = flat).</summary>
+        public static float TiltZero
+        {
+            get => PlayerPrefs.GetFloat("tiltZero", 0f);
+            set
+            {
+                PlayerPrefs.SetFloat("tiltZero", value);
+                PlayerPrefs.Save();
+            }
+        }
+
+        public static string SchemeName(ControlScheme s) =>
+            s == ControlScheme.TiltBoard ? "TILT + BOARD" : s == ControlScheme.ThumbBoard ? "THUMB + BOARD" : "TRICK STICK";
+
+        public static string TiltLevelName(int level) => level <= 0 ? "LOW" : level == 1 ? "MEDIUM" : "HIGH";
+
+        // the tilt (degrees either way) that steers fully round
+        static float FullTilt => TiltLevel <= 0 ? 32f : TiltLevel == 1 ? 24f : 16f;
+
+        /// <summary>Takes the way the phone is held now as straight ahead. False if there's no tilt sensor.</summary>
+        public static bool CenterTilt()
+        {
+            if (!RawInput.Tilt(out Vector3 g)) return false;
+            TiltZero = Mathf.Clamp(g.x / g.magnitude, -0.5f, 0.5f);
+            return true;
+        }
+
+        /// <summary>The trick board is on screen (a phone, a board scheme).</summary>
+        public bool BoardMode => TouchMode && Scheme != ControlScheme.Stick;
+
+        /// <summary>Steering by tilting the phone right now.</summary>
+        public bool TiltSteering => BoardMode && Scheme == ControlScheme.TiltBoard && tiltOk;
 
         public float StickRadius
         {
@@ -49,6 +131,17 @@ namespace FlickCity
                 if (!TouchMode) return Screen.height * 0.1f;
                 float dpi = Screen.dpi > 1f ? Screen.dpi : 160f;
                 return Mathf.Clamp(dpi * 0.42f, Screen.height * 0.09f, Screen.height * 0.2f);
+            }
+        }
+
+        /// <summary>The trick board as drawn, in GUI space (y down).</summary>
+        public Rect BoardGuiRect
+        {
+            get
+            {
+                LayoutBoard();
+                return new Rect(board.Center.x - board.Width * 0.5f, Screen.height - board.Center.y - board.Length * 0.5f,
+                    board.Width, board.Length);
             }
         }
 
@@ -75,8 +168,9 @@ namespace FlickCity
         public static ControlFrame SkatingOnly(ControlFrame f) => new ControlFrame
         {
             Steer = f.Steer, PushHeld = f.PushHeld, PushPressed = f.PushPressed, Brake = f.Brake, Flick = f.Flick,
-            FlickActive = f.FlickActive, FlickReleased = f.FlickReleased, DirectTrick = f.DirectTrick, NollieKey = f.NollieKey,
-            GrabKey = f.GrabKey, ManualKey = f.ManualKey, Switch = f.Switch, AnyPress = f.AnyPress,
+            FlickActive = f.FlickActive, FlickReleased = f.FlickReleased, Board = f.Board, BoardPress = f.BoardPress,
+            DirectTrick = f.DirectTrick, NollieKey = f.NollieKey, GrabKey = f.GrabKey, ManualKey = f.ManualKey,
+            Switch = f.Switch, AnyPress = f.AnyPress,
         };
 
         void Update()
@@ -92,11 +186,14 @@ namespace FlickCity
                 Raw = Current = f;
                 return;
             }
+            ReadTilt();
             ReadTouches(ref f);
             ReadMouse(ref f);
             ReadKeyboard(ref f);
             ReadPad(ref f);
             f.Steer = Vector2.ClampMagnitude(f.Steer, 1f);
+            // tilting steers on its own (the keys or a controller still win while they're used)
+            if (TiltSteering && Mathf.Abs(f.Steer.x) < 0.01f) f.Steer.x = tiltSteer;
             Raw = f;
             if (SkateLocked)
             {
@@ -107,6 +204,24 @@ namespace FlickCity
                 };
             }
             Current = f;
+        }
+
+        // The phone held like a steering wheel: how far it's turned from straight (TiltZero) steers, with a small dead
+        // zone and a little smoothing so a shaky hand doesn't wobble the skater.
+        void ReadTilt()
+        {
+            if (!TouchMode || Scheme != ControlScheme.TiltBoard || !RawInput.Tilt(out Vector3 g))
+            {
+                tiltOk = false;
+                tiltSteer = 0f;
+                return;
+            }
+            tiltOk = true;
+            float side = g.x / g.magnitude - TiltZero;                    // sine of the turn
+            float deg = Mathf.Asin(Mathf.Clamp(side, -1f, 1f)) * Mathf.Rad2Deg;
+            const float dead = 2.5f;
+            float want = Mathf.Sign(deg) * Mathf.Clamp01((Mathf.Abs(deg) - dead) / (FullTilt - dead));
+            tiltSteer = Mathf.Lerp(tiltSteer, want, 1f - Mathf.Exp(-Time.unscaledDeltaTime / 0.06f));
         }
 
         void Press(ref ControlFrame f, Hud.Button b)
@@ -135,6 +250,8 @@ namespace FlickCity
         {
             RawInput.GetTouches(touches);
             if (touches.Count > 0) TouchMode = true;
+            bool onBoard = BoardMode;
+            if (onBoard) LayoutBoard();
             float r = StickRadius;
 
             foreach (var t in touches)
@@ -160,6 +277,8 @@ namespace FlickCity
                     {
                         rightId = t.Id;
                         rightOrigin = rightPos = t.Pos;
+                        rightStart = Time.unscaledTime;
+                        if (onBoard) BeginBoard(t.Pos);
                     }
                 }
 
@@ -182,7 +301,8 @@ namespace FlickCity
                     if (t.Ended)
                     {
                         f.FlickReleased = true;
-                        f.Flick = Vector2.ClampMagnitude((rightPos - rightOrigin) / r, 1f);
+                        f.Flick = RightStick(onBoard, r);
+                        if (onBoard) EndBoard();
                         rightId = -1;
                     }
                 }
@@ -190,20 +310,67 @@ namespace FlickCity
 
             // touches can vanish without an "ended" event when the app loses focus
             if (leftId >= 0 && !StillDown(leftId)) leftId = -1;
-            if (rightId >= 0 && !StillDown(rightId)) { rightId = -1; f.FlickReleased = true; }
+            if (rightId >= 0 && !StillDown(rightId))
+            {
+                rightId = -1;
+                f.FlickReleased = true;
+                tapHold = false;
+            }
 
             if (leftId >= 0)
             {
                 Vector2 v = Vector2.ClampMagnitude((leftPos - leftOrigin) / r, 1f);
-                f.Steer = new Vector2(Mathf.Abs(v.x) < 0.12f ? 0f : v.x, v.y);
+                // tilting steers instead, so this thumb only pushes and brakes
+                float x = TiltSteering || Mathf.Abs(v.x) < 0.12f ? 0f : v.x;
+                f.Steer = new Vector2(x, v.y);
                 if (v.y > 0.5f) f.PushHeld = true;
                 if (v.y < -0.5f) f.Brake = true;   // fast, that's a powerslide
             }
             if (rightId >= 0)
             {
                 f.FlickActive = true;
-                f.Flick = Vector2.ClampMagnitude((rightPos - rightOrigin) / r, 1f);
+                f.Flick = RightStick(onBoard, r);
+                if (onBoard)
+                {
+                    float held = Time.unscaledTime - rightStart;
+                    bool still = (rightPos - rightOrigin).magnitude < board.Scale * 0.35f;
+                    // tap, then hold the tail (nose): a manual (nose manual), once it's clearly a hold, until the finger flicks
+                    if (tapHold && still && held > 0.08f) f.ManualKey = board.StartZone == FlickStick.N ? 2 : 1;
+                    // held on the middle: pressing the board down (onto a rail, in the air)
+                    if (board.StartZone < 0 && f.Flick.magnitude < 0.3f && held > 0.05f) f.BoardPress = true;
+                }
             }
+            f.Board = onBoard;
+        }
+
+        Vector2 RightStick(bool onBoard, float r) =>
+            onBoard ? board.StickAt(rightPos) : Vector2.ClampMagnitude((rightPos - rightOrigin) / r, 1f);
+
+        void BeginBoard(Vector2 p)
+        {
+            board.Begin(p);
+            int z = board.StartZone;
+            tapHold = (z == FlickStick.S || z == FlickStick.N) && z == lastTapZone && Time.unscaledTime - lastTapAt < 0.4f;
+        }
+
+        void EndBoard()
+        {
+            // a quick touch that didn't go anywhere is a tap (the first half of tap-and-hold for a manual)
+            bool tap = !tapHold && Time.unscaledTime - rightStart < 0.25f &&
+                       (rightPos - rightOrigin).magnitude < board.Scale * 0.25f;
+            lastTapAt = tap ? Time.unscaledTime : -9f;
+            lastTapZone = tap ? board.StartZone : -9;
+            tapHold = false;
+        }
+
+        // Bottom right, clear of the screen's edge so its right-hand edge and corners are easy to reach.
+        void LayoutBoard()
+        {
+            Rect safe = Hud.SafeGuiRect();
+            board.Place(Vector2.zero, Screen.height, Screen.dpi);
+            float cx = safe.xMax - board.Width * 1.25f;
+            float bottom = safe.yMax - board.Length * 0.05f;   // GUI space
+            board.Center = new Vector2(cx, Screen.height - (bottom - board.Length * 0.5f));
         }
 
         void ReadMouse(ref ControlFrame f)
@@ -260,6 +427,7 @@ namespace FlickCity
             {
                 f.FlickActive = true;
                 f.Flick = k == Vector2.zero ? Vector2.zero : k.normalized;
+                f.Board = false;
             }
 
             if (RawInput.Pressed(Key2.Space)) f.DirectTrick = (int)TrickId.Ollie;
@@ -307,6 +475,7 @@ namespace FlickCity
             {
                 f.FlickActive = true;
                 f.Flick = Vector2.ClampMagnitude(p.Right, 1f);
+                f.Board = false;
             }
             if (f.GrabKey == 0)
             {
@@ -328,18 +497,51 @@ namespace FlickCity
         {
             EnsureTextures();
             float r = StickRadius;
+            bool help = hud != null && hud.HelpVisible;
+            if (BoardMode && !help) DrawBoard();
             if (leftId >= 0) DrawStick(leftOrigin, leftPos, r, new Color(1f, 1f, 1f, 0.35f));
-            if (rightId >= 0) DrawStick(rightOrigin, rightPos, r, new Color(1f, 0.82f, 0.3f, 0.5f));
+            if (rightId >= 0 && !BoardMode) DrawStick(rightOrigin, rightPos, r, new Color(1f, 0.82f, 0.3f, 0.5f));
             if (mouseStick) DrawStick(mouseOrigin, mousePos, r, new Color(1f, 0.82f, 0.3f, 0.5f));
 
-            if (TouchMode && hud != null && !hud.HelpVisible)
+            if (TouchMode && hud != null && !help)
             {
                 Rect safe = Hud.SafeGuiRect();
                 float y = safe.yMax - r * 1.35f;
-                if (leftId < 0) DrawHint(new Vector2(safe.x + r * 1.5f, y), r, "Steer\nup = push");
-                if (rightId < 0) DrawHint(new Vector2(safe.xMax - r * 1.6f, y), r, "Trick stick\npull back, flick");
+                if (leftId < 0)
+                    DrawHint(new Vector2(safe.x + r * 1.5f, y), r,
+                        TiltSteering ? "Tilt to steer\ntap / up = push" : "Steer\nup = push");
+                if (rightId < 0 && !BoardMode) DrawHint(new Vector2(safe.xMax - r * 1.6f, y), r, "Trick stick\npull back, flick");
             }
         }
+
+        // The board, brighter while a finger's on it, with a gold dot where the move started and one following the finger.
+        void DrawBoard()
+        {
+            Rect br = BoardGuiRect;
+            bool touching = rightId >= 0;
+            GUI.color = new Color(1f, 1f, 1f, touching ? 0.85f : 0.55f);
+            GUI.DrawTexture(br, boardTex);
+            if (touching)
+            {
+                float d = board.Width * 0.3f;
+                Vector2 start = Gui(board.ScreenOf(board.StartStick));
+                Vector2 now = Gui(rightPos);
+                GUI.color = new Color(1f, 0.82f, 0.3f, 0.55f);
+                GUI.DrawTexture(new Rect(start.x - d * 0.35f, start.y - d * 0.35f, d * 0.7f, d * 0.7f), dot);
+                GUI.color = new Color(1f, 0.82f, 0.3f, 0.9f);
+                GUI.DrawTexture(new Rect(now.x - d * 0.5f, now.y - d * 0.5f, d, d), dot);
+            }
+            else if (hud != null)
+            {
+                GUI.color = new Color(1f, 1f, 1f, 0.55f);
+                float w = board.Width * 2.4f;
+                GUI.Label(new Rect(br.x - w - board.Width * 0.3f, br.center.y - board.Width * 0.5f, w, board.Width),
+                    "Tricks: swipe up\nfrom the tail", hud.SmallCentered);
+            }
+            GUI.color = Color.white;
+        }
+
+        static Vector2 Gui(Vector2 screen) => new Vector2(screen.x, Screen.height - screen.y);
 
         void DrawStick(Vector2 origin, Vector2 pos, float r, Color c)
         {
@@ -367,6 +569,7 @@ namespace FlickCity
             if (ring != null) return;
             ring = Circle(128, 0.80f, 0.97f);
             dot = Circle(128, 0f, 0.97f);
+            boardTex = BoardTexture(96, 282);
         }
 
         // A soft-edged white disc (inner = 0) or ring.
@@ -386,6 +589,53 @@ namespace FlickCity
             tex.SetPixels32(px);
             tex.Apply();
             return tex;
+        }
+
+        /// <summary>
+        /// A deck seen from above, nose up: dark see-through grip with a light outline, faint lines where the tail and
+        /// nose kick up, the two trucks' bolts, and a small chevron on the nose so you can tell which end is which.
+        /// </summary>
+        static Texture2D BoardTexture(int w, int h)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[w * h];
+            float hw = w * 0.5f - 1.5f, hh = h * 0.5f - 1.5f, round = hw, straight = hh - round;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float cx = x + 0.5f - w * 0.5f, cy = y + 0.5f - h * 0.5f;   // texture y runs up the board (row 0 is the tail)
+                    float dist = new Vector2(cx, Mathf.Max(0f, Mathf.Abs(cy) - straight)).magnitude - round;   // < 0 inside
+                    float inside = Mathf.Clamp01(0.5f - dist);
+                    if (inside <= 0f) { px[y * w + x] = new Color32(0, 0, 0, 0); continue; }
+                    float line = Mathf.Clamp01(1.6f - Mathf.Abs(dist + 2.2f));                         // the outline
+                    float along = cy / hh;                                                             // -1 tail .. 1 nose
+                    float kick = Mathf.Max(Mathf.Clamp01(1.2f - Mathf.Abs(along - 0.64f) * hh), Mathf.Clamp01(1.2f - Mathf.Abs(along + 0.64f) * hh));
+                    float bolts = 0f;
+                    for (int t = -1; t <= 1; t += 2)
+                        for (int i = -1; i <= 1; i += 2)
+                            for (int j = -1; j <= 1; j += 2)
+                            {
+                                var b = new Vector2(i * w * 0.13f, (t * 0.42f * hh) + j * h * 0.022f);
+                                bolts = Mathf.Max(bolts, Mathf.Clamp01(2.6f - (new Vector2(cx, cy) - b).magnitude));
+                            }
+                    // the nose's chevron: two short strokes meeting at a point near the end
+                    float tipY = hh * 0.86f, armX = w * 0.16f, armY = h * 0.035f;
+                    float chev = Mathf.Clamp01(1.4f - Mathf.Min(SegDist(cx, cy, 0f, tipY, -armX, tipY - armY), SegDist(cx, cy, 0f, tipY, armX, tipY - armY)));
+                    float light = Mathf.Max(line, Mathf.Max(kick * 0.45f, Mathf.Max(bolts * 0.7f, chev * 0.8f)));
+                    Color c = Color.Lerp(new Color(0.07f, 0.07f, 0.09f, 0.55f), new Color(0.95f, 0.95f, 0.95f, 1f), light);
+                    c.a *= inside;
+                    px[y * w + x] = c;
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return tex;
+        }
+
+        static float SegDist(float px, float py, float ax, float ay, float bx, float by)
+        {
+            Vector2 p = new Vector2(px, py), a = new Vector2(ax, ay), ab = new Vector2(bx, by) - a;
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-6f));
+            return (p - (a + ab * t)).magnitude;
         }
     }
 }

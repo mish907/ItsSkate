@@ -9,7 +9,8 @@ namespace FlickCity
     /// condensed capitals over a dark fade, the skater framed on the right while the camera circles them.
     /// Main: skate (or resume), the map, its spots, the trick list, the Skater screen, settings, how to play, quit.
     /// Map: Flick City or World Spots. Spots: every spot on the map. Trick list: every move with a picture of how to
-    /// do it on the trick stick (TrickList), a tab per kind. Settings: graphics, camera, sound.
+    /// do it on the trick board or stick (TrickList), a tab per kind. Settings: graphics, camera, sound, controls (tilt
+    /// or thumb steering with the trick board, or the trick stick), tilt sensitivity and centring.
     /// Taps and clicks are read directly (like the Skater screen), so it works with a finger, a mouse, the keyboard
     /// (arrows, Enter, Esc) or a controller (d-pad, A, B).
     /// </summary>
@@ -37,6 +38,7 @@ namespace FlickCity
         int styledFor = -1;
         int trickCat;
         string goalSpot = "";
+        string tiltNote;   // after Center Tilt: whether it worked
 
         static readonly string[] PageNames = { "", "MAP", "SPOTS", "SETTINGS", "TRICK LIST", "CHALLENGES", "SPOT GOALS", "SPOT GOALS" };
 
@@ -186,6 +188,27 @@ namespace FlickCity
                     Add("GRAPHICS", game.HighGraphics ? "HIGH" : "LOW", d => { game.ToggleGraphics(); Build(); });
                     Add("CAMERA", game.LowCamera ? "LOW" : "HIGH", d => { game.ToggleCamera(); Build(); });
                     Add("SOUND", game.SoundOn ? "ON" : "OFF", d => { game.ToggleSound(); Build(); });
+                    // how the phone is played: tilt or thumb steering with the trick board, or the trick stick
+                    Add("CONTROLS", SkateControls.SchemeName(SkateControls.Scheme), d =>
+                    {
+                        SkateControls.Scheme = (ControlScheme)(((int)SkateControls.Scheme + (d < 0 ? 2 : 1)) % 3);
+                        TrickList.Rebuild();
+                        Build();
+                    });
+                    if (SkateControls.Scheme == ControlScheme.TiltBoard)
+                    {
+                        Add("TILT STEERING", SkateControls.TiltLevelName(SkateControls.TiltLevel), d =>
+                        {
+                            SkateControls.TiltLevel = (SkateControls.TiltLevel + (d < 0 ? 2 : 1)) % 3;
+                            Build();
+                        });
+                        Add("CENTER TILT", tiltNote, d =>
+                        {
+                            if (d != 0) return;
+                            tiltNote = SkateControls.CenterTilt() ? "DONE" : "NO TILT SENSOR";
+                            Build();
+                        });
+                    }
                     Add("BACK", null, d => { if (d == 0) Go(Page.Main); });
                     break;
             }
@@ -385,7 +408,8 @@ namespace FlickCity
                 if (items[i].Value != null)
                 {
                     string v = items[i].Value;
-                    if (page == Page.Settings || (page == Page.Challenges && items[i].Label == "OPPONENT")) v = "‹  " + v + "  ›";
+                    if ((page == Page.Settings && items[i].Label != "CENTER TILT") || (page == Page.Challenges && items[i].Label == "OPPONENT"))
+                        v = "‹  " + v + "  ›";
                     Ui.Text(new Rect(r.x, r.y, r.width - u * 0.2f, r.height), v, value, on ? Ui.Accent : new Color(1f, 1f, 1f, 0.55f));
                 }
             }

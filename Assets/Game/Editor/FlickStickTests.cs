@@ -86,9 +86,83 @@ namespace FlickCity.EditorTools
                 Frames.Add(new Frame { Stick = at, Landed = true });
                 return this;
             }
+
+            /// <summary>One frame at exactly this stick value (the trick board's paths are made of these).</summary>
+            public void Point(Vector2 stick, bool released)
+            {
+                at = stick;
+                Frames.Add(new Frame { Stick = stick, Released = released });
+            }
         }
 
         static Path P() => new Path();
+
+        /// <summary>
+        /// A finger on the trick board, in pixels: where it comes down (across: -1 the left edge .. 1 the right; along:
+        /// -1 the tail's end .. 1 the nose's), then where it goes. Played through a <see cref="BoardPad"/> the size of
+        /// one on a 1080p phone into stick values.
+        /// </summary>
+        class BoardPath
+        {
+            static readonly BoardPad Pad = new BoardPad { Center = Vector2.zero, Length = 600f, Width = 204f };
+            public readonly Path Path = new Path();
+            Vector2 at;
+
+            static Vector2 Px(float across, float along) => new Vector2(across * Pad.Width * 0.5f, along * Pad.Length * 0.5f);
+
+            static Vector2 Dir(float deg) => new Vector2(Mathf.Sin(deg * Mathf.Deg2Rad), Mathf.Cos(deg * Mathf.Deg2Rad));
+
+            public BoardPath Touch(float across, float along)
+            {
+                at = Px(across, along);
+                Path.Point(Pad.Begin(at), false);
+                return this;
+            }
+
+            /// <summary>The finger slides by (dx, dy) pixels (y up the board) in that time.</summary>
+            public BoardPath Move(float dx, float dy, float seconds)
+            {
+                Vector2 from = at, to = at + new Vector2(dx, dy);
+                int n = Mathf.Max(1, Mathf.RoundToInt(seconds / Dt));
+                for (int i = 1; i <= n; i++)
+                {
+                    at = Vector2.Lerp(from, to, i / (float)n);
+                    Path.Point(Pad.StickAt(at), false);
+                }
+                return this;
+            }
+
+            /// <summary>Round a circle of that radius (pixels) from one angle to another (0 = up, clockwise).</summary>
+            public BoardPath Swing(float fromDeg, float toDeg, float radius, float seconds)
+            {
+                Vector2 c = at - Dir(fromDeg) * radius;
+                int n = Mathf.Max(1, Mathf.RoundToInt(seconds / Dt));
+                for (int i = 1; i <= n; i++)
+                {
+                    at = c + Dir(Mathf.Lerp(fromDeg, toDeg, i / (float)n)) * radius;
+                    Path.Point(Pad.StickAt(at), false);
+                }
+                return this;
+            }
+
+            public BoardPath Hold(float seconds)
+            {
+                int n = Mathf.Max(1, Mathf.RoundToInt(seconds / Dt));
+                for (int i = 0; i < n; i++) Path.Point(Pad.StickAt(at), false);
+                return this;
+            }
+
+            public Path Lift()
+            {
+                Path.Point(Pad.StickAt(at), true);
+                return Path;
+            }
+        }
+
+        static BoardPath B() => new BoardPath();
+
+        static void AddBoard(string name, Path p, TrickId? want, bool nollie = false, bool inAir = false) =>
+            cases.Add(new Case { Name = "board: " + name, Path = p, Want = want, Nollie = nollie, InAir = inAir, Board = true });
 
         struct Case
         {
@@ -97,6 +171,7 @@ namespace FlickCity.EditorTools
             public TrickId? Want;   // null: nothing may fire
             public bool Nollie, InAir;
             public bool Manual;     // the skater is in a manual the whole time (FlickStick.HeldPull)
+            public bool Board;      // a finger on the trick board (no let-go ollie)
         }
 
         static readonly List<Case> cases = new List<Case>();
@@ -185,6 +260,40 @@ namespace FlickCity.EditorTools
             Add("nollie out of a nose manual", P().To(0, 0.4f, 0.1f).Hold(0.4f).To(180, 1, 0.08f).Lift(), TrickId.Ollie, nollie: true, manual: true);
             Add("bs shove-it out of a manual", P().To(180, 0.42f, 0.1f).Hold(0.3f).Arc(180, 85, 0.42f, 1f, 0.12f).Lift(), TrickId.BSShove, manual: true);
             Add("held back from the air into a manual, flick", P().To(180, 1, 0.08f).Hold(0.2f).Landed().Hold(0.3f).To(0, 1, 0.07f).Lift(), TrickId.Ollie, inAir: true);
+
+            // ----- the trick board: finger paths in pixels on a 600 × 204 px board -----
+            AddBoard("ollie, up the board", B().Touch(0f, -0.75f).Move(0f, 300f, 0.1f).Lift(), TrickId.Ollie);
+            AddBoard("ollie, short swipe", B().Touch(0f, -0.7f).Move(0f, 200f, 0.08f).Lift(), TrickId.Ollie);
+            AddBoard("ollie, thumb drifts right (8°)", B().Touch(0.1f, -0.75f).Move(40f, 300f, 0.1f).Lift(), TrickId.Ollie);
+            AddBoard("ollie, thumb drifts left (9°)", B().Touch(0f, -0.75f).Move(-45f, 290f, 0.1f).Lift(), TrickId.Ollie);
+            AddBoard("ollie, touched off-centre on the tail", B().Touch(0.55f, -0.7f).Move(-10f, 280f, 0.1f).Lift(), TrickId.Ollie);
+            AddBoard("ollie, rest on the tail first", B().Touch(0f, -0.75f).Hold(0.4f).Move(0f, 280f, 0.1f).Lift(), TrickId.Ollie);
+            AddBoard("kickflip, up and out past the nose's corner", B().Touch(0f, -0.75f).Move(140f, 320f, 0.1f).Lift(), TrickId.Kickflip);
+            AddBoard("kickflip, up-right", B().Touch(0f, -0.75f).Move(130f, 280f, 0.1f).Lift(), TrickId.Kickflip);
+            AddBoard("kickflip, short and wide", B().Touch(0f, -0.75f).Move(110f, 190f, 0.08f).Lift(), TrickId.Kickflip);
+            AddBoard("heelflip, up and out to the left", B().Touch(0f, -0.75f).Move(-140f, 320f, 0.1f).Lift(), TrickId.Heelflip);
+            AddBoard("bs shove-it, round the right edge", B().Touch(0f, -0.75f).Swing(180f, 90f, 110f, 0.15f).Lift(), TrickId.BSShove);
+            AddBoard("fs shove-it, round the left edge", B().Touch(0f, -0.75f).Swing(180f, 270f, 110f, 0.15f).Lift(), TrickId.FSShove);
+            AddBoard("bs shove-it, a hook out to the right", B().Touch(0f, -0.75f).Move(90f, 60f, 0.12f).Lift(), TrickId.BSShove);
+            AddBoard("varial kickflip: slide right, flick up-right", B().Touch(0f, -0.75f).Move(80f, 0f, 0.06f).Move(80f, 260f, 0.08f).Lift(),
+                TrickId.VarialKickflip);
+            // (the flick's straight line takes in the end of the slide, so the slide has to go out to the board's edge)
+            AddBoard("hardflip: slide to the left edge, flick up-right", B().Touch(0f, -0.75f).Move(-100f, 0f, 0.07f).Move(210f, 260f, 0.08f).Lift(),
+                TrickId.Hardflip);
+            AddBoard("inward heelflip: slide to the right edge, flick up-left", B().Touch(0f, -0.75f).Move(100f, 0f, 0.07f).Move(-210f, 260f, 0.08f).Lift(),
+                TrickId.InwardHeelflip);
+            // a swipe that curves a little out to the right, with no corner in it, is just a kickflip (as on the stick)
+            AddBoard("curved kickflip swipe stays a kickflip", B().Touch(0f, -0.75f).Swing(180f, 140f, 90f, 0.05f).Move(110f, 260f, 0.08f).Lift(),
+                TrickId.Kickflip);
+            AddBoard("360 flip, left edge round the tail", B().Touch(-0.9f, 0f).Swing(270f, 180f, 120f, 0.12f).Move(120f, 280f, 0.08f).Lift(),
+                TrickId.TreFlip);
+            AddBoard("nollie, down the board", B().Touch(0f, 0.75f).Move(0f, -300f, 0.1f).Lift(), TrickId.Ollie, nollie: true);
+            AddBoard("late kickflip, tap the right edge", B().Touch(0.9f, 0.05f).Hold(0.06f).Lift(), TrickId.Kickflip, inAir: true);
+            AddBoard("late heelflip, flick to the left edge", B().Touch(0f, 0f).Move(-120f, 0f, 0.06f).Lift(), TrickId.Heelflip, inAir: true);
+            AddBoard("tail tapped: nothing", B().Touch(0f, -0.75f).Hold(0.1f).Lift(), null);
+            AddBoard("tail held then let go: nothing", B().Touch(0f, -0.75f).Hold(0.8f).Lift(), null);
+            AddBoard("middle pressed: nothing", B().Touch(0f, 0f).Hold(0.5f).Lift(), null);
+            AddBoard("grab held in the air: nothing fires", B().Touch(0.9f, 0f).Hold(0.6f).Lift(), null, inAir: true);
         }
 
         [MenuItem("Flick City/Test Trick Stick", priority = 30)]
@@ -206,7 +315,7 @@ namespace FlickCity.EditorTools
             failed = 0;
             foreach (Case c in cases)
             {
-                var stick = new FlickStick { HeldPull = c.Manual };
+                var stick = new FlickStick { HeldPull = c.Manual, ReleaseOllie = !c.Board };
                 TrickId? got = null;
                 bool nollie = false, air = c.InAir;
                 foreach (Frame f in c.Path.Frames)

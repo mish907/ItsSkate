@@ -77,6 +77,22 @@ namespace FlickCity
             }
         }
 
+        /// <summary>
+        /// Which way is down, for tilt steering: gravity in screen space (x to the screen's right, y up it, z out of
+        /// it), in g, turned for how the screen is held. The gravity sensor if the phone has one (no bumps in it), else
+        /// the accelerometer. False when there's no sensor (a PC) or it hasn't sent anything yet.
+        /// </summary>
+        public static bool Tilt(out Vector3 down)
+        {
+            down = Vector3.zero;
+            InputDevice dev = GravitySensor.current;
+            if (dev == null) dev = Accelerometer.current;
+            if (dev == null) return false;
+            if (!dev.enabled) InputSystem.EnableDevice(dev);
+            down = dev is GravitySensor gs ? gs.gravity.ReadValue() : ((Accelerometer)dev).acceleration.ReadValue();
+            return down.sqrMagnitude > 0.04f;
+        }
+
         public struct PadState
         {
             public bool Present;
@@ -185,6 +201,20 @@ namespace FlickCity
                     Ended = t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled,
                 });
             }
+        }
+
+        /// <summary>Gravity in screen space (x right, y up, z out of the screen), in g; false without a sensor.</summary>
+        public static bool Tilt(out Vector3 down)
+        {
+            Vector3 a = Input.acceleration;   // the device's own axes, as held upright in portrait
+            switch (Screen.orientation)
+            {
+                case ScreenOrientation.LandscapeLeft: down = new Vector3(-a.y, a.x, a.z); break;
+                case ScreenOrientation.LandscapeRight: down = new Vector3(a.y, -a.x, a.z); break;
+                case ScreenOrientation.PortraitUpsideDown: down = new Vector3(-a.x, -a.y, a.z); break;
+                default: down = a; break;
+            }
+            return SystemInfo.supportsAccelerometer && down.sqrMagnitude > 0.04f;
         }
 
         public struct PadState

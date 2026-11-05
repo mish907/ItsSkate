@@ -28,8 +28,9 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.13 is built**: `Builds/Skate v0.13.apk` (59.6 MB, built 2026-11-05; wall rides, grinds
-  only when you push the stick, tail and nose grinds, manuals, the switch button by the stick), and `Skate v0.12.apk`
+- **The APK of version 0.14 is built**: `Builds/Skate v0.14.apk` (59.6 MB, built 2026-11-05 in 3.8 minutes; the
+  trick board and tilt steering, not committed yet), and `Skate v0.13.apk` (wall rides, grinds
+  only when you push the stick, tail and nose grinds, manuals, the switch button by the stick), `Skate v0.12.apk`
   (the real-looking city, challenges and spot goals), `Skate v0.11.apk`
   (real-life scale physics and Skate 3's posture),
   `Skate v0.10.apk` (the arms and hands), `Skate v0.9.apk` (the legs: pushing,
@@ -62,16 +63,51 @@ after 0.8, at the user's request.
   or the build overwrites that version's APK.
 - Look for `[Flick City] APK built:` in the log. The size printed there is
   Unity's uncompressed total (hundreds of MB), not the APK file size.
-- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.13`
-  (version code 13; 0.12 was 12, 0.11 was 11, 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
+- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.14`
+  (version code 14; 0.13 was 13, 0.12 was 12, 0.11 was 11, 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
   key, so a new build installs over an older one built on the same PC. A build
   from another PC has to be uninstalled first.
 - Install by copying the APK to the phone and opening it (allow installing
   unknown apps), or over USB with debugging on:
 
   ```bash
-  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.13.apk"
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.14.apk"
   ```
+
+## Version 0.14: the trick board and tilt steering
+
+APK `Builds/Skate v0.14.apk` (59.6 MB, built 2026-11-05). Not committed yet. The user said the controls weren't right and asked for "the controller logic from
+Skate It" (EA, iPhone 2010), giving the IPA (`C:\Users\Misha\Downloads\Skate_It_1.1.73_ios_3.0.ipa`). Nothing was
+copied from it: the game logic there is compiled ARM code and EA's, and the useful part was only *how* it plays,
+read from the app's file and symbol names (accelerometer steering with calibration and a sensitivity setting; tricks
+drawn as gestures on an on-screen board with tail / middle / nose touch zones; tap-and-hold; a push side). The scheme
+was written fresh on top of our own trick reader:
+
+| What | Where | How |
+|---|---|---|
+| Control schemes | `Input/SkateControls.cs` (`ControlScheme`, `Scheme`, PlayerPrefs `controls`) | **Tilt + board** (default), **Thumb + board**, **Trick stick** (the old way). Settings → Controls. The board only shows on a touch screen (`BoardMode`); PC and controllers are unchanged |
+| The trick board | `Input/BoardPad.cs` | A board drawn bottom right, nose up (`Place`: 1.75 in long, 42–62 % of the screen height, width 0.34 of that). Where the finger lands picks the start zone (`ZoneAt`: the outer 32 % at each end is tail / nose, the outer half of each side an edge, the outer 20 % of an end its corner, else the middle) and snaps the stick there at `StartMag` 0.66 (the middle: near 0). After that it's relative: `Scale` = 0.24 × length px per stick unit up the board, `Sideways` 1.3 × that across. The stick values go to `FlickStick` as before, so every move is the stick's move drawn from the tail / nose / edges |
+| Why those numbers | `BoardPad` comments, `FlickStickTests` board cases | A move starts on the rim, so sideways drift is magnified ~2.6× as an angle by the time a swipe up the board reaches the nose's side: with sideways *boosted* (0.6) an 8° wobble was a kickflip (test run 1). 1.3 keeps a ≤ ~13° wobble an ollie. `StartMag` 0.82 made a slide along the tail need ~90 px before it counted as a shove-it part; 0.66 needs ~65 |
+| No let-go ollie on the board | `FlickStick.ReleaseOllie` (false when `ControlFrame.Board`) | A thumb resting on the tail crouches ready (the windup) but lifting it off isn't a trick |
+| Manuals | `SkateControls` (`tapHold`, `EndBoard`), `Skater.UpdateHolds` (`halfway` off on the board) | Tap the tail (nose) then touch and hold it within 0.4 s: `ManualKey` 1 (2) after 0.08 s, until the finger moves 0.35 × Scale. Landing with the thumb on the tail / nose still goes into one |
+| Grinds | `ControlFrame.BoardPress`, `Skater.UpdateRideIntent`, `PickGrind` (zero dir) | A finger held on the board's middle in the air is grind intent with no direction: 50-50 (boardslide sideways). Edges and corners work like the stick's directions |
+| Tilt steering | `RawInput.Tilt` (gravity sensor, else accelerometer, screen-compensated), `SkateControls.ReadTilt` | Steer = sideways share of gravity minus `TiltZero`, as an angle, 2.5° dead zone, full at 32 / 24 / 16° (Settings → Tilt steering low / medium / high), smoothed 0.06 s. Settings → Center tilt stores the current tilt as straight. Keys / controller override it. Android sensor values are converted to g and gravity-down by the Input System (checked in its `AndroidSensors.cs`), and orientation-compensated by default, so +x = the screen's right side lowered = steer right |
+| HUD | `Hud.Layout` (Switch beside the board's nose), `Hud.DrawBoardHelp`, `SkateControls.DrawBoard` / `BoardTexture` | The board drawn with see-through grip, kick lines, bolts and a nose chevron; gold dots where the move started and under the finger; "Tilt to steer / tap, up = push" on the left |
+| Trick list | `Game/TrickList.cs` (`OnBoard`, `Say`, `Rebuild`, `Gesture.TapAt` / `TapThenHold`) | On a phone with a board scheme the pictures are the board from above (the stick's x squeezed ×0.6), holds a dot on the part to press, taps a ring; the words say tail / nose / edges. Rebuilt when Controls changes |
+
+### Verification that was done
+
+- Compiles (Unity batch mode). `FlickStickTests` now plays finger paths in pixels through a 600 × 204 px `BoardPad`
+  into `FlickStick` as well as the old stick paths (see the board cases: ollies with drift, short swipes, flips,
+  shove-its, a varial, a hardflip, a 360 flip, a nollie, late flips, and taps / holds that must not fire).
+- The board texture and the board-style trick list pictures were rendered to PNG in batch mode and looked at.
+
+### Not verified yet
+
+- **Nothing has run on a phone.** Above all: the tilt direction and feel (if it steers backwards, the sign in
+  `ReadTilt` is the place), the board's size and position for a thumb, whether 0.66 / 1.3 / 0.24 feel right, the
+  tap-then-hold manual timing, and that the Switch button beside the board doesn't get hit by 360-flip starts.
+- The HUD with the board was not seen on screen (IMGUI isn't drawn in batch mode), only the textures.
 
 ## Version 0.13: wall rides, grinds you mean, manuals
 
