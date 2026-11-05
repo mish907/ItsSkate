@@ -11,9 +11,9 @@ flip, and a switch button), **version 0.9** (`47bd295`: the legs: pushing,
 ollies and flips, and the same pushing foot in every stance), **version 0.10**
 (`70fa3c3`: the arms and hands), **version 0.11** (`3890380`: real-life scale physics,
 no crashes from small turns, the posture compared with Skate 3) and **version 0.12** (`efa531b`: a real-looking city,
-challenges against the computer or a friend, spot goals). **Version 0.13** (wall rides, grinds only when you push
-the stick, tail and nose grinds, manual fixes, the switch button by the stick) is built but not committed yet. Each
-version commit includes the version bump in
+challenges against the computer or a friend, spot goals) and **version 0.13** (`c772381`: wall rides, grinds only
+when you push the stick, tail and nose grinds, manual fixes, the switch button by the stick). Each version commit
+includes the version bump in
 `ProjectSettings/ProjectSettings.asset`. The editor's own URP changes to
 `ProjectSettings/GraphicsSettings.asset` (linear light intensity and colour
 temperature), `QualitySettings.asset` (4x MSAA, no LOD cross-fade) and the new
