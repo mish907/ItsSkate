@@ -11,8 +11,9 @@ flip, and a switch button), **version 0.9** (`47bd295`: the legs: pushing,
 ollies and flips, and the same pushing foot in every stance), **version 0.10**
 (`70fa3c3`: the arms and hands), **version 0.11** (`3890380`: real-life scale physics,
 no crashes from small turns, the posture compared with Skate 3) and **version 0.12** (`efa531b`: a real-looking city,
-challenges against the computer or a friend, spot goals) and **version 0.13** (`c772381`: wall rides, grinds only
-when you push the stick, tail and nose grinds, manual fixes, the switch button by the stick). Each version commit
+challenges against the computer or a friend, spot goals), **version 0.13** (`c772381`: wall rides, grinds only
+when you push the stick, tail and nose grinds, manual fixes, the switch button by the stick) and **version 0.14**
+(`1bfb5b0`: the trick board and tilt steering, the default phone controls). Each version commit
 includes the version bump in
 `ProjectSettings/ProjectSettings.asset`. The editor's own URP changes to
 `ProjectSettings/GraphicsSettings.asset` (linear light intensity and colour
@@ -29,7 +30,7 @@ after 0.8, at the user's request.
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
 - **The APK of version 0.14 is built**: `Builds/Skate v0.14.apk` (59.6 MB, built 2026-11-05 in 3.8 minutes; the
-  trick board and tilt steering, not committed yet), and `Skate v0.13.apk` (wall rides, grinds
+  trick board and tilt steering, commit `1bfb5b0`), and `Skate v0.13.apk` (wall rides, grinds
   only when you push the stick, tail and nose grinds, manuals, the switch button by the stick), `Skate v0.12.apk`
   (the real-looking city, challenges and spot goals), `Skate v0.11.apk`
   (real-life scale physics and Skate 3's posture),
@@ -76,7 +77,7 @@ after 0.8, at the user's request.
 
 ## Version 0.14: the trick board and tilt steering
 
-APK `Builds/Skate v0.14.apk` (59.6 MB, built 2026-11-05). Not committed yet. The user said the controls weren't right and asked for "the controller logic from
+APK `Builds/Skate v0.14.apk` (59.6 MB, built 2026-11-05), commit `1bfb5b0`. The user said the controls weren't right and asked for "the controller logic from
 Skate It" (EA, iPhone 2010), giving the IPA (`C:\Users\Misha\Downloads\Skate_It_1.1.73_ios_3.0.ipa`). Nothing was
 copied from it: the game logic there is compiled ARM code and EA's, and the useful part was only *how* it plays,
 read from the app's file and symbol names (accelerometer steering with calibration and a sensitivity setting; tricks
