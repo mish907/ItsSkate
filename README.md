@@ -82,9 +82,15 @@ so rename it if you like (see `ProjectSetup.cs`).
   would go (the tail to pop, the nose for a nollie, an edge for a 360) and
   swipe the move from there; tap then hold the tail for a manual, hold part of
   it in the air to grab, press it at a rail to grind. Tilt the phone like a
-  wheel to steer; the left thumb pushes and brakes. The moves are the trick
-  stick's, drawn on the board.
-- **Trick stick**: ollie, kickflip, heelflip, double and triple flips,
+  wheel to steer, and tip it forward to crouch (pumps ramps) or back to brake;
+  the left thumb pushes and brakes too. The moves are the trick stick's, drawn
+  on the board.
+- **Trick Mode** (Settings → Trick mode: off, low, high): time slows down
+  while your thumb is on the board in the air, or drawing a move on it, so
+  there's time to draw it.
+- **Session markers**: **MARK** drops a spot where you're rolling, **BACK**
+  takes you straight back to it (keys 1 and 2).
+- **Trick stick**: ollie, kickflip, heelflip, double, triple and quad flips,
   shove-its and 360 shove-its, varial flips, hardflip, inward heelflip,
   impossible, 360 flip, laser flip, 360 hardflip, 360 inward heelflip, and
   nollie/fakie/switch versions. Tricks are built the way skaters name them, a
@@ -98,9 +104,16 @@ so rename it if you like (see `ProjectSetup.cs`).
   forward (tricks become Switch Kickflip and so on). Rolling fakie, it turns you
   to face the way you're going.
 - **Late tricks**: once the board is caught, flick again in the air for a late
-  kickflip, late shove-it, late impossible ... (or any full trick).
+  kickflip, heelflip or impossible (toward the nose's side), a late **backfoot**
+  kickflip or heelflip (toward the tail's corners), a late shove-it (swing
+  round the tail), or any full trick.
 - **Spins** (180, 360 ...), with proper names when combined with a flip
-  (BS Flip, FS Heelflip, Bigspin, Bigspin Flip).
+  (BS Flip, FS Heelflip, Bigspin, Bigspin Flip), and rolling fakie the
+  **Half-Cab**, **Cab** and **Half-Cab Flip**.
+- **Body flips**: with a big air (a ramp, a drop), push forward for a
+  **frontflip** or pull back for a **backflip** (left thumb up / down, W / S,
+  the left stick, or tipping the phone); keep holding for a double or triple.
+  Land anywhere but right way up and you slam.
 - **Grinds and slides** on rails, ledges and curbs, only when you mean them:
   jump at it and **push the trick stick** in the air. No push, no grind (you
   land on a ledge, and coming down on a rail without one you hang up on it);
@@ -111,13 +124,19 @@ so rename it if you like (see `ProjectSetup.cs`).
   with the board turned sideways, boardslide, lipslide, tailslide, noseslide,
   bluntslide, nosebluntslide. Frontside/backside comes from the side you
   approached from. Hold another way mid-rail to change grind for extra combo
-  points.
+  points, or push the same way again for that grind's other version: smith
+  becomes a **salad grind**, willy an **overwilly**, feeble a **suski**.
 - **Wall rides**: going along a wall, jump and push the stick toward it, and
   the board goes up onto it. Real gravity: nothing holds you up but your speed,
   so you ride a curve up the wall and back down, and come off when it's too
   slow, pointing down or near the ground. Flick to pop off it with a trick.
-- **8 grabs** (indy, melon, tail, nose, mute, method, crail, stalefish),
-  **manuals** and nose manuals (hold the stick half way, or land with it held
+- **29 grabs**: 8 plain ones by where you hold the stick (indy, melon, tail,
+  nose, mute, method, crail, stalefish), and 21 tweaks of them: holding one,
+  slide toward the nose, the tail or across. Nosebone, tailbone and tuck knee
+  (and the mute and stale versions), BS tweak, stiffy, double grab, christ
+  air, coffin, cross bone, rocket air, no-foot air and the FS/BS shifty nose
+  and tail grabs. The **Trick list** shows each one.
+- **Manuals** and nose manuals (hold the stick half way, or land with it held
   back or up, however far; flick from there for a trick out of it), and
   **powerslides** (brake at speed).
 - **Physics**, at real-life scale: real gravity, an ollie gets the wheels

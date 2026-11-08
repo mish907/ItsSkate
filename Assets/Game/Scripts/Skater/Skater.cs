@@ -178,9 +178,24 @@ namespace FlickCity
         float trickBonus = 1f;
         float TrickProgress => !trickActive || trick.Duration <= 0f ? 1f : trickTime / trick.Duration;
 
-        // grab
+        // grab: the plain grab held and where on the stick (board) it's held; sliding from there tweaks it
         bool grabbing;
-        int grabKind;
+        int grabKind, grabPlain, grabZone = -1;
+
+        // Body flips (backflip / frontflip): forward or back on the left thumb, the keys, or tilting the phone, pressed
+        // fresh in the air with time to go round. The rider (and the board under them) turns end over end; land
+        // anywhere but right way up and you slam.
+        float bodyFlip;          // how far round, degrees (+ forward)
+        int bodyFlipDir;         // +1 frontflip, -1 backflip, 0 none
+        int bodyFlipTurns;       // whole turns started
+        int bodyFlipPart = -1;
+        bool bodyFlipArmed;
+        public float bodyFlipRate = 540f;   // deg/s: a turn in two thirds of a second
+        public float bodyFlipLead = 0.6f;   // it only starts with about this long left before the wheels come down
+
+        // grind: the stick zone that picked it (pushing that way again gives its other version)
+        int grindZone = -1;
+        bool grindRearmed;
 
         // grind
         GrindRail rail;
@@ -304,6 +319,11 @@ namespace FlickCity
             speed = lean = spinVel = pushLeft = 0f;
             pushClock = 9f;
             manual = grabbing = trickActive = powersliding = landedHolding = false;
+            grabPlain = 0;
+            grabZone = -1;
+            bodyFlip = 0f;
+            bodyFlipDir = bodyFlipTurns = 0;
+            bodyFlipPart = -1;
             trickPart = firstTrickPart = -1;
             rail = null;
             rideArmed = true;
@@ -351,11 +371,13 @@ namespace FlickCity
             stick.HeldPull = manual;
             stick.ReleaseOllie = !f.Board;
             FlickStick.Result r = stick.Update(f.Flick, f.FlickActive, f.FlickReleased, State == SkaterState.Air, dt);
-            // in the air by a rail or a wall, the stick is for getting onto it, not for late tricks
-            bool stickFree = !(State == SkaterState.Air && rideNear);
+            // in the air by a rail or a wall, the stick is for getting onto it, not for late tricks; holding a grab it's
+            // for tweaking the grab
+            bool stickFree = !(State == SkaterState.Air && (rideNear || grabbing));
             if (r.Fired && stickFree) TryTrick(r.Trick, r.Nollie, r.Power);
             else if (r.Upgraded && stickFree) UpgradeTrick(r.Trick);
             else if (f.DirectTrick >= 0) TryTrick((TrickId)f.DirectTrick, f.NollieKey, 1f);
+            if (State == SkaterState.Air) UpdateBodyFlip(f, dt);
 
             sinceTrick += dt;
             if (trickActive)
@@ -390,6 +412,21 @@ namespace FlickCity
                 case SkaterState.Air: AirStep(dt); break;
                 case SkaterState.Grind: GrindStep(dt); break;
                 case SkaterState.WallRide: WallRideStep(dt); break;
+            }
+        }
+
+        /// <summary>
+        /// Trick Mode wants time slowed down: a finger on the trick board in the air, or drawing a move on it on the
+        /// ground (not resting on it, not holding a manual).
+        /// </summary>
+        public bool TrickModeWanted
+        {
+            get
+            {
+                ControlFrame f = controls.Current;
+                if (!f.Board || !f.FlickActive || Npc) return false;
+                if (State == SkaterState.Air) return true;
+                return State == SkaterState.Ground && !manual && stick.Magnitude > 0.3f && stick.HoldTime < 0.25f;
             }
         }
 
@@ -514,10 +551,11 @@ namespace FlickCity
                 rig.Push(pushContact);
             }
             // Pumping: through a ramp's curve the rider crouches and stands up against it, which gains speed going up
-            // or coming down. It's how you get to the top of a ramp taller than pushing takes you.
+            // or coming down. It's how you get to the top of a ramp taller than pushing takes you. Crouching (the phone
+            // tilted forward) pumps too.
             float curve = Vector3.Angle(lastGroundNormal, n) * Mathf.Deg2Rad / Mathf.Max(sp * dt, 0.002f);
             lastGroundNormal = n;
-            pumping = wantPush && !manual && !powersliding && curve > 0.1f && groundNormal.y < 0.97f;
+            pumping = (wantPush || f.Crouch) && !manual && !powersliding && curve > 0.1f && groundNormal.y < 0.97f;
             if (pumping) speed += dirSign * pumpAccel * dt;
             pushClock += dt;
             if (manual || powersliding) pushLeft = 0f;
@@ -798,6 +836,11 @@ namespace FlickCity
             trickPart = firstTrickPart = -1;
             poppedThisAir = popped;
             landGrace = popped ? 0.08f : 0.05f;
+            bodyFlip = 0f;
+            bodyFlipDir = bodyFlipTurns = 0;
+            bodyFlipPart = -1;
+            // forward or back already held as you take off (pushing, braking) doesn't flip you: let go first
+            bodyFlipArmed = Mathf.Abs(FlipInput(controls.Current)) < 0.35f;
             airUp = transform.up;
             airForward = transform.forward;
             takeoffNormal = groundNormal;
@@ -901,6 +944,52 @@ namespace FlickCity
         // you go. A gentle carve doesn't spin you, and the rider lines the landing up instead.
         float SpinInput(float steer) => Mathf.Abs(steer) <= spinDeadzone ? 0f : Mathf.Sign(steer);
 
+        // ------------------------------------------------------------------ body flips
+
+        // Forward (+) or back (-): the left thumb or the keys (push / brake), a controller's left stick, or the phone
+        // tilted forward or back.
+        static float FlipInput(ControlFrame f) => Mathf.Abs(f.Steer.y) >= Mathf.Abs(f.Pitch) ? f.Steer.y : f.Pitch;
+
+        static string BodyFlipName(int dir, int turns) =>
+            (turns >= 3 ? "Triple " : turns == 2 ? "Double " : "") + (dir > 0 ? "Frontflip" : "Backflip");
+
+        static float BodyFlipPoints(int turns) => turns >= 3 ? 6000f : turns == 2 ? 3500f : 1500f;
+
+        // Pressed fresh in the air with time to go round, the rider throws a backflip (frontflip), the board held
+        // under the feet. Still holding as it comes round, with time left, it goes round again (a double, a triple).
+        void UpdateBodyFlip(ControlFrame f, float dt)
+        {
+            float input = FlipInput(f);
+            if (Mathf.Abs(input) < 0.35f) bodyFlipArmed = true;
+            if (bodyFlipDir == 0)
+            {
+                if (!bodyFlipArmed || Mathf.Abs(input) < 0.7f || airTime < 0.1f || trickActive || landIn < bodyFlipLead) return;
+                bodyFlipArmed = false;
+                bodyFlipDir = input > 0f ? 1 : -1;
+                bodyFlip = 0f;
+                bodyFlipTurns = 1;
+                bodyFlipPart = score.Add(BodyFlipName(bodyFlipDir, 1), BodyFlipPoints(1));
+                sfx.Flick();
+                return;
+            }
+            bodyFlip += bodyFlipDir * bodyFlipRate * dt;
+            if (Mathf.Abs(bodyFlip) < bodyFlipTurns * 360f) return;
+            bool again = Mathf.Abs(input) > 0.7f && Mathf.Sign(input) == bodyFlipDir && landIn >= bodyFlipLead && bodyFlipTurns < 3;
+            if (again)
+            {
+                bodyFlipTurns++;
+                score.ReplacePart(bodyFlipPart, BodyFlipName(bodyFlipDir, bodyFlipTurns), BodyFlipPoints(bodyFlipTurns));
+                return;
+            }
+            // round and right way up
+            bodyFlip = 0f;
+            bodyFlipDir = 0;
+            bodyFlipArmed = false;
+        }
+
+        // Right way up (or nearly: the last 50° the rider can pull round as the wheels come down).
+        bool BodyFlipLanded() => bodyFlipDir == 0 || Mathf.Abs(bodyFlip) >= bodyFlipTurns * 360f - 50f;
+
         void TryLand(Vector3 v, float dt)
         {
             if (vertLaunch && v.y > 0f) return;   // still going up the wall
@@ -919,6 +1008,7 @@ namespace FlickCity
         {
             Vector3 v = body.linearVelocity;
             float impact = -Vector3.Dot(v, n);
+            if (!BodyFlipLanded()) { Bail(bodyFlipDir > 0 ? "Under-rotated the frontflip" : "Under-rotated the backflip"); return; }
             if (trickActive && TrickProgress < 0.8f) { Bail("Didn't catch the " + trick.Name); return; }
             if (Vector3.Angle(airUp, n) > 55f) { Bail("Landed crooked"); return; }
             if (impact > maxLandingImpact) { Bail("Too big a drop"); return; }
@@ -956,6 +1046,8 @@ namespace FlickCity
             trickActive = false;
             rig.EndFlip();
             EndGrab();
+            bodyFlip = 0f;
+            bodyFlipDir = 0;
 
             AddSpin();
             if (vertLaunch) score.Add("Air", 100f + 100f * airTime);
@@ -983,6 +1075,17 @@ namespace FlickCity
             bool fs = IsFrontside(airSpin, takeoffFakie);
             rec.SpinDeg = deg;
             rec.SpinFS = fs;
+            // Rolling fakie and popping with the natural back foot, a spin has the Caballero's names: a fakie ollie 180
+            // is a Half-Cab, a 360 a Cab; a fakie kickflip 180 a Half-Cab Flip.
+            if (airTricks == 1 && firstTrickPart >= 0 && firstTrickPrefix == "Fakie ")
+            {
+                string cab = TrickBook.CabName(firstTrick, deg, fs);
+                if (cab != null && score.MergePart(firstTrickPart, cab, pts))
+                {
+                    rec.Name = cab;
+                    return;
+                }
+            }
             // a single flip trick with a 180 has its own name: BS Flip, FS Heelflip, Bigspin ...
             if (deg == 180 && airTricks == 1 && firstTrickPart >= 0)
             {
@@ -1073,9 +1176,12 @@ namespace FlickCity
         void StartGrind(GrindRail r, float s, Vector3 v)
         {
             if (trickActive && TrickProgress < 0.75f) { Bail("Landed on it mid-flip"); return; }
+            if (!BodyFlipLanded()) { Bail("Came down on it upside down"); return; }
             trickActive = false;
             rig.EndFlip();
             EndGrab();
+            bodyFlip = 0f;
+            bodyFlipDir = 0;
             AddSpin();
 
             rail = r;
@@ -1116,11 +1222,21 @@ namespace FlickCity
             grindStartS = s;
             GrindStarted?.Invoke(r);
             grind = PickGrind(rideDir);
+            // the way the stick was pushed to get on: pushing it that way again (after letting it come back) gives the
+            // grind's other version
+            grindZone = rideDir == Vector2.zero ? -1 : ZoneOfDir(rideDir);
+            grindRearmed = StickZone(controls.Current) < 0;
             grindName = GrindLabel(grind);
             GrindDef gd = GrindBook.Get(grind);
             score.BeginHold(grindName, gd.Points, gd.Rate);
             score.Landed();
             sfx.GrindStart(r.Kind, gd.Slide);
+        }
+
+        static int ZoneOfDir(Vector2 d)
+        {
+            float a = Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg;
+            return Mathf.RoundToInt((a < 0f ? a + 360f : a) / 45f) % 8;
         }
 
         // which grind the stick pushed this way makes (read against the side the rail was on)
@@ -1234,6 +1350,7 @@ namespace FlickCity
         {
             if (!RideIntent || Mathf.Abs(rideDir.x) < 0.35f || vertLaunch) return false;
             if (trickActive && TrickProgress < 0.75f) return false;   // still flipping: the board isn't under you yet
+            if (bodyFlipDir != 0) return false;                       // still going round end over end
             Vector3 hv = Flat(v);
             if (hv.magnitude < wallMinSpeed) return false;
             Vector3 side = Vector3.Cross(Vector3.up, hv.normalized) * Mathf.Sign(rideDir.x);
@@ -1400,10 +1517,40 @@ namespace FlickCity
                 case SkaterState.Air:
                 {
                     // Holding the stick grabs, but not by a rail or a wall (that's for getting onto it), and not back or
-                    // up just before landing (that's setting up a manual).
-                    int g = f.GrabKey;
+                    // up just before landing (that's setting up a manual). Holding a grab, sliding to another part of
+                    // the stick (the board) tweaks it into an advanced grab (GrabBook.Tweak); back where it started it's
+                    // the plain grab again.
                     bool forManual = (FlickStick.IsBack(hold) || FlickStick.IsTop(hold)) && landIn < 0.35f;
-                    if (g == 0 && hold >= 0 && stick.HoldTime > 0.25f && !rideNear && !forManual) g = GrabBook.FromHold(hold);
+                    int g = 0;
+                    if (f.GrabKey != 0)
+                    {
+                        // a key, a trigger or the rival: that grab, tweaked by the arrow keys (right stick) held another way
+                        g = f.GrabKey;
+                        int home = GrabBook.Home(g);
+                        if (home >= 0 && hold >= 0 && hold != home)
+                        {
+                            int t = GrabBook.Tweak(g, home, hold);
+                            if (t != 0) g = t;
+                        }
+                        grabZone = -1;
+                    }
+                    else if (grabbing && grabZone >= 0 && mag >= 0.3f && !forManual)
+                    {
+                        // still holding (between parts the hold zone is -1 for a moment: keep what it was)
+                        g = grabKind;
+                        if (hold == grabZone) g = grabPlain;
+                        else if (hold >= 0)
+                        {
+                            int t = GrabBook.Tweak(grabPlain, grabZone, hold);
+                            if (t != 0) g = t;
+                        }
+                    }
+                    else if (hold >= 0 && stick.HoldTime > 0.25f && !rideNear && !forManual)
+                    {
+                        g = GrabBook.FromHold(hold);
+                        grabPlain = g;
+                        grabZone = hold;
+                    }
                     if (g != 0 && !trickActive && airTime > 0.1f)
                     {
                         string name = GrabBook.Name(g);
@@ -1418,9 +1565,23 @@ namespace FlickCity
                 }
                 case SkaterState.Grind:
                 {
-                    // held a moment another way, the grind changes; let go and it stays as it is
+                    // Held a moment another way, the grind changes. Pushed the same way again (after letting the stick
+                    // come back) it turns into that grind's other version: smith and salad, willy and overwilly, feeble
+                    // and suski. Let go and it stays as it is.
+                    if (mag < 0.3f) grindRearmed = true;
                     if (hold < 0) break;
-                    GrindId g = PickGrind(ZoneDir(hold));
+                    GrindId g;
+                    if (hold == grindZone)
+                    {
+                        if (!grindRearmed) break;
+                        g = GrindBook.Variant(grind);
+                    }
+                    else
+                    {
+                        g = PickGrind(ZoneDir(hold));
+                        grindZone = hold;
+                    }
+                    grindRearmed = false;
                     if (g != grind)
                     {
                         grind = g;
@@ -1461,6 +1622,8 @@ namespace FlickCity
 
         void EndGrab()
         {
+            grabPlain = 0;
+            grabZone = -1;
             if (!grabbing) return;
             grabbing = false;
             score.EndHold();
@@ -1515,8 +1678,8 @@ namespace FlickCity
                 case SkaterState.Ground:
                 {
                     bool windup = f.FlickActive && f.Flick.magnitude > 0.6f && Mathf.Abs(f.Flick.y) > 0.5f && !manual;
-                    rs.Crouch = windup ? 0.92f : manual ? 0.2f : powersliding ? 0.55f : pumping ? 0.5f : f.Brake ? 0.3f
-                        : 0.16f + Mathf.Clamp01(Mathf.Abs(speed) / 8f) * 0.22f;
+                    rs.Crouch = windup ? 0.92f : manual ? 0.2f : powersliding ? 0.55f : pumping ? 0.5f : f.Crouch ? 0.5f
+                        : f.Brake ? 0.3f : 0.16f + Mathf.Clamp01(Mathf.Abs(speed) / 8f) * 0.22f;
                     rs.Windup = windup;
                     rs.WindupNollie = windup && f.Flick.y > 0f;
                     rs.Lean = Mathf.Clamp(lean * Mathf.Clamp01(Mathf.Abs(speed) / 4f), -1f, 1f) * (speed < -0.05f ? -1f : 1f);
@@ -1530,9 +1693,11 @@ namespace FlickCity
                 }
                 case SkaterState.Air:
                     // the knees come up as the board does (the rig's tuck), so the hips only sink a little
-                    rs.Crouch = grabbing ? 1f : 0.22f;
+                    // a body flip tucks right up, holding the board under the feet (an indy) unless already grabbing
+                    rs.Crouch = grabbing || bodyFlipDir != 0 ? 1f : 0.22f;
                     rs.LandIn = landIn;
-                    rs.Grab = grabbing ? grabKind : 0;
+                    rs.Grab = grabbing ? grabKind : bodyFlipDir != 0 ? GrabBook.Indy : 0;
+                    rs.BodyFlip = bodyFlip;
                     rs.ArmsOut = 0.45f;
                     rs.Fakie = takeoffFakie;
                     rs.SpinRate = spinVel;

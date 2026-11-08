@@ -246,6 +246,12 @@ namespace FlickCity.EditorTools
             Add("sideways sweep from the back is a shove-it", P().To(180, 0.9f, 0.08f).To(85, 0.9f, 0.08f).Lift(), TrickId.BSShove);
             Add("nollie heelflip", P().To(0, 1, 0.08f).To(135, 1, 0.07f).Lift(), TrickId.Heelflip, nollie: true);
             Add("late heelflip", P().To(280, 1, 0.06f).To(280, 0, 0.06f).Lift(), TrickId.Heelflip, inAir: true);
+            Add("late backfoot kickflip", P().To(135, 1, 0.06f).To(135, 0, 0.06f).Lift(), TrickId.BackfootKickflip, inAir: true);
+            Add("late backfoot heelflip", P().To(225, 1, 0.06f).To(225, 0, 0.06f).Lift(), TrickId.BackfootHeelflip, inAir: true);
+            Add("late bs shove-it (swing)", P().To(180, 1, 0.06f).Arc(180, 90, 1, 1, 0.12f).Lift(), TrickId.BSShove, inAir: true);
+            Add("triple kickflip", P().To(180, 1, 0.08f).To(45, 1, 0.07f).Arc(45, 140, 1, 1, 0.1f).Lift(), TrickId.TripleKickflip);
+            Add("quad kickflip", P().To(180, 1, 0.08f).To(45, 1, 0.07f).Arc(45, 185, 1, 1, 0.14f).Lift(), TrickId.QuadKickflip);
+            Add("quad heelflip", P().To(180, 1, 0.08f).To(315, 1, 0.07f).Arc(315, 175, 1, 1, 0.14f).Lift(), TrickId.QuadHeelflip);
 
             // ----- must not fire -----
             Add("manual hold (half back)", P().To(180, 0.45f, 0.1f).Hold(0.8f).Lift(), null);
@@ -290,6 +296,8 @@ namespace FlickCity.EditorTools
             AddBoard("nollie, down the board", B().Touch(0f, 0.75f).Move(0f, -300f, 0.1f).Lift(), TrickId.Ollie, nollie: true);
             AddBoard("late kickflip, tap the right edge", B().Touch(0.9f, 0.05f).Hold(0.06f).Lift(), TrickId.Kickflip, inAir: true);
             AddBoard("late heelflip, flick to the left edge", B().Touch(0f, 0f).Move(-120f, 0f, 0.06f).Lift(), TrickId.Heelflip, inAir: true);
+            AddBoard("late backfoot kickflip, tap the tail's right corner", B().Touch(0.8f, -0.9f).Hold(0.06f).Lift(),
+                TrickId.BackfootKickflip, inAir: true);
             AddBoard("tail tapped: nothing", B().Touch(0f, -0.75f).Hold(0.1f).Lift(), null);
             AddBoard("tail held then let go: nothing", B().Touch(0f, -0.75f).Hold(0.8f).Lift(), null);
             AddBoard("middle pressed: nothing", B().Touch(0f, 0f).Hold(0.5f).Lift(), null);
@@ -332,7 +340,60 @@ namespace FlickCity.EditorTools
                 sb.AppendLine((ok ? "PASS  " : "FAIL  ") + c.Name.PadRight(34) + " want " + (c.Want?.ToString() ?? "nothing") +
                               (c.Nollie ? " (nollie)" : "") + ", got " + (got?.ToString() ?? "nothing") + (got != null && nollie ? " (nollie)" : ""));
             }
-            sb.Insert(0, "[Flick City] Trick stick: " + (cases.Count - failed) + "/" + cases.Count + " passed\n");
+            int stickFailed = failed;
+            sb.Insert(0, "[Flick City] Trick stick: " + (cases.Count - stickFailed) + "/" + cases.Count + " passed\n");
+
+            // Grab tweaks: holding a plain grab where it's held, sliding to another zone (FlickStick N = 0, clockwise).
+            int[,] tweaks =
+            {
+                // plain, from, to, want
+                { GrabBook.Indy, FlickStick.E, FlickStick.N, GrabBook.Nosebone },
+                { GrabBook.Indy, FlickStick.E, FlickStick.NE, GrabBook.Nosebone },
+                { GrabBook.Indy, FlickStick.E, FlickStick.S, GrabBook.Tailbone },
+                { GrabBook.Indy, FlickStick.E, FlickStick.W, GrabBook.TuckKnee },
+                { GrabBook.Mute, FlickStick.NE, FlickStick.N, GrabBook.MuteNosebone },
+                { GrabBook.Mute, FlickStick.NE, FlickStick.E, GrabBook.MuteTailbone },
+                { GrabBook.Mute, FlickStick.NE, FlickStick.W, GrabBook.MuteTuckKnee },
+                { GrabBook.Stalefish, FlickStick.SW, FlickStick.W, GrabBook.StaleNosebone },
+                { GrabBook.Stalefish, FlickStick.SW, FlickStick.S, GrabBook.StaleTailbone },
+                { GrabBook.Stalefish, FlickStick.SW, FlickStick.E, GrabBook.StaleTuckKnee },
+                { GrabBook.Melon, FlickStick.W, FlickStick.N, GrabBook.BSTweak },
+                { GrabBook.Melon, FlickStick.W, FlickStick.S, GrabBook.Stiffy },
+                { GrabBook.Melon, FlickStick.W, FlickStick.E, GrabBook.DoubleGrab },
+                { GrabBook.Method, FlickStick.NW, FlickStick.N, GrabBook.ChristAir },
+                { GrabBook.Method, FlickStick.NW, FlickStick.W, GrabBook.Coffin },
+                { GrabBook.Method, FlickStick.NW, FlickStick.E, GrabBook.CrossBone },
+                { GrabBook.NoseGrab, FlickStick.N, FlickStick.S, GrabBook.RocketAir },
+                { GrabBook.NoseGrab, FlickStick.N, FlickStick.NE, GrabBook.FSShiftyNose },
+                { GrabBook.NoseGrab, FlickStick.N, FlickStick.NW, GrabBook.BSShiftyNose },
+                { GrabBook.TailGrab, FlickStick.S, FlickStick.N, GrabBook.NoFootAir },
+                { GrabBook.TailGrab, FlickStick.S, FlickStick.SE, GrabBook.FSShiftyTail },
+                { GrabBook.TailGrab, FlickStick.S, FlickStick.SW, GrabBook.BSShiftyTail },
+                { GrabBook.Crail, FlickStick.SE, FlickStick.N, 0 },
+                { GrabBook.Indy, FlickStick.E, FlickStick.E, 0 },
+            };
+            int n = tweaks.GetLength(0), tweakFailed = 0;
+            var tb = new StringBuilder();
+            for (int i = 0; i < n; i++)
+            {
+                int got = GrabBook.Tweak(tweaks[i, 0], tweaks[i, 1], tweaks[i, 2]);
+                bool ok = got == tweaks[i, 3];
+                if (!ok) tweakFailed++;
+                tb.AppendLine((ok ? "PASS  " : "FAIL  ") + ("grab " + GrabBook.Name(tweaks[i, 0]) + " " + tweaks[i, 1] + "→" + tweaks[i, 2]).PadRight(34) +
+                              " want " + (tweaks[i, 3] == 0 ? "nothing" : GrabBook.Name(tweaks[i, 3])) + ", got " + (got == 0 ? "nothing" : GrabBook.Name(got)));
+            }
+            // every advanced grab can be reached and finds its way back to its plain grab
+            for (int g = GrabBook.Stalefish + 1; g < GrabBook.Count; g++)
+            {
+                int plain = GrabBook.Plain(g);
+                bool reach = false;
+                for (int to = 0; to < 8 && plain > 0; to++) reach |= GrabBook.Tweak(plain, GrabBook.Home(plain), to) == g;
+                if (!reach) { tweakFailed++; tb.AppendLine("FAIL  " + GrabBook.Name(g) + " can't be reached"); }
+            }
+            failed += tweakFailed;
+            sb.AppendLine("[Flick City] Grab tweaks: " + (n - tweakFailed) + "/" + n + " passed (and every advanced grab reachable: " +
+                          (tweakFailed == 0 ? "yes" : "no") + ")");
+            sb.Append(tb);
             return sb.ToString();
         }
     }

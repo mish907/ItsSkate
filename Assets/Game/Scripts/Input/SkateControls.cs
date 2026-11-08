@@ -6,8 +6,10 @@ namespace FlickCity
     /// <summary>Everything the player asked for this frame, from any device.</summary>
     public struct ControlFrame
     {
-        public Vector2 Steer;          // x: left/right (spin in the air), y: up = push, down = brake
+        public Vector2 Steer;          // x: left/right (spin in the air), y: up = push, down = brake (in the air: flips)
         public bool PushHeld, PushPressed, Brake;
+        public float Pitch;            // the phone tilted forward (+) or back (-), -1 .. 1 (in the air: front / back flips)
+        public bool Crouch;            // tilted forward: crouch low (pumps ramps)
         public Vector2 Flick;          // trick stick, inside the unit circle
         public bool FlickActive;       // a finger / mouse / stick is on the trick stick
         public bool FlickReleased;     // it was let go this frame (Flick = where it was)
@@ -15,9 +17,10 @@ namespace FlickCity
         public bool BoardPress;        // a finger held on the trick board's middle (in the air: a 50-50)
         public int DirectTrick;        // keyboard shortcut (TrickId), -1 = none
         public bool NollieKey;
-        public int GrabKey;            // 0 none, 1 indy, 2 melon, 3 tail grab, 4 nose grab
+        public int GrabKey;            // 0 none, else a GrabBook grab (keys: 1 indy, 2 melon, 3 tail grab, 4 nose grab)
         public int ManualKey;          // 0 none, 1 manual, 2 nose manual
         public bool Switch;            // turn round to ride switch (or back)
+        public bool MarkSet, MarkGo;   // session marker: drop it here / go back to it
         public bool Reset, CameraToggle, NextSpot, Help, GraphicsToggle, Customize, Menu, AnyPress;
     }
 
@@ -64,8 +67,8 @@ namespace FlickCity
         int lastTapZone = -9;
         bool tapHold;   // this touch came straight after a tap on the same end: a manual
 
-        // tilt steering
-        float tiltSteer;
+        // tilt steering, and tilting forward / back
+        float tiltSteer, tiltPitch;
         bool tiltOk;
 
         // ---------- settings (kept in PlayerPrefs) ----------
@@ -110,12 +113,55 @@ namespace FlickCity
         // the tilt (degrees either way) that steers fully round
         static float FullTilt => TiltLevel <= 0 ? 32f : TiltLevel == 1 ? 24f : 16f;
 
-        /// <summary>Takes the way the phone is held now as straight ahead. False if there's no tilt sensor.</summary>
+        /// <summary>Takes the way the phone is held now as straight ahead (and level). False if there's no tilt sensor.</summary>
         public static bool CenterTilt()
         {
             if (!RawInput.Tilt(out Vector3 g)) return false;
             TiltZero = Mathf.Clamp(g.x / g.magnitude, -0.5f, 0.5f);
+            pitchZero = PitchOf(g);
             return true;
+        }
+
+        /// <summary>
+        /// Tilting the phone forward crouches (pumps ramps), back brakes (a powerslide when fast); in the air forward is
+        /// a frontflip, back a backflip. Tilt + board scheme only. Settings → Tilt forward/back.
+        /// </summary>
+        public static bool TiltPitch
+        {
+            get => PlayerPrefs.GetInt("tiltPitch", 1) == 1;
+            set
+            {
+                PlayerPrefs.SetInt("tiltPitch", value ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+        }
+
+        /// <summary>Trick Mode: time slows while a finger is on the trick board. 0 off, 1 a little, 2 a lot.</summary>
+        public static int TrickMode
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt("trickMode", 1), 0, 2);
+            set
+            {
+                PlayerPrefs.SetInt("trickMode", Mathf.Clamp(value, 0, 2));
+                PlayerPrefs.Save();
+            }
+        }
+
+        public static string TrickModeName(int level) => level <= 0 ? "OFF" : level == 1 ? "LOW" : "HIGH";
+
+        /// <summary>How fast time runs in Trick Mode (1 when it's off).</summary>
+        public static float TrickModeScale => TrickMode <= 0 ? 1f : TrickMode == 1 ? 0.7f : 0.45f;
+
+        // How far forward the phone is tipped, degrees: 0 held upright facing you, 90 lying face up. Holding it however
+        // is comfortable is "level": that's taken whenever you start skating (and with Center tilt).
+        static float pitchZero = 45f;
+
+        static float PitchOf(Vector3 g) => Mathf.Atan2(-g.z, -g.y) * Mathf.Rad2Deg;
+
+        /// <summary>The way the phone is held now is level for tilting forward and back.</summary>
+        public static void LevelPitch()
+        {
+            if (RawInput.Tilt(out Vector3 g)) pitchZero = PitchOf(g);
         }
 
         /// <summary>The trick board is on screen (a phone, a board scheme).</summary>
@@ -167,7 +213,8 @@ namespace FlickCity
         /// <summary>A frame with only the skating in it (for handing the player's input to another skater).</summary>
         public static ControlFrame SkatingOnly(ControlFrame f) => new ControlFrame
         {
-            Steer = f.Steer, PushHeld = f.PushHeld, PushPressed = f.PushPressed, Brake = f.Brake, Flick = f.Flick,
+            Steer = f.Steer, PushHeld = f.PushHeld, PushPressed = f.PushPressed, Brake = f.Brake, Pitch = f.Pitch,
+            Crouch = f.Crouch, Flick = f.Flick,
             FlickActive = f.FlickActive, FlickReleased = f.FlickReleased, Board = f.Board, BoardPress = f.BoardPress,
             DirectTrick = f.DirectTrick, NollieKey = f.NollieKey, GrabKey = f.GrabKey, ManualKey = f.ManualKey,
             Switch = f.Switch, AnyPress = f.AnyPress,
@@ -194,6 +241,13 @@ namespace FlickCity
             f.Steer = Vector2.ClampMagnitude(f.Steer, 1f);
             // tilting steers on its own (the keys or a controller still win while they're used)
             if (TiltSteering && Mathf.Abs(f.Steer.x) < 0.01f) f.Steer.x = tiltSteer;
+            // tipped forward crouches, back brakes (and in the air they flip you)
+            if (TiltSteering && TiltPitch)
+            {
+                f.Pitch = tiltPitch;
+                if (tiltPitch > 0.5f) f.Crouch = true;
+                if (tiltPitch < -0.5f) f.Brake = true;
+            }
             Raw = f;
             if (SkateLocked)
             {
@@ -213,7 +267,7 @@ namespace FlickCity
             if (!TouchMode || Scheme != ControlScheme.TiltBoard || !RawInput.Tilt(out Vector3 g))
             {
                 tiltOk = false;
-                tiltSteer = 0f;
+                tiltSteer = tiltPitch = 0f;
                 return;
             }
             tiltOk = true;
@@ -221,7 +275,13 @@ namespace FlickCity
             float deg = Mathf.Asin(Mathf.Clamp(side, -1f, 1f)) * Mathf.Rad2Deg;
             const float dead = 2.5f;
             float want = Mathf.Sign(deg) * Mathf.Clamp01((Mathf.Abs(deg) - dead) / (FullTilt - dead));
-            tiltSteer = Mathf.Lerp(tiltSteer, want, 1f - Mathf.Exp(-Time.unscaledDeltaTime / 0.06f));
+            float k = 1f - Mathf.Exp(-Time.unscaledDeltaTime / 0.06f);
+            tiltSteer = Mathf.Lerp(tiltSteer, want, k);
+            // Forward and back: a bigger dead zone than steering (people shift how they hold a phone), full at 30°.
+            float pitch = Mathf.DeltaAngle(pitchZero, PitchOf(g));
+            const float pitchDead = 12f, pitchFull = 30f;
+            float pitchWant = Mathf.Sign(pitch) * Mathf.Clamp01((Mathf.Abs(pitch) - pitchDead) / (pitchFull - pitchDead));
+            tiltPitch = Mathf.Lerp(tiltPitch, pitchWant, k);
         }
 
         void Press(ref ControlFrame f, Hud.Button b)
@@ -236,6 +296,8 @@ namespace FlickCity
                 case Hud.Button.Customize: f.Customize = true; break;
                 case Hud.Button.Menu: f.Menu = true; break;
                 case Hud.Button.Switch: f.Switch = true; break;
+                case Hud.Button.MarkSet: f.MarkSet = true; break;
+                case Hud.Button.MarkGo: f.MarkGo = true; break;
             }
         }
 
@@ -453,6 +515,8 @@ namespace FlickCity
             if (RawInput.Held(Key2.Z)) f.ManualKey = 1;
             else if (RawInput.Held(Key2.X)) f.ManualKey = 2;
             if (RawInput.Pressed(Key2.LeftAlt)) f.Switch = true;
+            if (RawInput.Pressed(Key2.Digit1)) f.MarkSet = true;
+            if (RawInput.Pressed(Key2.Digit2)) f.MarkGo = true;
 
             if (RawInput.Pressed(Key2.R)) f.Reset = true;
             if (RawInput.Pressed(Key2.C)) f.CameraToggle = true;
@@ -469,6 +533,8 @@ namespace FlickCity
             RawInput.PadState p = RawInput.Pad();
             if (!p.Present) return;
             if (Mathf.Abs(p.Left.x) > 0.15f) f.Steer.x = p.Left.x;
+            // forward / back on the left stick (in the air: frontflips and backflips)
+            if (Mathf.Abs(p.Left.y) > 0.5f && Mathf.Abs(f.Steer.y) < 0.01f) f.Steer.y = p.Left.y;
             if (p.Push) { f.PushHeld = true; f.Steer.y = 1f; }
             if (p.Brake || p.Left.y < -0.7f) f.Brake = true;
             if (!f.FlickActive && !f.FlickReleased)

@@ -16,8 +16,10 @@ namespace FlickCity
     /// left, round the bottom, then up-right; a BS shove-it on its own is back, round to the right. Swinging on round
     /// the rim into the flip works as well as flicking across the middle.
     /// Carrying a move on right after its trick fires upgrades it (shove-it, swing on up = varial; kickflip, keep
-    /// sweeping round = double kickflip; ollie, flick straight back down = impossible).
-    /// In the air a quick flick out and back, with no pull-back, is a late flip or late shove-it.
+    /// sweeping round = double kickflip, and on round to triple and quad; ollie, flick straight back down = impossible).
+    /// In the air a quick flick out and back, with no pull-back, is a late flip: toward the nose's side the front foot's
+    /// (late kickflip, heelflip, impossible), toward the tail's corners the back foot's (late backfoot kickflip /
+    /// heelflip). A shove-it's swing in the air is a late shove-it.
     /// In a manual the thumb rests on the tail (or nose) short of the rim; that counts as the pull-back, so you can
     /// flick a trick straight out of it (HeldPull). A pull-back held from the air into a landing is for a manual, so
     /// letting go of it isn't an ollie.
@@ -485,8 +487,12 @@ namespace FlickCity
             // no shove-it: a straight flip from a pull-back
             if (Mathf.Abs(s.Total) > 1) return false;
             if (flip == 0) trick = s.Returned && IsBack(s.ReturnTo) ? TrickId.Impossible : TrickId.Ollie;
-            else if (flip > 0) trick = s.Follow >= 2 ? TrickId.TripleKickflip : s.Follow >= 1 ? TrickId.DoubleKickflip : TrickId.Kickflip;
-            else trick = s.Follow <= -2 ? TrickId.TripleHeelflip : s.Follow <= -1 ? TrickId.DoubleHeelflip : TrickId.Heelflip;
+            else if (flip > 0)
+                trick = s.Follow >= 3 ? TrickId.QuadKickflip : s.Follow >= 2 ? TrickId.TripleKickflip
+                    : s.Follow >= 1 ? TrickId.DoubleKickflip : TrickId.Kickflip;
+            else
+                trick = s.Follow <= -3 ? TrickId.QuadHeelflip : s.Follow <= -2 ? TrickId.TripleHeelflip
+                    : s.Follow <= -1 ? TrickId.DoubleHeelflip : TrickId.Heelflip;
             return true;
         }
 
@@ -521,7 +527,9 @@ namespace FlickCity
             return false;
         }
 
-        // In the air: a quick flick out to one side and straight back (or let go) with no pull-back.
+        // In the air: a quick flick out to one side and straight back (or let go) with no pull-back. Toward the nose's
+        // side it's the front foot flicking (a late kickflip or heelflip), toward the tail's corners the back foot (a
+        // late backfoot flip). Late shove-its are the shove-it's swing round the tail, read as a whole move.
         bool LateFlick(out TrickId trick)
         {
             trick = TrickId.Ollie;
@@ -533,8 +541,8 @@ namespace FlickCity
             {
                 case NE: case E: trick = TrickId.Kickflip; return true;
                 case NW: case W: trick = TrickId.Heelflip; return true;
-                case SE: trick = TrickId.BSShove; return true;
-                case SW: trick = TrickId.FSShove; return true;
+                case SE: trick = TrickId.BackfootKickflip; return true;
+                case SW: trick = TrickId.BackfootHeelflip; return true;
                 case N: trick = TrickId.Impossible; return true;
                 default: return false;
             }

@@ -41,6 +41,10 @@ namespace FlickCity
         readonly ScoreKeeper score = new ScoreKeeper();
         int spot;
         float helpOpenedAt;
+        // the session marker: a spot of your own to come back to (MARK drops it, BACK returns to it)
+        bool hasMarker;
+        Vector3 markerPos;
+        float markerYaw;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap()
@@ -132,6 +136,12 @@ namespace FlickCity
                 if (Time.unscaledTime > helpOpenedAt + 0.3f && (f.Help || f.AnyPress || f.Menu)) CloseHelp();
                 return;
             }
+            // Trick Mode: with a finger on the trick board in the air (or drawing a move on it), time slows down to
+            // give you longer to draw it, easing back once you let go
+            float pace = skater.TrickModeWanted ? SkateControls.TrickModeScale : 1f;
+            Time.timeScale = Mathf.MoveTowards(Time.timeScale, pace, Time.unscaledDeltaTime * (pace < Time.timeScale ? 6f : 3f));
+            if (f.MarkSet) SetMarker();
+            if (f.MarkGo) GoToMarker();
             if (f.Menu)
             {
                 OpenGameMenu();
@@ -179,6 +189,8 @@ namespace FlickCity
             Destroy(city.Root.gameObject);
             map = m;
             city = BuildMap(map);
+            hasMarker = false;   // it was on the other map
+            hud.HasMarker = false;
             PlayerPrefs.SetInt("map", map);
             goals.SetMap(city, map);
             SetSpot(0);
@@ -222,6 +234,8 @@ namespace FlickCity
             skateCam.attract = false;
             skateCam.Snap();
             Time.timeScale = 1f;
+            // however the phone is held now is level for tilting forward and back (the way Skate It's "auto" does)
+            SkateControls.LevelPitch();
             bool first = !Started;
             Started = true;
             if (first && PlayerPrefs.GetInt("seenHelp", 0) == 0) OpenHelp();
@@ -348,6 +362,26 @@ namespace FlickCity
                 helpFromMenu = false;
                 OpenGameMenu();
             }
+        }
+
+        // Drops the session marker where the skater is rolling (on the ground, not in a challenge).
+        void SetMarker()
+        {
+            if (challenges.Active) { hud.Flash("Not in a challenge", "", Color.white); return; }
+            if (skater.State != SkaterState.Ground) { hud.Flash("Land first", "then drop the marker", Color.white); return; }
+            Vector3 d = skater.TravelDirection;
+            hasMarker = true;
+            markerPos = skater.transform.position + Vector3.up * 0.05f;
+            markerYaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            hud.HasMarker = true;
+            hud.Flash("Marker set", "BACK brings you here", Ui.Accent);
+        }
+
+        void GoToMarker()
+        {
+            if (!hasMarker || challenges.Active) return;
+            skater.Respawn(markerPos, markerYaw);
+            skateCam.Snap();
         }
 
         public void RespawnAtSpot()

@@ -152,6 +152,9 @@ namespace FlickCity
                 G().From(Down).Line(UpLeft));
             Add(f, "Double Kickflip", Say("Kickflip, keep sweeping round", "Kickflip, keep curling round"),
                 G().From(Down).Line(UpRight).Arc(UpRight, 125f));
+            Add(f, "Triple / Quad Kickflip", Say("Kickflip, sweep on round to the bottom (heelflips: the other way)",
+                    "Kickflip, keep curling right round the tail (heelflips: the other way)"),
+                G().From(Down).Line(UpRight).Arc(UpRight, 175f));
             Add(f, "BS Pop Shove-it", Say("Back, round to the right", "Tail, round the right edge"), G().From(Down).Arc(Down, Right));
             Add(f, "FS Pop Shove-it", Say("Back, round to the left", "Tail, round the left edge"), G().From(Down).Arc(Down, Left));
             Add(f, "BS 360 Shove-it", Say("Left, round the bottom to the right", "Left edge, round the tail to the right edge"),
@@ -194,9 +197,9 @@ namespace FlickCity
 
             Category n = Cat("NOLLIE & LATE", Say(
                 "Nollie: push the stick up first instead of back, the same moves upside down. Late tricks: in the air, a " +
-                "quick flick out and straight back.",
+                "quick flick out and straight back (toward the tail's corners, the back foot flicks).",
                 "Nollie: start on the nose instead of the tail, the same moves upside down. Late tricks: in the air, a " +
-                "quick tap on the board, or a flick out to it from the middle."));
+                "quick tap on the board, or a flick out to it from the middle (the tail's corners: the back foot)."));
             Add(n, "Nollie", Say("Up, then down", "Nose, then straight down the board"), G().From(Up).Line(Down));
             Add(n, "Nollie Kickflip", Say("Up, then flick down-left", "Nose, then off the tail's left corner"), G().From(Up).Line(DownLeft));
             Add(n, "Nollie Heelflip", Say("Up, then flick down-right", "Nose, then off the tail's right corner"), G().From(Up).Line(DownRight));
@@ -205,14 +208,19 @@ namespace FlickCity
                 board ? Gesture.TapAt(Right) : G().FromCenter().Line(Right).Back(Right));
             Add(n, "Late Heelflip", Say("In the air: out left and back", "In the air: tap the left edge"),
                 board ? Gesture.TapAt(Left) : G().FromCenter().Line(Left).Back(Left));
-            Add(n, "Late Shove-it", Say("In the air: out down-right (BS) or down-left (FS) and back",
-                    "In the air: tap the tail's right corner (BS) or left corner (FS)"),
-                board ? Gesture.TapAt(DownRight) : G().FromCenter().Line(DownRight).Back(DownRight));
+            Add(n, "Late Shove-it", Say("In the air: back, round to the right (BS) or left (FS)",
+                    "In the air: tail, round the right edge (BS) or the left (FS)"),
+                G().From(Down).Arc(Down, Right));
             Add(n, "Late Impossible", Say("In the air: out up and back", "In the air: tap the nose"),
                 board ? Gesture.TapAt(Up) : G().FromCenter().Line(Up).Back(Up));
+            Add(n, "Late Backfoot Kickflip", Say("In the air: out down-right and back", "In the air: tap the tail's right corner"),
+                board ? Gesture.TapAt(DownRight) : G().FromCenter().Line(DownRight).Back(DownRight));
+            Add(n, "Late Backfoot Heelflip", Say("In the air: out down-left and back", "In the air: tap the tail's left corner"),
+                board ? Gesture.TapAt(DownLeft) : G().FromCenter().Line(DownLeft).Back(DownLeft));
 
-            Category g = Cat("GRABS", Say("In the air: hold the stick. Let go before you land.",
-                "In the air: hold part of the board. Let go before you land."));
+            Category g = Cat("GRABS", Say(
+                "In the air: hold the stick. Let go before you land. Holding one, slide to tweak it (the next two tabs).",
+                "In the air: hold part of the board. Let go before you land. Holding one, slide to tweak it (the next two tabs)."));
             Add(g, "Indy", Say("Hold right", "Hold the right edge"), Gesture.HoldAt(Right));
             Add(g, "Melon", Say("Hold left", "Hold the left edge"), Gesture.HoldAt(Left));
             Add(g, "Tail Grab", Say("Hold down", "Hold the tail"), Gesture.HoldAt(Down));
@@ -222,13 +230,64 @@ namespace FlickCity
             Add(g, "Crail", Say("Hold down-right", "Hold the tail's right corner"), Gesture.HoldAt(DownRight));
             Add(g, "Stalefish", Say("Hold down-left", "Hold the tail's left corner"), Gesture.HoldAt(DownLeft));
 
+            // Advanced grabs: hold a plain grab, then slide from there: toward the nose, toward the tail, or across.
+            Category tw = Cat("TWEAKED GRABS", Say(
+                "Hold a grab, then slide the stick from there: up toward the nose bones the front leg, down toward the " +
+                "tail the back leg, across to the other side tucks a knee. Slide back to undo it.",
+                "Hold a grab, then slide your thumb along the board: toward the nose bones the front leg, toward the " +
+                "tail the back leg, across to the other edge tucks a knee. Slide back to undo it."));
+            Add(tw, "Nosebone", Say("Indy, slide up", "Indy (right edge), slide up to the nose"), G().From(Right, 0.8f).Arc(Right, Up, 0.8f));
+            Add(tw, "Tailbone", Say("Indy, slide down", "Indy, slide down to the tail"), G().From(Right, 0.8f).Arc(Right, Down, 0.8f));
+            Add(tw, "Tuck Knee", Say("Indy, slide across to the left", "Indy, slide across to the left edge"),
+                G().From(Right, 0.8f).Line(Left, 0.8f));
+            Add(tw, "Mute Nosebone", Say("Mute, slide up", "Mute (nose's right corner), slide up to the nose"),
+                G().From(UpRight, 0.8f).Arc(UpRight, Up, 0.8f));
+            Add(tw, "Mute Tailbone", Say("Mute, slide down the right side", "Mute, slide down the right edge"),
+                G().From(UpRight, 0.8f).Arc(UpRight, 125f, 0.8f));
+            Add(tw, "Mute Tuck Knee", Say("Mute, slide across to the left", "Mute, slide across to the left edge"),
+                G().From(UpRight, 0.8f).Line(Left, 0.8f));
+            Add(tw, "Stale Nosebone", Say("Stalefish, slide up the left side", "Stalefish (tail's left corner), slide up the left edge"),
+                G().From(DownLeft, 0.8f).Arc(DownLeft, 290f, 0.8f));
+            Add(tw, "Stale Tailbone", Say("Stalefish, slide down", "Stalefish, slide down to the tail"),
+                G().From(DownLeft, 0.8f).Arc(DownLeft, Down, 0.8f));
+            Add(tw, "Stale Tuck Knee", Say("Stalefish, slide across to the right", "Stalefish, slide across to the right edge"),
+                G().From(DownLeft, 0.8f).Line(Right, 0.8f));
+            Add(tw, "BS Tweak", Say("Melon, slide up", "Melon (left edge), slide up to the nose"), G().From(Left, 0.8f).Arc(Left, 360f, 0.8f));
+            Add(tw, "Stiffy", Say("Melon, slide down", "Melon, slide down to the tail"), G().From(Left, 0.8f).Arc(Left, Down, 0.8f));
+            Add(tw, "Double Grab", Say("Melon, slide across to the right", "Melon, slide across to the right edge"),
+                G().From(Left, 0.8f).Line(Right, 0.8f));
+
+            Category big = Cat("BIG GRABS", Say(
+                "The same slides from method, the nose grab and the tail grab. From the nose or tail, sliding sideways " +
+                "is a shifty: to the right frontside, to the left backside. They need a big air.",
+                "The same slides from method, the nose grab and the tail grab. From the nose or tail, sliding sideways " +
+                "is a shifty: to the right frontside, to the left backside. They need a big air."));
+            Add(big, "Christ Air", Say("Method, slide up", "Method (nose's left corner), slide up to the nose"),
+                G().From(UpLeft, 0.8f).Arc(UpLeft, 360f, 0.8f));
+            Add(big, "Coffin", Say("Method, slide down the left side", "Method, slide down the left edge"),
+                G().From(UpLeft, 0.8f).Arc(UpLeft, 250f, 0.8f));
+            Add(big, "Cross Bone", Say("Method, slide across to the right", "Method, slide across to the right edge"),
+                G().From(UpLeft, 0.8f).Line(Right, 0.8f));
+            Add(big, "Rocket Air", Say("Nose grab, slide down", "Nose grab, slide down to the tail"), G().From(Up, 0.8f).Line(Down, 0.8f));
+            Add(big, "FS Shifty Nose Grab", Say("Nose grab, slide right", "Nose grab, slide to the right"),
+                G().From(Up, 0.8f).Arc(Up, 70f, 0.8f));
+            Add(big, "BS Shifty Nose Grab", Say("Nose grab, slide left", "Nose grab, slide to the left"),
+                G().From(Up, 0.8f).Arc(Up, -70f, 0.8f));
+            Add(big, "No-foot Air", Say("Tail grab, slide up", "Tail grab, slide up to the nose"), G().From(Down, 0.8f).Line(Up, 0.8f));
+            Add(big, "FS Shifty Tail Grab", Say("Tail grab, slide right", "Tail grab, slide to the right"),
+                G().From(Down, 0.8f).Arc(Down, 110f, 0.8f));
+            Add(big, "BS Shifty Tail Grab", Say("Tail grab, slide left", "Tail grab, slide to the left"),
+                G().From(Down, 0.8f).Arc(Down, 250f, 0.8f));
+
             // Grinds: pushed in the air as you come onto it, read against the rail's side (drawn here with the rail on
             // your right): down then toward it, like the user's drawings. On the board: the part of it you press.
             Category r = Cat("GRINDS & WALLS", Say(
                 "Jump at a rail, ledge or curb and push the stick in the air (no push, no grind). Board straight along " +
-                "it. Drawn with the rail on your right; on your left, the other way. Hold another way to change grind.",
+                "it. Drawn with the rail on your right; on your left, the other way. Hold another way to change grind; " +
+                "push the same way again for its other version.",
                 "Jump at a rail, ledge or curb and press the board in the air (no press, no grind). Board straight along " +
-                "it. Drawn with the rail on your right; on your left, the other way. Press somewhere else to change grind."));
+                "it. Drawn with the rail on your right; on your left, the other way. Press somewhere else to change grind; " +
+                "press the same spot again for its other version."));
             Add(r, "5-0 (Tail Grind)", Say("Down, then toward the rail", "The tail's corner on the rail's side"),
                 board ? Gesture.HoldAt(DownRight) : G().FromCenter().Line(Down, 0.6f).Line(131f, 0.92f));
             Add(r, "Nosegrind", Say("Up, then toward the rail", "The nose's corner on the rail's side"),
@@ -243,6 +302,12 @@ namespace FlickCity
                 board ? Gesture.HoldAt(UpLeft) : G().FromCenter().Line(Up, 0.6f).Line(311f, 0.92f));
             Add(r, "Willy", Say("Away from the rail", "The edge away from the rail"),
                 board ? Gesture.HoldAt(Left) : G().FromCenter().Line(Left));
+            Add(r, "Salad Grind", Say("Smith, let go, then push the same way again", "Smith, then press that corner again"),
+                board ? Gesture.TapThenHold(DownLeft) : G().FromCenter().Line(Down, 0.6f).Line(229f, 0.92f).Twice());
+            Add(r, "Overwilly", Say("Willy, let go, then push away again", "Willy, then press that edge again"),
+                board ? Gesture.TapThenHold(Left) : G().FromCenter().Line(Left).Twice());
+            Add(r, "Suski", Say("Feeble, let go, then push down again", "Feeble, then press the tail again"),
+                board ? Gesture.TapThenHold(Down) : G().FromCenter().Line(Down).Twice());
             Add(r, "Wallride", Say("Going along a wall, jump and push toward it (here on your right)",
                     "Going along a wall, jump and press the edge on its side (here on your right)"),
                 board ? Gesture.HoldAt(Right) : G().FromCenter().Line(Right));
@@ -265,9 +330,37 @@ namespace FlickCity
             Add(s, "Nose Manual", Say("Hold halfway up", "Tap the nose, then hold it"),
                 board ? Gesture.TapThenHold(Up) : Gesture.HoldAt(Up, 0.42f));
 
+            // Spins and body flips come from steering and the push / brake side, not the trick stick.
+            string tilt = board && SkateControls.Scheme == ControlScheme.TiltBoard
+                ? "tip the phone forward (back), or push (brake) with your left thumb"
+                : "push (brake): up (down) on the left thumb, W (S), or the left stick";
+            Category sp = Cat("SPINS & FLIPS", Say(
+                "Spins: steer hard as you pop and in the air; hold it longer to go further round. Body flips: in the air " +
+                "with time to go round, " + tilt + ". Keep holding for a double. Land right way up or slam.",
+                "Spins: steer hard as you pop and in the air; hold it longer to go further round. Body flips: in the air " +
+                "with time to go round, " + tilt + ". Keep holding for a double. Land right way up or slam."));
+            Add(sp, "FS / BS 180, 360 ...", Say("Steer and hold it through the air", "Tilt (steer) and hold it through the air"), Gesture.None());
+            Add(sp, "Half-Cab", Say("Rolling fakie, ollie with a 180", "Rolling fakie, ollie with a 180"), Gesture.None());
+            Add(sp, "Cab", Say("Rolling fakie, ollie with a 360", "Rolling fakie, ollie with a 360"), Gesture.None());
+            Add(sp, "Half-Cab Flip", Say("Rolling fakie, kickflip with a 180", "Rolling fakie, kickflip with a 180"), Gesture.None());
+            Add(sp, "Bigspin", Say("BS 360 shove-it with a BS 180", "BS 360 shove-it with a BS 180"), G().From(Left).Arc(Left, Right));
+            Add(sp, "Backflip", Say("Big air: pull back (brake side)", "Big air: tip the phone back or pull back"), Gesture.None());
+            Add(sp, "Frontflip", Say("Big air: push forward", "Big air: tip the phone forward or push forward"), Gesture.None());
+            Add(sp, "Double Backflip", Say("Huge air: keep holding back", "Huge air: keep holding it back"), Gesture.None());
+
             foreach (Category c in categories)
                 foreach (Entry e in c.Entries)
                     e.Icon = Draw(e.G);
+        }
+
+        // pushed the same way again: the move drawn a second time, beside the first
+        static Gesture Twice(this Gesture g)
+        {
+            var shift = new Vector2(0.13f, 0.09f);
+            var copy = new List<Vector2>();
+            foreach (Vector2 p in g.Strokes[0]) copy.Add(p + shift);
+            g.Strokes.Add(copy);
+            return g;
         }
 
         // "out and back": a second stroke from the far point home to the middle, beside the first

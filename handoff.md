@@ -29,7 +29,9 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.14 is built**: `Builds/Skate v0.14.apk` (59.6 MB, built 2026-11-05 in 3.8 minutes; the
+- **The APK of version 0.15 is built**: `Builds/Skate v0.15.apk` (56.9 MB, built 2026-11-08 in 5.3 minutes; Skate
+  It's whole trick list: advanced grabs, body flips, backfoot late flips, salad / overwilly, Trick Mode, tilt forward /
+  back, session markers; not committed yet). `Skate v0.14.apk` (59.6 MB, the
   trick board and tilt steering, commit `1bfb5b0`), and `Skate v0.13.apk` (wall rides, grinds
   only when you push the stick, tail and nose grinds, manuals, the switch button by the stick), `Skate v0.12.apk`
   (the real-looking city, challenges and spot goals), `Skate v0.11.apk`
@@ -64,16 +66,64 @@ after 0.8, at the user's request.
   or the build overwrites that version's APK.
 - Look for `[Flick City] APK built:` in the log. The size printed there is
   Unity's uncompressed total (hundreds of MB), not the APK file size.
-- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.14`
-  (version code 14; 0.13 was 13, 0.12 was 12, 0.11 was 11, 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
+- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.15`
+  (version code 15; 0.14 was 14, 0.13 was 13, 0.12 was 12, 0.11 was 11, 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
   key, so a new build installs over an older one built on the same PC. A build
   from another PC has to be uninstalled first.
 - Install by copying the APK to the phone and opening it (allow installing
   unknown apps), or over USB with debugging on:
 
   ```bash
-  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.14.apk"
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.15.apk"
   ```
+
+## Version 0.15: Skate It's whole trick list
+
+APK `Builds/Skate v0.15.apk` (56.9 MB, built 2026-11-08). The user asked for "all the tricks and style from the Skate
+It game, how to do all tricks and everything", with the same IPA as 0.14. Its text database (`Data\Text\Sourcedata\LANGDB.TXT` inside `SDATA.PKR`, a `PKR2` archive: a
+16-byte header, 136-byte folder records, 144-byte file records of name + type + offset + size + packed size, type 2 =
+zlib) lists every trick it has and its tutorials say how its controls work. **Nothing from it is in the game**: only
+the trick names (ordinary skateboarding words) and how its moves are done were read; the moves were mapped onto our
+own stick / board grammar and all the text is our own. No art, sound, animation or code from it. What it had that we
+didn't, and what was added:
+
+| What | Where | How it's done |
+|---|---|---|
+| Quad kickflip / heelflip | `TrickBook` (`TrickId.QuadKickflip`...), `FlickStick.MatchShape` | Kickflip, keep sweeping round to straight back (`Follow >= 3`) |
+| Late backfoot kickflip / heelflip | `TrickId.BackfootKickflip/Heelflip`, `FlickStick.LateFlick` | In the air, a quick flick to the tail's corners (SE / SW). **Changed:** those used to be late shove-its; late shove-its are now the shove-it's swing round the tail, read as a whole move (that always worked) |
+| Half-Cab, Cab, Half-Cab Flip / Heelflip | `TrickBook.CabName`, `Skater.AddSpin` | Rolling fakie, a natural-foot ollie (kickflip, heelflip) with a 180 (360): merged into one name like the BS Flip |
+| 21 advanced grabs (29 in all) | `GrabBook` (ints 9–29, `Tweak`, `Home`, `Plain`), `Skater.UpdateHolds` | Hold a plain grab, then slide: toward the nose (bones / BS tweak / christ air), toward the tail (tailbones / stiffy / coffin), across (tuck knees / double grab / cross bone). From the nose grab: down = rocket air, sideways = FS (right) / BS (left) shifty; from the tail grab: up = no-foot air, sideways = shifties. Back to where it started = the plain grab. Keys: E/Q/Shift/F + arrows; controller: trigger + right stick. While grabbing, the stick doesn't fire late flips |
+| Salad grind, overwilly (and suski, which nothing picked before) | `GrindId.Salad/Overwilly`, `GrindBook.Variant`, `Skater` (`grindZone`, `grindRearmed`) | Mid-grind, push the **same way again** after letting the stick come back: smith ↔ salad, willy ↔ overwilly, feeble ↔ suski |
+| Backflip / frontflip (double, triple) | `Skater.UpdateBodyFlip`, `FlipInput`, `BodyFlipLanded`; `RigState.BodyFlip`, rig roll in `SkaterRig.Animate` | In the air: forward / back on the left thumb, W / S, the left stick, or tipping the phone, pressed **fresh** in the air (held from take-off doesn't count) and only with `bodyFlipLead` (0.6 s) or more before landing, so a flat ollie can't do one. 540°/s; still held as it comes round = another turn. Land within 50° of right way up or slam ("Under-rotated the backflip"); no grinds or wall rides mid-flip. The rig turns the whole rider round the board's long axis about 0.75 m up, holding an indy. 1500 / 3500 / 6000 points |
+| Tilt forward / back | `SkateControls.ReadTilt` (`tiltPitch`, `PitchOf`, `LevelPitch`), `ControlFrame.Pitch/Crouch` | Tilt + board only, Settings → Tilt fwd / back (on by default). Pitch = atan2(-g.z, -g.y) from screen-space gravity; level is taken every time you start skating (`Game.Resume`) and with Center tilt. 12° dead zone, full at 30°. Forward > half = crouch (pumps ramps, like holding push), back > half = brake (a powerslide when fast) |
+| Trick Mode | `Skater.TrickModeWanted`, `Game.Update`, `SkateControls.TrickMode` | Settings → Trick mode off / low (0.7×) / high (0.45×), default low, board schemes only. Time eases down while a finger is on the board in the air, or moving through a move on the ground (not resting on the tail, not in a manual) |
+| Session markers | `Game.SetMarker/GoToMarker`, `Hud.Button.MarkSet/MarkGo`, keys 1 / 2 | **MARK** (top row) drops one where you're rolling (on the ground, not in a challenge); **BACK** shows once there is one and respawns you there. Cleared when the map changes |
+| Trick list | `TrickList.Build` | New tabs **TWEAKED GRABS**, **BIG GRABS**, **SPINS & FLIPS**; new cards for quad flips, backfoot late flips, salad / overwilly / suski; the late shove-it card is now the swing |
+| Help | `Hud.DrawHelp`, `DrawBoardHelp` | Tweaks, backfoot flips, body flips, Trick Mode, markers, tilt forward / back, the new keys |
+
+Skipped: Skate It's "jerk the phone sideways to switch stance" (needs a raw accelerometer high-pass that would fight
+tilt steering; the Switch button does it), and its separate FS / BS Grab names (they're our indy and melon).
+
+### Verification that was done
+
+- Compiles (Unity batch mode, no errors or warnings from our scripts). `FlickStickTests` (Flick City → Test Trick
+  Stick, or `-executeMethod FlickCity.EditorTools.FlickStickTests.RunBatch`): **99/99** paths pass, including the new
+  late backfoot kickflip / heelflip (stick and a tap on the board's tail corner), a late BS shove-it swing, triple and
+  quad kickflips and a quad heelflip. A new table checks `GrabBook.Tweak` (**24/24**) and that every advanced grab can be
+  reached from its plain grab.
+- The work was interrupted by a PC crash part way through; the two files edited before it (`TrickBook.cs`,
+  `FlickStick.cs`) were intact, and a leftover `FlickStick.cs.tmp.*` (identical but for one duplicated comment line)
+  was removed.
+
+### Not verified yet
+
+- **Nothing has run on a phone** (as before). Above all: the pitch sign (tip the top edge away from you = forward =
+  crouch / frontflip; if it's backwards, swap the sign in `PitchOf`), whether 12° / 30° suit, Trick Mode's feel, and
+  that MARK / BACK on the top row don't crowd the other buttons.
+- The new grab poses and the body flip were not seen (IMGUI and the rig aren't drawn in batch mode). They're built
+  from board tweaks, hand points, a tucked or dangling foot and, for the coffin, the rider laid back 70° round the
+  board: expect some to need tuning by eye (`SkaterRig.GrabPoseOf`).
+- Trick Mode and challenges: slow motion also stretches a challenge's real time (the timers run on game time).
 
 ## Version 0.14: the trick board and tilt steering
 

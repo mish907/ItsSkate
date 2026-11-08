@@ -22,8 +22,8 @@ namespace FlickCity.EditorTools
         public const string ProductName = "Flick City";
         public const string AppId = "com.misha.flickcity";
         /// <summary>The version players see (and the APK is named after); raise VersionCode with it so phones install it over the last one.</summary>
-        public const string Version = "0.14";
-        public const int VersionCode = 14;
+        public const string Version = "0.15";
+        public const int VersionCode = 15;
         const string ResourcesDir = "Assets/Game/Resources";
         const string BaseMatPath = ResourcesDir + "/FlickCity_Base.mat";
         const string SkyMatPath = ResourcesDir + "/FlickCity_Sky.mat";

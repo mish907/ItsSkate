@@ -20,6 +20,7 @@ namespace FlickCity
         W, A, S, D, Up, Down, Left, Right, Space, LeftShift, LeftCtrl,
         Q, E, F, Z, X, R, C, T, H, F1, Escape, J, L, K, I, U, O, N, M,
         B, G, P, V, Y, F2, Tab, Enter, LeftAlt,
+        Digit1, Digit2,
     }
 
     /// <summary>
@@ -174,6 +175,8 @@ namespace FlickCity
                 case Key2.Tab: return Key.Tab;
                 case Key2.Enter: return Key.Enter;
                 case Key2.LeftAlt: return Key.LeftAlt;
+                case Key2.Digit1: return Key.Digit1;
+                case Key2.Digit2: return Key.Digit2;
                 default: return Key.M;
             }
         }
@@ -271,6 +274,8 @@ namespace FlickCity
                 case Key2.Tab: return KeyCode.Tab;
                 case Key2.Enter: return KeyCode.Return;
                 case Key2.LeftAlt: return KeyCode.LeftAlt;
+                case Key2.Digit1: return KeyCode.Alpha1;
+                case Key2.Digit2: return KeyCode.Alpha2;
                 default: return KeyCode.M;
             }
         }

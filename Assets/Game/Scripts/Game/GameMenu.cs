@@ -202,10 +202,25 @@ namespace FlickCity
                             SkateControls.TiltLevel = (SkateControls.TiltLevel + (d < 0 ? 2 : 1)) % 3;
                             Build();
                         });
+                        // tipped forward crouches, back brakes; in the air, frontflips and backflips
+                        Add("TILT FWD / BACK", SkateControls.TiltPitch ? "ON" : "OFF", d =>
+                        {
+                            SkateControls.TiltPitch = !SkateControls.TiltPitch;
+                            Build();
+                        });
                         Add("CENTER TILT", tiltNote, d =>
                         {
                             if (d != 0) return;
                             tiltNote = SkateControls.CenterTilt() ? "DONE" : "NO TILT SENSOR";
+                            Build();
+                        });
+                    }
+                    if (SkateControls.Scheme != ControlScheme.Stick)
+                    {
+                        // time slows while a finger is on the trick board
+                        Add("TRICK MODE", SkateControls.TrickModeName(SkateControls.TrickMode), d =>
+                        {
+                            SkateControls.TrickMode = (SkateControls.TrickMode + (d < 0 ? 2 : 1)) % 3;
                             Build();
                         });
                     }

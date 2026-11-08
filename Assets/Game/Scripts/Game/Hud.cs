@@ -12,7 +12,7 @@ namespace FlickCity
     /// </summary>
     public class Hud : MonoBehaviour
     {
-        public enum Button { None, Reset, Camera, Spot, Help, Graphics, Customize, Menu, Switch }
+        public enum Button { None, Reset, Camera, Spot, Help, Graphics, Customize, Menu, Switch, MarkSet, MarkGo }
 
         public bool HelpVisible { get; set; }
         /// <summary>The customise screen is up: it draws itself and the HUD stays out of the way.</summary>
@@ -23,7 +23,9 @@ namespace FlickCity
         Skater skater;
         ScoreKeeper score;
         SkateControls controls;
-        readonly Rect[] rects = new Rect[9];
+        readonly Rect[] rects = new Rect[11];
+        /// <summary>A session marker is down (Game): the BACK button shows.</summary>
+        public bool HasMarker { get; set; }
         string flashBig = "", flashSmall = "";
         Color flashColor = Color.white;
         float flashTimer;
@@ -100,6 +102,10 @@ namespace FlickCity
             Place(Button.Menu, ref x, y, u * 2.6f, h, gap);
             Place(Button.Reset, ref x, y, u * 2.5f, h, gap);
             Place(Button.Camera, ref x, y, u * 2.1f, h, gap);
+            // the session marker: drop one where you are, and go back to it (only once there is one)
+            Place(Button.MarkSet, ref x, y, u * 2.3f, h, gap);
+            if (HasMarker) Place(Button.MarkGo, ref x, y, u * 2.3f, h, gap);
+            else rects[(int)Button.MarkGo] = Rect.zero;
             // Switch sits by the trick stick, on the right edge just above where the thumb rests, so it's a short
             // reach mid-line. (A flick passing over it doesn't press it: buttons only take a touch that starts on them.)
             float r = controls != null ? controls.StickRadius : Screen.height * 0.1f;
@@ -205,13 +211,15 @@ namespace FlickCity
             DrawButton(Button.Camera, "CAM");
             DrawButton(Button.Reset, "RESET");
             DrawButton(Button.Menu, "MENU");
+            DrawButton(Button.MarkSet, "MARK");
+            if (HasMarker) DrawButton(Button.MarkGo, "BACK");
 
             if (controls != null) controls.DrawGUI();
 
             if (!HelpVisible && controls != null && !controls.TouchMode)
             {
                 Shadow(new Rect(safe.x, safe.yMax - u * 0.95f, safe.width, u * 0.8f),
-                    "W push · A/D steer · S brake (fast = powerslide) · hold left mouse and flick = tricks · arrows = trick stick · Esc = menu · H = help",
+                    "W push · A/D steer · S brake (fast = powerslide; in the air W/S = flips) · hold left mouse and flick = tricks · arrows = trick stick · 1 mark / 2 back · Esc = menu · H = help",
                     smallCentered, new Color(1f, 1f, 1f, 0.5f));
             }
 
@@ -323,14 +331,14 @@ namespace FlickCity
                 "Left mouse or arrow keys = trick stick\n" +
                 "Space J L K I U O N M: ollie, kickflip, heelflip, shove-its, varials, 360 flip, laser flip\n" +
                 "G hardflip · V inward heel · B impossible · Y double kickflip · P 360 shove-it\n" +
-                "Ctrl + key = nollie · Z/X manuals\n" +
-                "R reset · T spot · C camera · F2 graphics · Tab skater · H help · Esc menu\n\n" +
+                "Ctrl + key = nollie · Z/X manuals · E/Q/Shift/F grabs (+ arrows to tweak) · W/S in the air = flips\n" +
+                "1 drop a marker · 2 back to it · R reset · T spot · C camera · F2 graphics · Tab skater · H help · Esc menu\n\n" +
                 H + "MENU" + E + " (top right): maps, spots, your skater (a real person or your own), stance, board and settings",
                 help);
             GUI.Label(new Rect(x0 + (colW + gap), top, colW, hgt),
                 H + "FLIP TRICKS" + E + " (pull back first)\n" +
                 "Up: <b>Ollie</b> · up-right: <b>Kickflip</b> · up-left: <b>Heelflip</b>\n" +
-                "...and keep sweeping round: <b>Double</b>, then <b>Triple</b>\n" +
+                "...and keep sweeping round: <b>Double</b>, <b>Triple</b>, <b>Quad</b>\n" +
                 "Round to the right: <b>BS Shove-it</b> · to the left: <b>FS Shove-it</b>\n" +
                 "From the left, round the bottom to the right: <b>BS 360 Shove-it</b> (from the right: <b>FS</b>)\n" +
                 "Up, then straight back down: <b>Impossible</b>\n" +
@@ -360,12 +368,14 @@ namespace FlickCity
             GUI.Label(new Rect(x0 + (colW + gap) * 3f, top, colW, hgt),
                 H + "IN THE AIR" + E + "\n" +
                 "<b>Grabs</b>: hold the stick. Right Indy · left Melon · down Tail · up Nose · up-right Mute · " +
-                "up-left Method · down-right Crail · down-left Stalefish\n" +
+                "up-left Method · down-right Crail · down-left Stalefish. Then slide up, down or across to tweak it " +
+                "(Nosebone, Tailbone, Tuck Knee, Christ Air, Rocket Air ... see the Trick list)\n" +
                 "<b>Late tricks</b>: once the board is caught, flick quickly out and back (no pull-back). " +
-                "Right Kickflip · left Heelflip · down-right / down-left Shove-it · up Impossible. " +
-                "Or do any full trick again.\n" +
+                "Right Kickflip · left Heelflip · down-right / down-left <b>Backfoot</b> flips · up Impossible. " +
+                "Swing round the bottom for a late shove-it, or do any full trick again.\n" +
+                "<b>Body flips</b>: with big air, push (forward) = Frontflip, brake (back) = Backflip. Hold for a double.\n" +
                 "Steer to spin. Catch the board before you land, and land straight: a bit off is sketchy, too far off and you bail.\n\n" +
-                "Land tricks in a row for a combo. Roll away to bank it. Bail and it's gone.",
+                "Land tricks in a row for a combo. Roll away to bank it. Bail and it's gone. MARK drops a spot to come BACK to.",
                 help);
 
             Ui.Text(new Rect(safe.x, safe.yMax - u * 1.1f, safe.width, u), "TAP OR PRESS ANY KEY TO SKATE", button, Color.white);
@@ -379,8 +389,8 @@ namespace FlickCity
             GUI.Label(new Rect(x0, top, colW, hgt),
                 H + "PHONE" + E + "\n" +
                 (tilt
-                    ? "<b>Tilt the phone</b> like a steering wheel to turn (and to spin in the air). Menu → Settings → " +
-                      "Center tilt if straight feels off.\n" +
+                    ? "<b>Tilt the phone</b> like a steering wheel to turn (and to spin in the air). Tip it forward to " +
+                      "crouch (pumps ramps), back to brake. Menu → Settings → Center tilt if straight feels off.\n" +
                       "<b>Left side</b>: tap to push, or hold it up to keep pushing; hold it down to brake (fast = " +
                       "<b>powerslide</b>). Hold push through a ramp's curve to <b>pump</b>.\n"
                     : "<b>Left side</b>: steering pad. Drag left/right to steer (and spin in the air), up to push, down " +
@@ -396,7 +406,7 @@ namespace FlickCity
                 H + "FLIP TRICKS" + E + " (start on the tail)\n" +
                 "Straight up the board: <b>Ollie</b> · up and out past the nose's right corner: <b>Kickflip</b> · " +
                 "past its left corner: <b>Heelflip</b>\n" +
-                "...and keep curling round: <b>Double</b>, then <b>Triple</b>\n" +
+                "...and keep curling round: <b>Double</b>, <b>Triple</b>, <b>Quad</b>\n" +
                 "Round the right edge: <b>BS Shove-it</b> · the left edge: <b>FS Shove-it</b>\n" +
                 "From the left edge, round the tail to the right edge: <b>BS 360 Shove-it</b> (from the right: <b>FS</b>)\n" +
                 "Up, then straight back down: <b>Impossible</b>\n" +
@@ -425,12 +435,14 @@ namespace FlickCity
             GUI.Label(new Rect(x0 + (colW + gap) * 3f, top, colW, hgt),
                 H + "IN THE AIR" + E + "\n" +
                 "<b>Grabs</b>: hold part of the board. Right edge Indy · left edge Melon · tail Tail grab · nose Nose " +
-                "grab · nose corners Mute / Method · tail corners Crail / Stalefish\n" +
+                "grab · nose corners Mute / Method · tail corners Crail / Stalefish. Then slide your thumb toward the " +
+                "nose, the tail or across to tweak it (Nosebone, Tuck Knee, Christ Air, Rocket Air ... see the Trick list)\n" +
                 "<b>Late tricks</b>: once the board is caught, a quick tap or flick on it. Right edge Kickflip · left " +
-                "edge Heelflip · a tail corner Shove-it · nose Impossible. Or do any full trick again.\n" +
-                "Steer to spin. Catch the board before you land, and land straight: a bit off is sketchy, too far off " +
-                "and you bail.\n\n" +
-                "Land tricks in a row for a combo. Roll away to bank it. Bail and it's gone.",
+                "edge Heelflip · a tail corner a <b>Backfoot</b> flip · nose Impossible. Round the tail: a late shove-it.\n" +
+                "<b>Body flips</b>: with big air, " + (tilt ? "tip the phone back (Backflip) or forward (Frontflip)"
+                    : "hold the left side down (Backflip) or up (Frontflip)") + ". Hold it for a double.\n" +
+                "<b>Trick Mode</b>: time slows while your thumb is on the board (Settings).\n" +
+                "Catch the board and land straight, or you bail. MARK drops a spot to come BACK to.",
                 help);
         }
     }

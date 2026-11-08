@@ -46,6 +46,7 @@ namespace FlickCity
             public bool WindupNollie; // ... for a nollie: front foot on the nose, back foot in the middle
             public float LandIn;      // in the air: seconds until the wheels come down (about), 9 if nothing's below
             public bool WallRide;     // the board's on a wall (the whole rig is turned up onto it)
+            public float BodyFlip;    // a backflip (-) or frontflip (+) in progress: how far round, degrees
         }
 
         /// <summary>From tapping push to the pushing foot touching down; the board speeds up while it's down.</summary>
@@ -112,6 +113,8 @@ namespace FlickCity
 
         float crouch, lean, armsOut, grabBlend, look_, spinTwist, wallBend, manualW;
         int grab;
+        // body flips and the coffin's lie-back as shown (degrees), eased toward what the Skater says
+        float flipShown, lieShown;
         bool flipping, nollieFlip;
         float flipAmount, shoveAmount, wrapAmount, flipDuration, flipTime, flickDelay;
         float popTimer = 9f, pushTimer = 9f, wobbleTimer = 9f, turnTimer = 9f, wobbleSide, setup, setupNollie;
@@ -268,6 +271,7 @@ namespace FlickCity
             poseR = Quaternion.identity;
             poseT = rigOffset = Vector3.zero;
             slideYaw = wheelSpeed = 0f;
+            flipShown = lieShown = 0f;
             idleTime = idle = 0f;
             hairSnap = true;
             transform.localPosition = Vector3.zero;
@@ -671,8 +675,28 @@ namespace FlickCity
             // sketchy landings wobble; powerslides kick the whole board (and rider) sideways (physical)
             float wob = wobbleTimer < WobbleTime ? Mathf.Sin(wobbleTimer * 26f) * (1f - wobbleTimer / WobbleTime) * wobbleSide : 0f;
             slideYaw = Mathf.Lerp(slideYaw, s.Powerslide * 80f, k * 0.9f);
-            transform.localPosition = rigOffset;
-            transform.localRotation = Quaternion.Euler(0f, slideYaw + wob * 9f, 0f);
+            // Body flips turn the whole rider (and the board held under the feet) end over end round the board's long
+            // axis, about the tucked body's middle; the coffin lies the rider back round the board (legs straight).
+            // + rolls the head back toward the heels.
+            float lieWant = grab == GrabBook.Coffin ? 70f * grabBlend : 0f;
+            flipShown = dt <= 0f ? s.BodyFlip : Mathf.MoveTowardsAngle(flipShown, s.BodyFlip, dt * 1500f);
+            lieShown = dt <= 0f ? lieWant : Mathf.MoveTowards(lieShown, lieWant, dt * 300f);
+            Quaternion yawQ = Quaternion.Euler(0f, slideYaw + wob * 9f, 0f);
+            Vector3 rollPivot = Vector3.zero;
+            float roll = 0f;
+            if (Mathf.Abs(Mathf.DeltaAngle(0f, flipShown)) > 0.01f)
+            {
+                roll = -flipShown * st;
+                rollPivot = new Vector3(0f, 0.75f * dims.K, 0f);
+            }
+            else if (lieShown > 0.01f)
+            {
+                roll = lieShown * st;
+                rollPivot = new Vector3(0f, PivotY, 0f);
+            }
+            Quaternion rollQ = Quaternion.AngleAxis(roll, Vector3.forward);
+            transform.localPosition = rigOffset + rollPivot - rollQ * rollPivot;
+            transform.localRotation = rollQ * yawQ;
             float bodyLean = lean + wob * st * 0.5f;
             float slideR = slideYaw * st;
             float arms = Mathf.Max(armsOut, wobbleTimer < WobbleTime ? 0.9f * (1f - wobbleTimer / WobbleTime) : 0f);
@@ -767,6 +791,22 @@ namespace FlickCity
             Vector3 front = Posed(feetRest + leanQ * frontSpot);
             Vector3 back = Posed(feetRest + leanQ * backSpot);
             Quaternion feetRot = poseQ * leanQ;
+
+            // Grabs with the legs doing something else: a knee tucked up off the board, both feet on the tail (rocket),
+            // or both feet off it altogether (no-foot, christ air), hanging under the rider.
+            if (grabBlend > 0.001f && grab > 0)
+            {
+                GrabPose gp = GrabPoseOf(grab);
+                float w = Ease(grabBlend);
+                if (gp.Rocket) front = Vector3.Lerp(front, Posed(feetRest + leanQ * new Vector3(frontSpot.x, frontSpot.y, BackFoot.z + 0.13f)), w);
+                front += gp.TuckF * w;
+                if (gp.FeetOff > 0f)
+                {
+                    var under = new Vector3(0f, PivotY, 0f);
+                    front = Vector3.Lerp(front, under + gp.OffF, w * gp.FeetOff);
+                    back = Vector3.Lerp(back, under + gp.OffB, w * gp.FeetOff);
+                }
+            }
 
             // Flip tricks: the feet leave the board so it can turn under them, the front one flicking it off the corner
             // of the nose (off the heel side for a kickflip, with the heel off the toe side for a heelflip; the back foot
@@ -1061,9 +1101,17 @@ namespace FlickCity
             handBt += transform.TransformVector(swingB) * loose;
             if (grabBlend > 0.001f)
             {
-                Vector3 g = transform.TransformPoint(boardPos + boardRot * GrabPoint(grab));
-                if (BackHandGrab(grab)) handBt = Vector3.Lerp(handBt, g, grabBlend);
-                else handFt = Vector3.Lerp(handFt, g, grabBlend);
+                GrabPose gp = GrabPoseOf(grab);
+                if ((gp.Hands & 1) != 0) handFt = Vector3.Lerp(handFt, transform.TransformPoint(boardPos + boardRot * gp.HandF), grabBlend);
+                if ((gp.Hands & 2) != 0) handBt = Vector3.Lerp(handBt, transform.TransformPoint(boardPos + boardRot * gp.HandB), grabBlend);
+                if (gp.Hands == 4)
+                {
+                    // arms folded across the chest
+                    handFt = Vector3.Lerp(handFt, chest.TransformPoint(new Vector3(0.18f, 0.02f * dims.K, -0.06f * dims.K)), grabBlend);
+                    handBt = Vector3.Lerp(handBt, chest.TransformPoint(new Vector3(0.18f, 0.05f * dims.K, 0.06f * dims.K)), grabBlend);
+                }
+                // the free arm (the back one) thrown out wide and up
+                if (gp.ArmOut) handBt = Vector3.Lerp(handBt, chest.TransformPoint(new Vector3(0f, 0.3f * dims.K, -0.8f * dims.K)), grabBlend);
             }
             // how fast each hand is going on the board, for the wrists to flop with
             Vector3 hlF = transform.InverseTransformPoint(handFt), hlB = transform.InverseTransformPoint(handBt);
@@ -1141,8 +1189,8 @@ namespace FlickCity
             SolveLimb(upperB, foreB, shB, tB, dims.UpperArm, reach, hint - rideFwd * wide);
             // wrists relaxed, a little cocked back; gripping the board, flexed toward it. A loose hand lags behind the
             // way the arm moves: + flex tips it toward the forearm's -X (the side the elbow bends to).
-            float flexF = grabbing > 0 && !BackHandGrab(grabbing) ? 25f : 8f + Mathf.Clamp(Vector3.Dot(velF, foreF.right) * 18f, -25f, 25f);
-            float flexB = grabbing > 0 && BackHandGrab(grabbing) ? 25f : 8f + Mathf.Clamp(Vector3.Dot(velB, foreB.right) * 18f, -25f, 25f);
+            float flexF = GrabsWithFront(grabbing) ? 25f : 8f + Mathf.Clamp(Vector3.Dot(velF, foreF.right) * 18f, -25f, 25f);
+            float flexB = GrabsWithBack(grabbing) ? 25f : 8f + Mathf.Clamp(Vector3.Dot(velB, foreB.right) * 18f, -25f, 25f);
             handF.SetPositionAndRotation(foreF.TransformPoint(0f, -reach, 0f), foreF.rotation * Quaternion.Euler(0f, 0f, -flexF));
             handB.SetPositionAndRotation(foreB.TransformPoint(0f, -reach, 0f), foreB.rotation * Quaternion.Euler(0f, 0f, -flexB));
         }
@@ -1293,6 +1341,10 @@ namespace FlickCity
                 case GrindId.Overcrook: r = Quaternion.Euler(10f, 18f * s, -10f * s); pivot = front; break;
                 case GrindId.Willy: r = Quaternion.Euler(6f, 14f * s, -6f * s); pivot = back; break;
                 case GrindId.Suski: r = Quaternion.Euler(6f, -14f * s, 6f * s); pivot = front; break;
+                // a smith with the nose lifted out over the near side instead of hanging down
+                case GrindId.Salad: r = Quaternion.Euler(-8f, 18f * s, -6f * s); pivot = back; break;
+                // a willy turned over the far side
+                case GrindId.Overwilly: r = Quaternion.Euler(8f, -20f * s, 10f * s); pivot = back; break;
                 case GrindId.Noseslide: EndOnRail(0.31f, 5f, out r, out pivot, out offset); break;
                 case GrindId.Tailslide: EndOnRail(-0.31f, -5f, out r, out pivot, out offset); break;
                 case GrindId.Bluntslide: EndOnRail(-0.29f, -30f, out r, out pivot, out offset); break;
@@ -1308,39 +1360,109 @@ namespace FlickCity
             offset = new Vector3(0f, SlideSink - pivot.y, -z);
         }
 
+        /// <summary>
+        /// How a grab looks, in rider space (+X the toe side, Z toward the nose): the board's tweak (a rotation about a
+        /// point near the hips, plus a shift), which hand holds where on the board, and what the legs do.
+        /// </summary>
+        struct GrabPose
+        {
+            public Vector3 Tweak;          // euler: x tips the nose down, y turns it (a shifty), z lifts the toe edge
+            public Vector3 Shift;
+            public int Hands;              // 1 the front hand, 2 the back hand, 3 both, 4 none (crossed on the chest)
+            public Vector3 HandF, HandB;   // where on the board (board space)
+            public Vector3 TuckF;          // the front foot pulled up off the board toward the chest
+            public float FeetOff;          // 0..1: both feet off the board, to OffF / OffB under the rider
+            public Vector3 OffF, OffB;
+            public bool Rocket;            // both feet on the tail
+            public bool ArmOut;            // the free arm thrown out wide (christ air)
+        }
+
+        static readonly Vector3 ToeMid = new Vector3(0.1f, 0f, 0.02f), HeelMid = new Vector3(-0.1f, 0f, 0.04f);
+        static readonly Vector3 Nose = new Vector3(0f, 0.02f, 0.34f), Tail = new Vector3(0f, 0.02f, -0.34f);
+        static readonly Vector3 Tuck = new Vector3(0.05f, 0.28f, -0.06f);
+
+        static GrabPose GrabPoseOf(int g)
+        {
+            var p = new GrabPose { Hands = 2, HandB = ToeMid, HandF = HeelMid };
+            switch (g)
+            {
+                // the plain grabs
+                case GrabBook.Indy: p.Tweak = new Vector3(0f, 0f, 8f); break;
+                case GrabBook.Melon: p.Tweak = new Vector3(0f, 0f, -8f); p.Hands = 1; break;
+                case GrabBook.TailGrab: p.Tweak = new Vector3(12f, 0f, 0f); p.HandB = Tail; break;
+                case GrabBook.NoseGrab: p.Tweak = new Vector3(-12f, 0f, 0f); p.Hands = 1; p.HandF = Nose; break;
+                case GrabBook.Mute: p.Tweak = new Vector3(0f, 0f, 16f); p.Hands = 1; p.HandF = new Vector3(0.1f, 0f, 0.12f); break;
+                case GrabBook.Method:   // kicked out behind
+                    p.Tweak = new Vector3(6f, 0f, -40f); p.Shift = new Vector3(-0.12f, 0.06f, -0.04f);
+                    p.Hands = 1; p.HandF = new Vector3(-0.1f, 0f, 0.08f); break;
+                case GrabBook.Crail: p.Tweak = new Vector3(-20f, 0f, 6f); p.HandB = new Vector3(0.08f, 0.02f, 0.3f); break;
+                case GrabBook.Stalefish:
+                    p.Tweak = new Vector3(0f, 0f, -20f); p.Shift = new Vector3(-0.05f, 0f, 0f);
+                    p.HandB = new Vector3(-0.1f, 0f, -0.08f); break;
+
+                // bones: the nose (tail) pushed down and out, so that leg straightens
+                case GrabBook.Nosebone: p.Tweak = new Vector3(18f, 0f, 10f); p.Shift = new Vector3(0f, -0.08f, 0.1f); break;
+                case GrabBook.Tailbone: p.Tweak = new Vector3(-18f, 0f, 10f); p.Shift = new Vector3(0f, -0.08f, -0.1f); break;
+                case GrabBook.TuckKnee: p.Tweak = new Vector3(0f, 0f, 10f); p.TuckF = Tuck; break;
+                case GrabBook.MuteNosebone:
+                    p.Tweak = new Vector3(18f, 0f, 18f); p.Shift = new Vector3(0f, -0.08f, 0.1f);
+                    p.Hands = 1; p.HandF = new Vector3(0.1f, 0f, 0.1f); break;
+                case GrabBook.MuteTailbone:
+                    p.Tweak = new Vector3(-18f, 0f, 18f); p.Shift = new Vector3(0f, -0.08f, -0.1f);
+                    p.Hands = 1; p.HandF = new Vector3(0.1f, 0f, 0.06f); break;
+                case GrabBook.MuteTuckKnee:
+                    p.Tweak = new Vector3(0f, 0f, 16f); p.Hands = 1; p.HandF = new Vector3(0.1f, 0f, 0.02f); p.TuckF = Tuck; break;
+                case GrabBook.StaleNosebone:
+                    p.Tweak = new Vector3(18f, 0f, -20f); p.Shift = new Vector3(-0.05f, -0.08f, 0.1f);
+                    p.HandB = new Vector3(-0.1f, 0f, -0.08f); break;
+                case GrabBook.StaleTailbone:
+                    p.Tweak = new Vector3(-18f, 0f, -20f); p.Shift = new Vector3(-0.05f, -0.08f, -0.1f);
+                    p.HandB = new Vector3(-0.1f, 0f, -0.08f); break;
+                case GrabBook.StaleTuckKnee:
+                    p.Tweak = new Vector3(0f, 0f, -20f); p.Shift = new Vector3(-0.05f, 0f, 0f);
+                    p.HandB = new Vector3(-0.1f, 0f, -0.08f); p.TuckF = Tuck; break;
+
+                // melon's: tweaked out behind, legs locked straight, or both hands
+                case GrabBook.BSTweak:
+                    p.Tweak = new Vector3(0f, -25f, -35f); p.Shift = new Vector3(-0.15f, 0.04f, 0f); p.Hands = 1; break;
+                case GrabBook.Stiffy: p.Tweak = new Vector3(0f, 0f, -10f); p.Shift = new Vector3(0f, -0.3f, 0f); p.Hands = 1; break;
+                case GrabBook.DoubleGrab: p.Hands = 3; break;
+
+                // method's: held out with the other arm spread, lying back with legs straight, or a boned method
+                case GrabBook.ChristAir:
+                    p.Tweak = new Vector3(-50f, 0f, -20f); p.Shift = new Vector3(-0.05f, 0.2f, 0.35f);
+                    p.Hands = 1; p.HandF = new Vector3(0f, 0.02f, 0.2f); p.ArmOut = true;
+                    p.FeetOff = 1f; p.OffF = new Vector3(0.02f, -0.05f, 0.1f); p.OffB = new Vector3(0.02f, -0.05f, -0.1f); break;
+                case GrabBook.Coffin: p.Shift = new Vector3(0f, -0.4f, 0f); p.Hands = 4; break;
+                case GrabBook.CrossBone:
+                    p.Tweak = new Vector3(10f, 0f, -45f); p.Shift = new Vector3(-0.15f, -0.04f, -0.05f);
+                    p.Hands = 1; p.HandF = new Vector3(-0.1f, 0f, 0.08f); break;
+
+                // nose and tail: rocket (both hands on the nose, feet on the tail), shifties, no-foot
+                case GrabBook.RocketAir:
+                    p.Tweak = new Vector3(-65f, 0f, 0f); p.Shift = new Vector3(0.12f, 0.05f, 0f);
+                    p.Hands = 3; p.HandF = new Vector3(-0.05f, 0.02f, 0.36f); p.HandB = new Vector3(0.05f, 0.02f, 0.36f);
+                    p.Rocket = true; break;
+                case GrabBook.FSShiftyNose: p.Tweak = new Vector3(-12f, 35f, 0f); p.Hands = 1; p.HandF = Nose; break;
+                case GrabBook.BSShiftyNose: p.Tweak = new Vector3(-12f, -35f, 0f); p.Hands = 1; p.HandF = Nose; break;
+                case GrabBook.FSShiftyTail: p.Tweak = new Vector3(12f, 35f, 0f); p.HandB = Tail; break;
+                case GrabBook.BSShiftyTail: p.Tweak = new Vector3(12f, -35f, 0f); p.HandB = Tail; break;
+                case GrabBook.NoFootAir:
+                    p.Shift = new Vector3(0.12f, 0.12f, 0f); p.Hands = 3; p.HandF = new Vector3(0f, 0.02f, 0.3f); p.HandB = new Vector3(0f, 0.02f, -0.3f);
+                    p.FeetOff = 1f; p.OffF = new Vector3(-0.1f, -0.1f, 0.35f); p.OffB = new Vector3(-0.1f, -0.1f, -0.35f); break;
+            }
+            return p;
+        }
+
         static void GrabTweak(int g, out Quaternion r, out Vector3 shift)
         {
-            shift = Vector3.zero;
-            switch (g)
-            {
-                case 1: r = Quaternion.Euler(0f, 0f, 8f); break;                                    // indy
-                case 2: r = Quaternion.Euler(0f, 0f, -8f); break;                                   // melon
-                case 3: r = Quaternion.Euler(12f, 0f, 0f); break;                                   // tail grab: tail pulled up
-                case 4: r = Quaternion.Euler(-12f, 0f, 0f); break;                                  // nose grab
-                case 5: r = Quaternion.Euler(0f, 0f, 16f); break;                                   // mute
-                case 6: r = Quaternion.Euler(6f, 0f, -40f); shift = new Vector3(-0.12f, 0.06f, -0.04f); break;   // method: kicked out behind
-                case 7: r = Quaternion.Euler(-20f, 0f, 6f); break;                                  // crail: nose pulled up
-                case 8: r = Quaternion.Euler(0f, 0f, -20f); shift = new Vector3(-0.05f, 0f, 0f); break;           // stalefish
-                default: r = Quaternion.identity; break;
-            }
+            GrabPose p = GrabPoseOf(g);
+            r = Quaternion.Euler(p.Tweak);
+            shift = p.Shift;
         }
 
-        static bool BackHandGrab(int g) => g == 1 || g == 3 || g == 7 || g == 8;
-
-        static Vector3 GrabPoint(int g)
-        {
-            switch (g)
-            {
-                case 1: return new Vector3(0.1f, 0f, 0.02f);     // indy: back hand, toe edge
-                case 2: return new Vector3(-0.1f, 0f, 0.04f);    // melon: front hand, heel edge
-                case 3: return new Vector3(0f, 0.02f, -0.34f);   // tail grab
-                case 4: return new Vector3(0f, 0.02f, 0.34f);    // nose grab
-                case 5: return new Vector3(0.1f, 0f, 0.12f);     // mute: front hand, toe edge
-                case 6: return new Vector3(-0.1f, 0f, 0.08f);    // method: front hand, heel edge
-                case 7: return new Vector3(0.08f, 0.02f, 0.3f);  // crail: back hand, nose
-                default: return new Vector3(-0.1f, 0f, -0.08f);  // stalefish: back hand, heel edge behind the back leg
-            }
-        }
+        static bool GrabsWithFront(int g) => g > 0 && (GrabPoseOf(g).Hands & 1) != 0;
+        static bool GrabsWithBack(int g) => g > 0 && (GrabPoseOf(g).Hands & 2) != 0;
 
         static void SolveLimb(Transform upper, Transform lower, Vector3 root, Vector3 target, float a, float b, Vector3 hint)
         {

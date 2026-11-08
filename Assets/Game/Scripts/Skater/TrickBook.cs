@@ -8,6 +8,9 @@ namespace FlickCity
         DoubleKickflip, DoubleHeelflip, TripleKickflip, TripleHeelflip,
         FS360Shove, BS360Shove, Hardflip, InwardHeelflip, Impossible,
         Hardflip360, InwardHeelflip360,
+        // (added later, so they go on the end: the numbers above stay the same)
+        QuadKickflip, QuadHeelflip,
+        BackfootKickflip, BackfootHeelflip,   // late flips flicked off the tail by the back foot
     }
 
     public struct TrickDef
@@ -51,9 +54,30 @@ namespace FlickCity
             new TrickDef("Impossible", 700, 0f, 0f, 360f, 0.40f, 1.04f),
             new TrickDef("360 Hardflip", 900, 360f, -360f, 0f, 0.46f, 1.09f),
             new TrickDef("360 Inward Heelflip", 900, -360f, 360f, 0f, 0.46f, 1.09f),
+            new TrickDef("Quad Kickflip", 1500, 1440f, 0f, 0f, 0.62f, 1.10f),
+            new TrickDef("Quad Heelflip", 1500, -1440f, 0f, 0f, 0.62f, 1.10f),
+            new TrickDef("Backfoot Kickflip", 400, 360f, 0f, 0f, 0.34f, 1.03f),
+            new TrickDef("Backfoot Heelflip", 400, -360f, 0f, 0f, 0.34f, 1.03f),
         };
 
         public static TrickDef Get(TrickId id) => defs[(int)id];
+
+        /// <summary>
+        /// Rolling fakie, the natural back foot pops the end in front: with a body 180 an ollie is a Half-Cab, with a
+        /// 360 a Cab, and a kickflip or heelflip with a 180 a Half-Cab Flip / Heelflip. Null when there's no such name.
+        /// </summary>
+        public static string CabName(TrickId id, int deg, bool frontside)
+        {
+            string side = frontside ? "FS " : "BS ";
+            if (deg == 180)
+            {
+                if (id == TrickId.Ollie) return side + "Half-Cab";
+                if (id == TrickId.Kickflip) return side + "Half-Cab Flip";
+                if (id == TrickId.Heelflip) return side + "Half-Cab Heelflip";
+            }
+            if (deg == 360 && id == TrickId.Ollie) return side + "Cab";
+            return null;
+        }
 
         /// <summary>
         /// Names for a flip trick done with a 180 body spin, the way skaters call them
@@ -79,6 +103,7 @@ namespace FlickCity
     {
         FiftyFifty, FiveO, Nosegrind, Smith, Feeble, Crooked, Overcrook, Willy, Suski,
         Boardslide, Lipslide, Noseslide, Tailslide, Bluntslide, Nosebluntslide,
+        Salad, Overwilly,
     }
 
     public struct GrindDef
@@ -122,9 +147,30 @@ namespace FlickCity
             new GrindDef("Tailslide", 160, 200f, 2.0f, true),
             new GrindDef("Bluntslide", 220, 280f, 2.3f, true),
             new GrindDef("Nosebluntslide", 240, 300f, 2.3f, true),
+            new GrindDef("Salad Grind", 190, 250f, 1.4f, false),
+            new GrindDef("Overwilly", 210, 270f, 1.4f, false),
         };
 
         public static GrindDef Get(GrindId id) => defs[(int)id];
+
+        /// <summary>
+        /// Pushing the same way again in the middle of a grind turns it into its other version: a smith with the nose
+        /// lifted is a salad grind, a willy over the far side an overwilly, a feeble with the nose up a suski (and back).
+        /// Returns the grind itself when it has no other version.
+        /// </summary>
+        public static GrindId Variant(GrindId g)
+        {
+            switch (g)
+            {
+                case GrindId.Smith: return GrindId.Salad;
+                case GrindId.Salad: return GrindId.Smith;
+                case GrindId.Willy: return GrindId.Overwilly;
+                case GrindId.Overwilly: return GrindId.Willy;
+                case GrindId.Feeble: return GrindId.Suski;
+                case GrindId.Suski: return GrindId.Feeble;
+                default: return g;
+            }
+        }
 
         /// <param name="stick">Which way the trick stick is pushed (screen left/right, up = the nose).</param>
         /// <param name="railSide">Which side the rail was on as you came onto it: +1 your right, -1 your left.</param>
@@ -161,15 +207,109 @@ namespace FlickCity
         public static float SurfaceFriction(string kind) => kind == "Rail" ? 0.8f : kind == "Curb" ? 1.25f : 1f;
     }
 
-    /// <summary>Grabs, picked by where the trick stick is held in the air.</summary>
+    /// <summary>
+    /// Grabs. The eight plain ones are picked by where the trick stick is held in the air (on the trick board, the part
+    /// of it held). While holding one, sliding to another part of it tweaks it into an advanced grab: toward the nose
+    /// (a bone, the front leg straightened), toward the tail (the back leg), or across to the other edge (a tuck knee,
+    /// or a two-handed version). Grabs are plain ints (0 none) so a challenge or the rival can copy one.
+    /// </summary>
     public static class GrabBook
     {
-        // 1 indy, 2 melon, 3 tail grab, 4 nose grab, 5 mute, 6 method, 7 crail, 8 stalefish
-        static readonly string[] names = { "", "Indy", "Melon", "Tail Grab", "Nose Grab", "Mute", "Method", "Crail", "Stalefish" };
-        static readonly float[] rates = { 0f, 300f, 300f, 280f, 280f, 320f, 360f, 340f, 360f };
+        // the plain grabs: 1 indy, 2 melon, 3 tail grab, 4 nose grab, 5 mute, 6 method, 7 crail, 8 stalefish
+        public const int Indy = 1, Melon = 2, TailGrab = 3, NoseGrab = 4, Mute = 5, Method = 6, Crail = 7, Stalefish = 8;
+        // the advanced ones
+        public const int Nosebone = 9, Tailbone = 10, TuckKnee = 11,
+            MuteNosebone = 12, MuteTailbone = 13, MuteTuckKnee = 14,
+            StaleNosebone = 15, StaleTailbone = 16, StaleTuckKnee = 17,
+            BSTweak = 18, Stiffy = 19, DoubleGrab = 20,
+            ChristAir = 21, Coffin = 22, CrossBone = 23,
+            RocketAir = 24, FSShiftyNose = 25, BSShiftyNose = 26,
+            NoFootAir = 27, FSShiftyTail = 28, BSShiftyTail = 29;
+        public const int Count = 30;
 
-        public static string Name(int g) => names[g];
-        public static float Rate(int g) => rates[g];
+        static readonly string[] names =
+        {
+            "", "Indy", "Melon", "Tail Grab", "Nose Grab", "Mute", "Method", "Crail", "Stalefish",
+            "Nosebone", "Tailbone", "Tuck Knee",
+            "Mute Nosebone", "Mute Tailbone", "Mute Tuck Knee",
+            "Stale Nosebone", "Stale Tailbone", "Stale Tuck Knee",
+            "BS Tweak", "Stiffy", "Double Grab",
+            "Christ Air", "Coffin", "Cross Bone",
+            "Rocket Air", "FS Shifty Nose Grab", "BS Shifty Nose Grab",
+            "No-foot Air", "FS Shifty Tail Grab", "BS Shifty Tail Grab",
+        };
+        static readonly float[] rates =
+        {
+            0f, 300f, 300f, 280f, 280f, 320f, 360f, 340f, 360f,
+            420f, 420f, 400f,
+            460f, 460f, 440f,
+            480f, 480f, 460f,
+            420f, 440f, 460f,
+            560f, 540f, 500f,
+            520f, 420f, 420f,
+            600f, 420f, 420f,
+        };
+
+        // for each plain grab, what sliding toward the nose, toward the tail, or across gives (0 = nothing)
+        static readonly int[,] tweaks =
+        {
+            { 0, 0, 0 },                              // (none)
+            { Nosebone, Tailbone, TuckKnee },         // indy
+            { BSTweak, Stiffy, DoubleGrab },          // melon
+            { NoFootAir, 0, 0 },                      // tail grab (sideways: the shifties, below)
+            { 0, RocketAir, 0 },                      // nose grab (sideways: the shifties)
+            { MuteNosebone, MuteTailbone, MuteTuckKnee },
+            { ChristAir, Coffin, CrossBone },         // method
+            { 0, 0, 0 },                              // crail
+            { StaleNosebone, StaleTailbone, StaleTuckKnee },
+        };
+
+        public static string Name(int g) => g > 0 && g < Count ? names[g] : "";
+        public static float Rate(int g) => g > 0 && g < Count ? rates[g] : 0f;
+        public static bool IsAdvanced(int g) => g > Stalefish && g < Count;
+
+        /// <summary>
+        /// The advanced grab made by sliding from the plain grab's spot (stick zone <paramref name="from"/>) to zone
+        /// <paramref name="to"/>, or 0 when that slide doesn't make one.
+        /// </summary>
+        public static int Tweak(int plain, int from, int to)
+        {
+            if (plain <= 0 || plain > Stalefish || from < 0 || to < 0 || from == to) return 0;
+            Vector2 a = Dir(from), b = Dir(to);
+            if (from == FlickStick.N || from == FlickStick.S)
+            {
+                // the nose or the tail: sideways is a shifty (the right edge frontside), the other end its own move
+                if (b.x > 0.3f) return from == FlickStick.N ? FSShiftyNose : FSShiftyTail;
+                if (b.x < -0.3f) return from == FlickStick.N ? BSShiftyNose : BSShiftyTail;
+                return tweaks[plain, from == FlickStick.N ? 1 : 0];
+            }
+            if (Mathf.Sign(b.x) == -Mathf.Sign(a.x) && Mathf.Abs(b.x) > 0.3f) return tweaks[plain, 2];   // across
+            if (b.y > a.y + 0.2f) return tweaks[plain, 0];                                              // toward the nose
+            if (b.y < a.y - 0.2f) return tweaks[plain, 1];                                              // toward the tail
+            return 0;
+        }
+
+        static Vector2 Dir(int zone) => new Vector2(Mathf.Sin(zone * 45f * Mathf.Deg2Rad), Mathf.Cos(zone * 45f * Mathf.Deg2Rad));
+
+        /// <summary>Where on the stick a plain grab is held (FlickStick zone); -1 for an advanced one.</summary>
+        public static int Home(int g)
+        {
+            for (int z = 0; z < 8; z++)
+                if (FromHold(z) == g) return z;
+            return -1;
+        }
+
+        /// <summary>The plain grab an advanced one is a tweak of (itself if it's plain).</summary>
+        public static int Plain(int g)
+        {
+            if (g <= Stalefish) return g;
+            for (int p = 1; p <= Stalefish; p++)
+                for (int k = 0; k < 3; k++)
+                    if (tweaks[p, k] == g) return p;
+            if (g == FSShiftyNose || g == BSShiftyNose) return NoseGrab;
+            if (g == FSShiftyTail || g == BSShiftyTail) return TailGrab;
+            return 0;
+        }
 
         public static int FromHold(int hold)
         {
