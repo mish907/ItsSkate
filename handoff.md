@@ -1,6 +1,6 @@
 # Flick City handoff
 
-Written 2026-10-29, updated 2026-11-05. Everything is on the branch
+Written 2026-10-29, updated 2026-11-08. Everything is on the branch
 `realism-update` (made from `main` at `c28dff5`, no remote), not merged into
 `main` yet. The commits on it, oldest first: "Switch to URP and make the
 skater look and ride more realistically", "Give the game a Skate 3 style look"
@@ -12,8 +12,9 @@ ollies and flips, and the same pushing foot in every stance), **version 0.10**
 (`70fa3c3`: the arms and hands), **version 0.11** (`3890380`: real-life scale physics,
 no crashes from small turns, the posture compared with Skate 3) and **version 0.12** (`efa531b`: a real-looking city,
 challenges against the computer or a friend, spot goals), **version 0.13** (`c772381`: wall rides, grinds only
-when you push the stick, tail and nose grinds, manual fixes, the switch button by the stick) and **version 0.14**
-(`1bfb5b0`: the trick board and tilt steering, the default phone controls). Each version commit
+when you push the stick, tail and nose grinds, manual fixes, the switch button by the stick), **version 0.14**
+(`1bfb5b0`: the trick board and tilt steering, the default phone controls) and **version 0.15** (`43235c3`: Skate
+It's whole trick list). Each version commit
 includes the version bump in
 `ProjectSettings/ProjectSettings.asset`. The editor's own URP changes to
 `ProjectSettings/GraphicsSettings.asset` (linear light intensity and colour
@@ -31,7 +32,7 @@ after 0.8, at the user's request.
   controls.
 - **The APK of version 0.15 is built**: `Builds/Skate v0.15.apk` (56.9 MB, built 2026-11-08 in 5.3 minutes; Skate
   It's whole trick list: advanced grabs, body flips, backfoot late flips, salad / overwilly, Trick Mode, tilt forward /
-  back, session markers; not committed yet). `Skate v0.14.apk` (59.6 MB, the
+  back, session markers; commit `43235c3`). `Skate v0.14.apk` (59.6 MB, the
   trick board and tilt steering, commit `1bfb5b0`), and `Skate v0.13.apk` (wall rides, grinds
   only when you push the stick, tail and nose grinds, manuals, the switch button by the stick), `Skate v0.12.apk`
   (the real-looking city, challenges and spot goals), `Skate v0.11.apk`
@@ -79,7 +80,7 @@ after 0.8, at the user's request.
 
 ## Version 0.15: Skate It's whole trick list
 
-APK `Builds/Skate v0.15.apk` (56.9 MB, built 2026-11-08). The user asked for "all the tricks and style from the Skate
+APK `Builds/Skate v0.15.apk` (56.9 MB, built 2026-11-08), commit `43235c3`. The user asked for "all the tricks and style from the Skate
 It game, how to do all tricks and everything", with the same IPA as 0.14. Its text database (`Data\Text\Sourcedata\LANGDB.TXT` inside `SDATA.PKR`, a `PKR2` archive: a
 16-byte header, 136-byte folder records, 144-byte file records of name + type + offset + size + packed size, type 2 =
 zlib) lists every trick it has and its tutorials say how its controls work. **Nothing from it is in the game**: only
