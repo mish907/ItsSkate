@@ -13,8 +13,9 @@ ollies and flips, and the same pushing foot in every stance), **version 0.10**
 no crashes from small turns, the posture compared with Skate 3) and **version 0.12** (`efa531b`: a real-looking city,
 challenges against the computer or a friend, spot goals), **version 0.13** (`c772381`: wall rides, grinds only
 when you push the stick, tail and nose grinds, manual fixes, the switch button by the stick), **version 0.14**
-(`1bfb5b0`: the trick board and tilt steering, the default phone controls) and **version 0.15** (`43235c3`: Skate
-It's whole trick list). Each version commit
+(`1bfb5b0`: the trick board and tilt steering, the default phone controls), **version 0.15** (`43235c3`: Skate
+It's whole trick list) and **versions 0.16 and 0.17** together (`9acd540`: Paris, Rio and Shanghai, the park editor,
+the playtest checklist and Show FPS; one commit because they change the same files). Each version commit
 includes the version bump in
 `ProjectSettings/ProjectSettings.asset`. The editor's own URP changes to
 `ProjectSettings/GraphicsSettings.asset` (linear light intensity and colour
@@ -31,9 +32,9 @@ after 0.8, at the user's request.
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
 - **The APK of version 0.17 is built**: `Builds/Skate v0.17.apk` (the park editor, built 2026-11-18, rebuilt
-  2026-12-06 with Settings → Show FPS for the playtest; not
-  committed yet, together with 0.16). `Builds/Skate v0.16.apk` (56.9 MB, built 2026-11-08 in 3.9 minutes; Paris,
-  Rio and Shanghai in World Spots; not committed yet). `Skate v0.15.apk` (56.9 MB; Skate
+  2026-12-06 with Settings → Show FPS for the playtest; commit `9acd540`, together with 0.16).
+  `Builds/Skate v0.16.apk` (56.9 MB, built 2026-11-08 in 3.9 minutes; Paris, Rio and Shanghai in World Spots; in
+  `9acd540`). `Skate v0.15.apk` (56.9 MB; Skate
   It's whole trick list: advanced grabs, body flips, backfoot late flips, salad / overwilly, Trick Mode, tilt forward /
   back, session markers; commit `43235c3`). `Skate v0.14.apk` (59.6 MB, the
   trick board and tilt steering, commit `1bfb5b0`), and `Skate v0.13.apk` (wall rides, grinds
@@ -113,7 +114,7 @@ For the first phone session. Still version 0.17: `Builds/Skate v0.17.apk` was **
 
 ## Version 0.17: the park editor
 
-APK `Builds/Skate v0.17.apk` (59.7 MB, built 2026-11-18; not committed, like 0.16). The user first asked to turn ReSkate
+APK `Builds/Skate v0.17.apk` (59.7 MB, built 2026-11-18, rebuilt 2026-12-06 with Show FPS), commit `9acd540`. The user first asked to turn ReSkate
 (github.com/Dingo-Shenanigans/ReSkate) into an APK, then to take its "logic, graphics, tricks and input" into this
 game. Neither was possible or done: ReSkate is a GPL-3.0 Windows mod loader for EA's PC *skate.*. Its "skater",
 "physics" and "trick" files are memory addresses and byte patterns into EA's `Skate.exe`. The game's logic and art are
@@ -153,7 +154,7 @@ fresh here, the user picked its idea of a park editor, and this is our own versi
 
 ## Version 0.16: Paris, Rio and Shanghai in World Spots
 
-APK `Builds/Skate v0.16.apk` (56.9 MB, built 2026-11-08). The user asked to copy Skate It's maps, spots and challenges into the game. That was declined (they're EA's level
+APK `Builds/Skate v0.16.apk` (56.9 MB, built 2026-11-08), in commit `9acd540` with 0.17. The user asked to copy Skate It's maps, spots and challenges into the game. That was declined (they're EA's level
 design and writing); instead, at the user's choice, World Spots got spots in three real cities Skate It also went to,
 built the way the other World Spots were: from memory of how the real places are laid out, not measured, nothing
 taken from the IPA.
