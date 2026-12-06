@@ -1,8 +1,9 @@
 # Flick City handoff
 
 Written 2026-10-29, updated 2026-12-06. Everything is on the branch
-`realism-update` (made from `main` at `c28dff5`, no remote), not merged into
-`main` yet. The commits on it, oldest first: "Switch to URP and make the
+`realism-update` (made from `main` at `c28dff5`), not merged into
+`main` yet. Backed up since 2026-12-06 to the **private** GitHub repo `mish907/ItsSkate` (remote `origin`,
+https://github.com/mish907/ItsSkate; both `main` and `realism-update` pushed, published from GitHub Desktop). The commits on it, oldest first: "Switch to URP and make the
 skater look and ride more realistically", "Give the game a Skate 3 style look"
 (`565b0e6`), **version 0.6** (`315b210`: real people, the World Spots map and
 the menu), **version 0.7** (`66920ec`: a forgiving trick stick, the fakie
@@ -111,6 +112,14 @@ For the first phone session. Still version 0.17: `Builds/Skate v0.17.apk` was **
 
 - Not seen on screen (IMGUI) or on a phone. The checklist's section 1 asks to check the line and the one-column
   Settings page.
+
+### Backed up to GitHub
+
+The user published the repo from GitHub Desktop as the private `mish907/ItsSkate` (remote `origin`). `main`
+(`c28dff5`) and `realism-update` (`49e3743`) were both on it, checked with `git ls-remote origin`; signed out, the
+page is a 404, so it's private. Push from the command line with `git push` (Git Credential Manager has the sign-in).
+`SkateControllers.png` (a fan-made guide to EA's *skate.* controls) stays untracked and off GitHub: the README says
+nothing from EA's games is in the repo.
 
 ## Version 0.17: the park editor
 
