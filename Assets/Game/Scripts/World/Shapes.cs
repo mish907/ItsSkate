@@ -171,6 +171,31 @@ namespace FlickCity
             return b.ToMesh("Wedge");
         }
 
+        /// <summary>
+        /// Part of a flat ring round the origin, between two radii, from one angle to another (degrees, 0 = +Z,
+        /// clockwise from above, like a yaw); its top at y = 0 and its bottom <paramref name="height"/> below. A curved
+        /// deck (a footbridge) or, tall and thin, a curved wall.
+        /// </summary>
+        public static Mesh RingMesh(float inner, float outer, float height, float fromDeg, float toDeg, int segments)
+        {
+            var b = new MeshBuilder();
+            Vector3 P(float deg, float r, float y) =>
+                new Vector3(Mathf.Sin(deg * Mathf.Deg2Rad) * r, y, Mathf.Cos(deg * Mathf.Deg2Rad) * r);
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = Mathf.Lerp(fromDeg, toDeg, i / (float)segments), a1 = Mathf.Lerp(fromDeg, toDeg, (i + 1) / (float)segments);
+                Vector3 i0 = P(a0, inner, 0f), o0 = P(a0, outer, 0f), i1 = P(a1, inner, 0f), o1 = P(a1, outer, 0f);
+                Vector3 i0b = P(a0, inner, -height), o0b = P(a0, outer, -height), i1b = P(a1, inner, -height), o1b = P(a1, outer, -height);
+                b.Quad(i0, o0, o1, i1);        // top
+                b.Quad(i1b, o1b, o0b, i0b);    // bottom
+                b.Quad(o1b, o1, o0, o0b);      // outside
+                b.Quad(i0b, i0, i1, i1b);      // inside
+                if (i == 0) b.Quad(i0b, o0b, o0, i0);                  // the open ends
+                if (i == segments - 1) b.Quad(o1b, i1b, i1, o1);
+            }
+            return b.ToMesh("Ring");
+        }
+
         public static Mesh QuarterPipeMesh(float width, float radius, float angle, int segments)
         {
             float hw = width * 0.5f;

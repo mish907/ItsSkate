@@ -49,6 +49,7 @@ namespace FlickCity
         public Hud hud;
         public CustomizeMenu menu;   // while it's open, it reads the input itself
         public GameMenu gameMenu;    // the same
+        public ParkEditor parkEditor;   // the same
         public bool TouchMode { get; private set; }
 
         int leftId = -1, rightId = -1;
@@ -224,7 +225,7 @@ namespace FlickCity
         {
             if (External) return;
             var f = new ControlFrame { DirectTrick = -1 };
-            if ((menu != null && menu.Visible) || (gameMenu != null && gameMenu.Visible))
+            if ((menu != null && menu.Visible) || (gameMenu != null && gameMenu.Visible) || (parkEditor != null && parkEditor.Visible))
             {
                 RawInput.GetTouches(touches);
                 if (touches.Count > 0) TouchMode = true;

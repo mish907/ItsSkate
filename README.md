@@ -7,7 +7,8 @@ stick you pull back and flick), physics-based riding, a low board cam with a wid
 lens, a sunny city under a cloudy blue sky, a bare HUD with the trick line low
 in the middle, and ragdoll bails. Skate as a real person, in Flick City or in
 **World Spots**, a second map of famous street spots from San Francisco, LA,
-Barcelona, London, the East Coast and Israel. The streets look like real ones:
+Barcelona, London, the East Coast, Israel, Paris, Rio de Janeiro and Shanghai.
+The streets look like real ones:
 photo-scanned asphalt, paving, concrete and brick, buildings with window
 facades over shopfronts, trees, street lamps, traffic lights and parked cars.
 Play **challenges** against a computer rival or a friend on the same phone (a
@@ -44,33 +45,63 @@ so rename it if you like (see `ProjectSetup.cs`).
   at the top shows both names, the letters and what to do. The computer pushes,
   pops, spins, grabs and manuals with the same controls you have, copies what
   you set, and misses more often on Easy and on harder tricks.
-- **Spot goals**: 40 goals at the spots of both maps ("Kickflip down the
+- **Spot goals**: 59 goals at the spots of both maps ("Kickflip down the
   7-stair", "Boardslide the Hubba", "Ollie the Carlsbad gap", "Bomb the hill at
   40 km/h", "Manual the whole manual pad", "Bank a 10,000 point combo here").
   Menu → Challenges → Spot goals lists them by spot (with **Skate here**), the
   spot's banner says how many you've done, and they're saved on the phone.
+- **Park editor** (Menu → Park editor): build your own spot anywhere on the map
+  and skate it. 16 pieces at real sizes: kicker, big kicker, quarter pipe, big
+  quarter, spine, bank, funbox, ledge, tall ledge, bench, manual pad, flat
+  rail, long rail, stairs with a handrail, stairs with a hubba, and a wall for
+  wall rides. Rails, ledges and copings are grindable. A free camera looks down
+  on a gold cursor where new pieces go; pick a piece and drag it, turn it,
+  raise or sink it, copy it, delete it, and UNDO any of it. **SNAP** keeps
+  pieces on a 25 cm grid and 15° turns. Pieces sit on whatever is under them,
+  so you can drag a ledge onto a platform. **SKATE** drops you at the cursor.
+  Each map keeps its own park (up to 150 pieces), saved on the phone.
 - **Menu**: the title screen when the game starts and the pause menu after
   (**MENU** button, `Esc`, controller Start). Skate / Resume, **Map** (Flick
-  City or World Spots), **Spots** (start at any spot on the map), **Trick
-  list**, **Skater**, **Settings** (graphics, camera, sound), **How to play**,
+  City or World Spots), **Spots** (start at any spot on the map), **Park
+  editor**, **Trick list**, **Skater**, **Settings** (graphics, camera, sound, controls, and **Show FPS**: a
+  frame-rate readout under the speed for testing, white / gold / red for smooth / dropping / slow), **How to play**,
   Quit. The camera circles the skater behind it.
 - **Trick list** (in the menu): every move with a picture of how to do it on
   the trick stick, like a game guide: a ring, a dot where your thumb starts and
   a gold arrow where it goes (or a big dot to hold the stick at). Tabs for flip
   tricks, shove-it + flip, nollie and late tricks, grabs, grinds and wall rides,
   and slides and manuals.
-- **World Spots**: a second map, one famous spot per block, with the waterfront
-  along the north edge:
+- **World Spots**: a second map, one famous spot per block on a 6 × 4 grid,
+  with the waterfront along the north edge:
   - San Francisco: **EMB** (the brick plaza, its steps and the fountain of
-    concrete tubes), **Pier 7** ledges, **Hubba Hideout**, **Wallenberg 4**.
+    concrete tubes), **Pier 7** ledges, **Hubba Hideout** (its two six-stair
+    sets with a concrete hubba down each side), **Wallenberg 4** (the four
+    tiers, about 1.34 m down over 5 m, the stairway beside them and the parking
+    lot).
   - Los Angeles: **Hollywood High 16** with its rail, **El Toro 20**, the
     **Carlsbad gap**.
-  - **MACBA** (Barcelona: the long marble ledge, three stairs, a bump to bar)
-    and the **Southbank undercroft** (London: banks, pillars, graffiti).
+  - **MACBA** (Barcelona: the long granite ledge, the five stair, the big
+    three, slanted banks, a bump to bar) and the **Southbank undercroft**
+    (London: the mushroom-headed columns, the little banks, the wooden ledge,
+    flat ground, graffiti).
   - **Love Park** (Philadelphia) and the **Brooklyn Banks** (NYC).
   - Israel: the **Tel Aviv Museum of Art** plaza, **Rabin Square**, the **Tel
     Aviv Port** boardwalk's wooden dunes, **Safra Square** (Jerusalem stone and
     palms) and the **Hayarkon** skatepark.
+  - Paris: **Place de la République** (the open square, the monument's steps,
+    long low wooden benches, lamps, the café pavilion), the **Trocadéro**
+    esplanade (smooth stone slabs, the wide steps down to the fountain basin)
+    and **Le Dôme** at the Palais de Tokyo (the sixteen stair with its hubbas,
+    the double set of three, manual pads, the big statue, the basin, between
+    the colonnades).
+  - Rio de Janeiro: **Praça XV** (the old imperial square, a three-stair
+    terrace, benches, palms), **Praça Mauá** (reflecting pools with grindable
+    rims, the white museum under its roof of fins) and the **Copacabana**
+    promenade in its black and white wave mosaic, with the beach wall.
+  - Shanghai: **the Bund** (the raised riverside promenade, its stairs with
+    handrails, the river wall, the old customs house; the far bank's towers
+    across the water) and the **Lujiazui** ring footbridge high over the
+    crossroads among the towers, with stairs down from it.
 - **Open city**: a 4 × 4 grid of blocks with streets, curbs and benches
   everywhere. Plus a **skatepark** (vert ramp, quarter pipes, funbox, rails,
   kickers), a **plaza** (7-stair set, handrails, hubba ledge, drop ledges), a
@@ -358,6 +389,27 @@ stick, A pushes, B brakes, X rides switch, triggers grab, Y switches camera, Sta
 menu (d-pad chooses, A selects, B back), LB opens the Skater screen (d-pad
 chooses and changes, bumpers switch tabs, B is done).
 
+### Park editor
+
+| Phone | PC | |
+|---|---|---|
+| Drag the ground | `W` `A` `S` `D` | Move round |
+| Pinch | Mouse wheel, `↑` `↓` | Zoom (further out looks more straight down) |
+| Twist two fingers | Right mouse drag, `←` `→` | Turn the view (right drag also tips it) |
+| **ADD** | `Tab` | Pick a piece; it goes at the cursor, or the nearest free ground |
+| Press a piece and drag | Click and drag | Pick it and move it |
+| Tap the ground | Click the ground | Let go of it |
+| **‹ TURN**, **TURN ›** | `Q` / `E` | Turn it 15° (5° with snap off) |
+| **UP**, **DOWN** | `R` / `F` | Raise or sink it 10 cm |
+| **COPY**, **DELETE** | `C` / `X` or `Delete` | Copy it beside itself, or take it away |
+| **UNDO** | `Z` | Step back |
+| **SNAP** | `G` | Grid on or off |
+| **SKATE** | `Enter` | Skate from the cursor, facing the way you're looking |
+| **MENU** | `Esc` | Back to the menu |
+
+**ADD → CLEAR PARK** (tap it twice) takes everything away; UNDO brings it
+back.
+
 ### Trick stick moves
 
 **Menu → Trick list** shows all of these as pictures.
@@ -431,6 +483,7 @@ Assets/Game/Scripts/Game     Game.cs (starts everything, maps, lighting, graphic
                              Challenges.cs (S.K.A.T.E., 1-Up, score attack: turns, letters, the second skater),
                              RivalBrain.cs (the computer rival), GoalTracker.cs (spot goals),
                              PostFX.cs (the URP post-processing volume), CustomizeMenu.cs (Skater screen),
+                             ParkEditor.cs (the park editor: camera, input, buttons, undo, saving),
                              GameMenu.cs (title and pause menu), Ui.cs (the HUD's and menu's text and boxes)
 Assets/Game/Scripts/Skater   Skater.cs (physics and tricks), SkaterRig.cs (posing body and board),
                              SkaterLook.cs (the player's choices and the wardrobe lists),
@@ -444,7 +497,7 @@ Assets/Game/Scripts/Input    RawInput.cs (touch/mouse/keyboard/controller), Skat
 Assets/Game/Scripts/World    CityBuilder.cs (Flick City), WorldSpots.cs (the real-world spots), Shapes.cs (ramps, boxes, rails,
                              merged detail meshes, facade meshes), Buildings.cs (facades, shopfronts, roofs, houses),
                              Props.cs (lamps, signals, hydrants, cars ...), Trees.cs (trees, palms, the leaf texture),
-                             Goals.cs (spot goals),
+                             Goals.cs (spot goals), ParkKit.cs (the park editor's pieces),
                              GrindRail.cs, Palette.cs (colours → photo surfaces, facades),
                              Sky.cs (the sky material, its cloud noise, the haze)
 Assets/Game/Shaders          FlickWorld.shader (city surfaces), FlickFoliage.shader (leaves), FlickCharacter.shader (skin, hair,
@@ -454,6 +507,7 @@ Assets/Game/Resources/Skaters the four real people (Rocketbox: model, 1024² tex
 Assets/Game/Resources/Surfaces the photo surfaces (ambientCG, CC0): <id>_c colour + smoothness, <id>_n normal, AO, height
 Assets/Game/Settings         the URP pipeline asset and its High/Low renderers (made by ProjectSetup)
 Assets/Game/Editor           ProjectSetup.cs (first-time setup, URP settings, version), BuildTools.cs (APK build),
+                             ParkShots.cs (renders every park piece), ParkEditorTests.cs (plays the park editor),
                              HumanImport.cs (import settings for the real people), SurfaceImport.cs (the photo surfaces)
 ```
 

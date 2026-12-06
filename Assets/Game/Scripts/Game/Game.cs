@@ -27,6 +27,7 @@ namespace FlickCity
         GameMenu gameMenu;
         Challenges challenges;
         GoalTracker goals;
+        ParkEditor parkEditor;
         bool skaterFromMenu, helpFromMenu;
         ReflectionProbe reflections;
         SkaterLook look;
@@ -98,6 +99,11 @@ namespace FlickCity
             goals.SetMap(city, map);
             challenges = gameObject.AddComponent<Challenges>();
             challenges.Init(this, skater, score, controls, hud, skateCam, look);
+            // your own park on this map, from the park editor
+            parkEditor = gameObject.AddComponent<ParkEditor>();
+            parkEditor.Init(this);
+            parkEditor.SetMap(map);
+            controls.parkEditor = parkEditor;
             RespawnAtSpot();
             OpenGameMenu();
         }
@@ -124,7 +130,7 @@ namespace FlickCity
         void Update()
         {
             ControlFrame f = controls.Current;
-            if (menu.Visible) return;
+            if (menu.Visible || parkEditor.Visible) return;
             if (gameMenu.Visible)
             {
                 // the world stays alive behind the menu while the skater is just standing there; a ride (or a challenge) pauses
@@ -193,6 +199,7 @@ namespace FlickCity
             hud.HasMarker = false;
             PlayerPrefs.SetInt("map", map);
             goals.SetMap(city, map);
+            parkEditor.SetMap(map);
             SetSpot(0);
             if (reflections != null) reflections.RenderProbe();
             Resources.UnloadUnusedAssets();
@@ -254,6 +261,37 @@ namespace FlickCity
         {
             challenges.Begin(m);
             Resume();
+        }
+
+        public int ParkPieces => parkEditor.Count;
+
+        /// <summary>The park editor (from the menu): the game pauses and the editor's camera takes over, looking
+        /// at where the skater is.</summary>
+        public void OpenParkEditor()
+        {
+            challenges.Stop();
+            gameMenu.Close();
+            hud.MenuVisible = true;
+            skateCam.attract = false;
+            skateCam.editing = true;
+            Time.timeScale = 0f;
+            Vector3 look = skater.TravelDirection;
+            float yaw = look.sqrMagnitude > 0.01f ? Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg : 0f;
+            parkEditor.Open(skater.transform.position, yaw);
+        }
+
+        /// <summary>The editor closed: skate from its cursor, facing the way it looked, or back to the menu.</summary>
+        public void CloseParkEditor(bool skate, Vector3 at, float yaw)
+        {
+            skateCam.editing = false;
+            if (!skate)
+            {
+                OpenGameMenu();
+                return;
+            }
+            skater.Respawn(at, yaw);
+            Resume();
+            hud.ShowLocation("Your park", parkEditor.Count + (parkEditor.Count == 1 ? " piece" : " pieces"));
         }
 
         public void OpenSkaterFromMenu()

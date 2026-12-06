@@ -1,6 +1,6 @@
 # Flick City handoff
 
-Written 2026-10-29, updated 2026-11-08. Everything is on the branch
+Written 2026-10-29, updated 2026-12-06. Everything is on the branch
 `realism-update` (made from `main` at `c28dff5`, no remote), not merged into
 `main` yet. The commits on it, oldest first: "Switch to URP and make the
 skater look and ride more realistically", "Give the game a Skate 3 style look"
@@ -30,7 +30,10 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.15 is built**: `Builds/Skate v0.15.apk` (56.9 MB, built 2026-11-08 in 5.3 minutes; Skate
+- **The APK of version 0.17 is built**: `Builds/Skate v0.17.apk` (the park editor, built 2026-11-18, rebuilt
+  2026-12-06 with Settings → Show FPS for the playtest; not
+  committed yet, together with 0.16). `Builds/Skate v0.16.apk` (56.9 MB, built 2026-11-08 in 3.9 minutes; Paris,
+  Rio and Shanghai in World Spots; not committed yet). `Skate v0.15.apk` (56.9 MB; Skate
   It's whole trick list: advanced grabs, body flips, backfoot late flips, salad / overwilly, Trick Mode, tilt forward /
   back, session markers; commit `43235c3`). `Skate v0.14.apk` (59.6 MB, the
   trick board and tilt steering, commit `1bfb5b0`), and `Skate v0.13.apk` (wall rides, grinds
@@ -49,7 +52,8 @@ after 0.8, at the user's request.
   `Flick City_BurstDebugInformation_DoNotShip` folder there; it isn't needed.
 - The 0.12 APK is 15 MB bigger than 0.11, almost all of it the photo surfaces.
 - **None of the updates has run on a phone yet.** The "Not verified" lists are
-  the work that's left to check.
+  the work that's left to check. `PLAYTEST.md` (2026-12-06) gathers all of them into one phone session, in play
+  order, with the 15-minute must-checks first; tick it off there and fix from its notes.
 
 ## Building and installing the APK
 
@@ -67,16 +71,141 @@ after 0.8, at the user's request.
   or the build overwrites that version's APK.
 - Look for `[Flick City] APK built:` in the log. The size printed there is
   Unity's uncompressed total (hundreds of MB), not the APK file size.
-- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.15`
-  (version code 15; 0.14 was 14, 0.13 was 13, 0.12 was 12, 0.11 was 11, 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
+- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.17`
+  (version code 17; 0.16 was 16, 0.15 was 15, 0.14 was 14, 0.13 was 13, 0.12 was 12, 0.11 was 11, 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
   key, so a new build installs over an older one built on the same PC. A build
   from another PC has to be uninstalled first.
 - Install by copying the APK to the phone and opening it (allow installing
   unknown apps), or over USB with debugging on:
 
   ```bash
-  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.15.apk"
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.17.apk"
   ```
+
+## After 0.17: the playtest checklist and Show FPS (2026-12-06)
+
+For the first phone session. Still version 0.17: `Builds/Skate v0.17.apk` was **rebuilt with it on 2026-12-06**
+(59.7 MB, 5.6 minutes), over the 18 November build of the same name.
+
+| What | Where | How |
+|---|---|---|
+| Playtest checklist | `PLAYTEST.md` | Every "Not verified yet" item from 0.6 to 0.17 as tick boxes in play order, the 15-minute must-checks first, blanks for FPS figures, "already known" items not to report |
+| Show FPS | `Game/FrameRate.cs`, `Hud.Update` / `DrawCorner`, `ParkEditor.OnGUI`, `GameMenu` (Settings) | Settings → **SHOW FPS** (PlayerPrefs `fps`, off by default). `FrameRate.Tick()` (from `Hud.Update`, once a frame by `Time.frameCount`) counts `unscaledDeltaTime`, so it keeps counting while paused; every 0.5 s it makes the text "58 FPS · WORST 41" (the average, and the slowest frame as a rate), so drawing allocates nothing. Drawn under the speed (`y + 1.65u`, ending above the spot banner at `2.25u`) and under the park editor's piece count. White ≥ 50, gold ≥ 30, red below. 60 is the cap (`Application.targetFrameRate`) |
+| Settings in one column | `GameMenu.Columns` | Settings now has 10 rows with tilt steering; it's kept to one column like the main menu (it would have switched to two at more than 9) |
+
+### Verification that was done
+
+- Unity batch mode couldn't start: **"No valid Unity Editor license found"** (exit 198; the Hub's sign-in had
+  lapsed). Instead all 40 scripts in `Assets/Game/Scripts` were compiled with the editor's own Roslyn
+  (`Editor/Data/DotNetSdkRoslyn/csc.dll` run by `Editor/Data/NetCoreRuntime/dotnet.exe`) against netstandard 2.1,
+  `Managed/UnityEngine/UnityEngine*.dll` and the package assemblies in `Library/ScriptAssemblies`, with
+  `ENABLE_INPUT_SYSTEM` defined: no errors.
+- After the user signed in to Unity Hub, the APK build ran: no compile errors or warnings from our scripts,
+  `[Flick City] APK built`, exit 0. `aapt2 dump badging`: `com.misha.flickcity` 0.17 / 17; `unzip -t` clean;
+  "SHOW FPS" is in the IL2CPP `global-metadata.dat`. The build made `FrameRate.cs.meta`.
+- If batch mode stops with "No valid Unity Editor license found" (exit 198), the Hub is signed out: the user signs
+  in to Unity Hub, then build again.
+
+### Not verified yet
+
+- Not seen on screen (IMGUI) or on a phone. The checklist's section 1 asks to check the line and the one-column
+  Settings page.
+
+## Version 0.17: the park editor
+
+APK `Builds/Skate v0.17.apk` (59.7 MB, built 2026-11-18; not committed, like 0.16). The user first asked to turn ReSkate
+(github.com/Dingo-Shenanigans/ReSkate) into an APK, then to take its "logic, graphics, tricks and input" into this
+game. Neither was possible or done: ReSkate is a GPL-3.0 Windows mod loader for EA's PC *skate.*. Its "skater",
+"physics" and "trick" files are memory addresses and byte patterns into EA's `Skate.exe`. The game's logic and art are
+EA's and aren't in the repo. **Nothing from it is in Flick City.** Of the features ReSkate adds that could be written
+fresh here, the user picked its idea of a park editor, and this is our own version of it.
+
+| What | Where | How |
+|---|---|---|
+| Pieces | `World/ParkKit.cs` (`PieceKind`, `ParkKit.Catalogue`, `ParkKit.Build`, `ParkPiece`) | 16 kinds, built from `Shapes` and the `CityBuilder` helpers (`Ledge`, `Bench`, `FlatRail`, `Handrail`, `Stairs`) at real sizes, base at y = 0, ramps rising toward local +Z. Quarter pipe and wedge meshes are cached per size (re-made if `UnloadUnusedAssets` took them). Copings, ledges, the funbox and manual pad edges and both stair sets' rail / hubba have `GrindRail`s. **Saved parks store the enum's numbers, so new kinds go on the end.** `ParkPiece` keeps its grind lines' ends in its own space and `SyncRails()` puts them back after it moves (`GrindRail` stores world points) |
+| Editor | `Game/ParkEditor.cs` | Menu → **PARK EDITOR** (the main menu is now always one column, `GameMenu.Columns`). `Game.OpenParkEditor` stops a challenge, hides the HUD (`MenuVisible`), sets `SkateCamera.editing` (it stops moving the camera; `PostFX` drops the fisheye) and pauses (`timeScale` 0). The editor orbits a cursor on the ground: pitch from the zoom (30° close to 68° far, plus a right-drag tilt), 55° FOV. Pointers: a press on a piece picks it and drags it on the plane of its base, through `Place`, which sets y from a ray down that skips the piece (it's put on layer 2, "Ignore Raycast", while it's moved) plus its `Lift`, so pieces sit on curbs, steps or other pieces. A press on the ground pans; a tap there deselects. Two fingers pinch, twist and pan. Buttons are hit-tested on the press (`HitUi`) and own that finger. `PlaceFree`: ADD and COPY try the cursor (or beside the original), then rings round it, until the piece's bounds clear every other piece's |
+| Undo and saving | `ParkEditor.PushUndo`, `Serialize`, `Restore`, `Save` | Every change pushes the whole park as JSON (60 deep) and writes PlayerPrefs `park0` / `park1` (one per map); `PlayerPrefs.Save()` on closing. `Restore` rebuilds every piece. `Game` calls `SetMap` at startup and in `LoadMap`. At most 150 pieces |
+| Closing | `Game.CloseParkEditor` | **SKATE** respawns the skater at the cursor's ground + 0.08 m facing the view's yaw, then `Resume()` and a "Your park" banner. **MENU** / Esc goes back to the game menu |
+| Input | `Input/RawInput.cs`, `Input/SkateControls.cs` | `Key2.Delete` / `Backspace`, `RawInput.Scroll` (notches); `SkateControls` gives the skater an empty frame while the editor is up |
+| Tools | `Editor/ParkShots.cs` (Flick City → Render Park Pieces), `Editor/ParkEditorTests.cs` (Flick City → Test Park Editor, `-executeMethod FlickCity.EditorTools.ParkEditorTests.RunBatch`) | ParkShots builds every piece on a floor, checks its grind line count and that the lines lie on it after a move and turn, and renders each. ParkEditorTests enters play mode and works the editor through its private methods (reflection): add, add beside, copy, turn (the grind line turns too), up / down and their limits, undo, delete, solid colliders, live grind lines, saving, SKATE, the other map's own park and coming back to this one, MENU. It saves and restores the prefs it touches. It ignores Unity's own `SUCCEEDED(hr)` asserts on entering play mode in batch mode (they have no script stack) |
+
+### Verification that was done
+
+- Compiles with no errors or warnings.
+- `ParkShots`: all 16 pieces built with the right number of grind lines, on the piece after a move and a 30° turn.
+  Looked at the renders of the stairs + rail, stairs + hubba, spine, funbox and big quarter. They read right (the
+  handrail follows the nosings, the hubba runs flat beside the platform and then down beside the set).
+- `ParkEditorTests` in batch play mode: **all checks pass, no errors logged**.
+- The APK build: no errors, `Builds/Skate v0.17.apk` 59.7 MB, 8.3 minutes.
+
+### Not verified yet
+
+- **Nothing has been seen or ridden in the game.** IMGUI isn't drawn in batch mode, so the editor's screen
+  (buttons, catalogue, cursor, gold frame round the picked piece, hint line) was laid out from the HUD's sizes but not
+  looked at. It wasn't tried on a phone at all: the gestures (pinch, twist, a press on a piece starting a drag), button
+  sizes under a thumb, frame rate with many pieces.
+- Riding the pieces: kicker and quarter launch heights, coping grinds (a `Ledge` grind line along each coping, which
+  the skater only locks onto with the stick pushed), the spine's transfer, the stairs' handrail and hubba (each is
+  two grind lines meeting at the kink), and wall rides on the wall piece.
+- Pieces dropped onto the city's own obstacles: they sit on whatever the ray down from their middle hits, so a big
+  piece half on a curb tilts nothing and can float or poke through at the edges.
+- The in-game help screen doesn't mention the park editor (only the menu item and the README do).
+
+## Version 0.16: Paris, Rio and Shanghai in World Spots
+
+APK `Builds/Skate v0.16.apk` (56.9 MB, built 2026-11-08). The user asked to copy Skate It's maps, spots and challenges into the game. That was declined (they're EA's level
+design and writing); instead, at the user's choice, World Spots got spots in three real cities Skate It also went to,
+built the way the other World Spots were: from memory of how the real places are laid out, not measured, nothing
+taken from the IPA.
+
+| What | Where | Notes |
+|---|---|---|
+| A wider map | `WorldSpots.Build` | 6 × 4 blocks: a new column west (x = -150) and east (x = 150). Walls at x = ±193, ground 390 m wide, the quay and its ledge across the full width. The new spots go **on the end** of the spot list, so saved spot numbers still mean the same spots |
+| Street markings for a wider grid | `CityBuilder.RoadMarkings(root, xFrom, xTo)` | The north-south streets run k = xFrom..xTo (Flick City still 0..4, unchanged output; World Spots -1..5). Extra manholes and drains for the new streets |
+| Paris | `Republique`, `Trocadero`, `PalaisDeTokyo` | République: the open square, the monument on a base three steps up all round, the water mirror, long low benches, plane trees, the café pavilion. Trocadéro: the raised esplanade (ramp up from the south), gilded statues on plinths, wide steps down to the fountain basin, the two wings. Palais de Tokyo: two terraces with stairs and edge ledges, a hubba beside the top stairs, the basin, colonnades along the wings, a ramp up the west side |
+| Rio | `PracaXV`, `PracaMaua`, `Copacabana` | Praça XV: the white palace, the fountain pavilion, a three-stair terrace, benches, palms. Praça Mauá: two reflecting pools with grindable rims, the museum under a roof of white fins, the art museum's wavy canopy. Copacabana: the black and white wave mosaic (one batched mesh of ~860 short pieces), the bike path, the beach wall (grindable, 46 m), sand, kiosks, a lifeguard post |
+| Shanghai | `TheBund`, `Lujiazui`, `FarBank` | The Bund: the promenade 2.2 m up with a grindable river wall, two stair sets with handrails, a ramp, the customs house and clock tower. Lujiazui: a ring footbridge 5 m up (`Shapes.RingMesh`, a new curved deck / wall mesh with a mesh collider), glass walls both sides, four stair sets toward the corners, towers. You start up on the ring (there's no way up but the stairs' other end). The far bank across the water: a TV tower of pink balls on a column and legs, and glass towers |
+| New surfaces | `Palette` | `ParisStone` (limestone blocks, Bricks106A; buildings in it get the windowed stone style), `MosaicWhite` / `MosaicBlack` (small paving), `Sand`; plain `Bronze`, `KioskGreen`, `BikeRed`, `PearlPink` |
+| 17 spot goals | in each spot | Grind a République bench 6 m, kickflip off the monument's steps, manual 8 m; ollie the Trocadéro steps, a 5,000 combo on the esplanade; kickflip the Tokyo stairs, grind the Tokyo hubba; kickflip the Praça XV three, grind a bench 4 m; grind a pool rim 6 m, manual 10 m between the pools; grind the beach wall 8 m, cruise at 22 km/h; ollie the Bund steps, grind the river wall 8 m; ollie a ring stair set, a 4,000 combo on the ring. 57 goals in all |
+| Spot list | `GameMenu.RowHeight` | Rows shrink to fit 24 spots in two columns on a short safe area |
+| Spot pictures | `Editor/SpotShots.cs` (Flick City → Render World Spots, or `-executeMethod FlickCity.EditorTools.SpotShots.RunBatch`) | Builds World Spots in an empty scene and renders each spot's block from above and the view from its start to PNGs (`FLICK_SHOTS_OUT` folder, `FLICK_SHOTS_ONLY` = words to filter by). The first frame rendered comes out with wrong colours, so it renders one and throws it away |
+
+### Accuracy pass from real-world sources
+
+The user then asked for the maps "as is" from Skate It (again declined: copying or tracing EA's levels, even of real
+places, copies their level design) and chose having the real places built as accurately as public sources allow.
+Searched (skate media, Wikipedia, architects' project pages), then changed:
+
+| Spot | What the sources say | Change |
+|---|---|---|
+| Hubba Hideout | Two oversized sets of six stairs, tall concrete ledges (hubbas) on both sides; demolished 2011 | Was one set: now two 4 m wide sets of six (0.17 m rise), four concrete hubbas |
+| Wallenberg 4 | Four tiers of pavement and curbing, about 1.34 m high and 5.03 m long (Wikipedia; other sources say 6 ft / 22 ft 6 in), beside a stairway and a parking area | Was 2 m over 4 m: now 1.34 m over 5.03 m, a stairway with a handrail beside it, a parking lot below. Goal's drop 1 m |
+| MACBA | A long granite ledge, a five stair, "the big 3" (once "the big 4"), slanted surfaces, flat ground | Ledges in granite; the terrace now has a five stair (east) and the big three (south); two granite banks. Goals "Kickflip the MACBA 5", "Ollie the big three" (the old "three" goal is gone) |
+| Southbank | Under the Queen Elizabeth Hall; mushroom-shaped concrete columns; the Little Banks, the wooden ledge, large flat ground | Columns get flared heads; a row of four little banks replaces the ridge; the ledge is wood; one of the three big back-wall banks removed for flat |
+| République | About 280 × 120 m, plane trees, 24 wooden benches, 19 candelabra lamps, a 162 m² café pavilion, water features | Benches wood, four lamps, a bigger café (still squeezed onto a block) |
+| Palais de Tokyo ("Le Dôme") | The esplanade between the Palais de Tokyo and the Musée d'Art Moderne: a sixteen stair with hubbas, a double set of three (three, flat, three), ledges, manual pads, a big flat area, Bourdelle's statue | Rebuilt: upper esplanade 2.6 m up, the sixteen (0.1625 m rise) with a hubba each side, a side terrace with the double set of three, two manual pads, the statue on a plinth. Goals "Ollie the Dôme sixteen", "Grind a Dôme hubba", "Kickflip the double set". With MACBA's extra goal, 59 goals in all |
+| Lujiazui ring | About 5.5 m above the road; wide enough for about fifteen people abreast; diameter not found | 5.5 m up, deck 5.5 m wide, 20-riser stairs |
+| The Bund | Promenade about 3 m above street level on the flood embankment | 3 m up, stairs 15 risers |
+| Praça Mauá | 25,000 m²; the museum surrounded by reflecting pools and gardens; a bike path | Pools along the museum's front and both ends, a bike path |
+
+EMB, Pier 7, Trocadéro, Praça XV and Copacabana were left as they were: the sources found added nothing that
+changes them (EMB's stairs and the "Gonz gap" weren't described anywhere found; Trocadéro and the others matched).
+Nothing was measured on site: where sources disagree, the Wikipedia figure was used.
+
+### Verification that was done
+
+- The accuracy pass compiles, and the nine changed spots were rendered and looked at (Hubba's two sets and four
+  hubbas, Wallenberg's tiers and stairway, MACBA's five and big three, Southbank's mushroom columns and wooden ledge,
+  the Dôme's sixteen and double set, the wider ring).
+- Compiles. All eight new spots were rendered with `SpotShots` and looked at: overviews and start views. Two fixes came
+  from that: the Palais de Tokyo terraces were in the building stone (they read as one rough block; now marble and pale
+  granite with darker stairs), and Praça XV's low terrace didn't show against the same-colour paving (now darker).
+
+### Not verified yet
+
+- Not skated: whether each goal's boxes catch the trick (they were placed from the layout, the way the others were),
+  the ring's ride (a 13 m radius with glass walls both sides), and the beach wall and river wall grinds.
+- The far bank's TV tower can be seen from the Rio spots too (the map mixes cities, as before).
 
 ## Version 0.15: Skate It's whole trick list
 

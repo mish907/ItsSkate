@@ -20,7 +20,7 @@ namespace FlickCity
         W, A, S, D, Up, Down, Left, Right, Space, LeftShift, LeftCtrl,
         Q, E, F, Z, X, R, C, T, H, F1, Escape, J, L, K, I, U, O, N, M,
         B, G, P, V, Y, F2, Tab, Enter, LeftAlt,
-        Digit1, Digit2,
+        Digit1, Digit2, Delete, Backspace,
     }
 
     /// <summary>
@@ -45,6 +45,9 @@ namespace FlickCity
             var m = Mouse.current;
             return m != null && Button(m, button).wasPressedThisFrame;
         }
+
+        /// <summary>The mouse wheel this frame: positive rolled away from you (up), in notches.</summary>
+        public static float Scroll => Mouse.current != null ? Mouse.current.scroll.ReadValue().y / 120f : 0f;
 
         static ButtonControl Button(Mouse m, int b) => b == 0 ? m.leftButton : b == 1 ? m.rightButton : m.middleButton;
 
@@ -177,6 +180,8 @@ namespace FlickCity
                 case Key2.LeftAlt: return Key.LeftAlt;
                 case Key2.Digit1: return Key.Digit1;
                 case Key2.Digit2: return Key.Digit2;
+                case Key2.Delete: return Key.Delete;
+                case Key2.Backspace: return Key.Backspace;
                 default: return Key.M;
             }
         }
@@ -186,6 +191,7 @@ namespace FlickCity
         public static Vector2 MousePosition => Input.mousePosition;
         public static bool MouseHeld(int button) => Input.GetMouseButton(button);
         public static bool MouseDown(int button) => Input.GetMouseButtonDown(button);
+        public static float Scroll => Input.mouseScrollDelta.y;
         public static bool Held(Key2 k) => Input.GetKey(Map(k));
         public static bool Pressed(Key2 k) => Input.GetKeyDown(Map(k));
 
@@ -276,6 +282,8 @@ namespace FlickCity
                 case Key2.LeftAlt: return KeyCode.LeftAlt;
                 case Key2.Digit1: return KeyCode.Alpha1;
                 case Key2.Digit2: return KeyCode.Alpha2;
+                case Key2.Delete: return KeyCode.Delete;
+                case Key2.Backspace: return KeyCode.Backspace;
                 default: return KeyCode.M;
             }
         }

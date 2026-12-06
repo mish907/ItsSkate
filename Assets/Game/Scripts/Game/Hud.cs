@@ -136,6 +136,7 @@ namespace FlickCity
 
         void Update()
         {
+            FrameRate.Tick();
             float dt = Time.unscaledDeltaTime;
             flashTimer -= dt;
             endTimer -= dt;
@@ -226,7 +227,8 @@ namespace FlickCity
             if (HelpVisible) DrawHelp(safe, u);
         }
 
-        // Top left: the score, and the speed under it.
+        // Top left: the score, the speed under it, and the frame rate under that when Settings → Show FPS is on
+        // (it ends just above where the spot banner starts).
         void DrawCorner(Rect safe, float u)
         {
             float x = safe.x + u * 0.6f, y = safe.y + u * 0.35f;
@@ -237,6 +239,7 @@ namespace FlickCity
                              (skater.IsFakie ? "  ·  FAKIE" : "");
                 Ui.Text(new Rect(x, y + u * 1.05f, u * 12f, u * 0.7f), spd, label, new Color(1f, 1f, 1f, 0.7f), 0.75f);
             }
+            FrameRate.Draw(new Rect(x, y + u * 1.65f, u * 12f, u * 0.55f), label, 0.65f);
         }
 
         // The spot's name slides in from the left under an accent bar, holds, then fades.

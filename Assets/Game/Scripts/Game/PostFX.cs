@@ -98,7 +98,8 @@ namespace FlickCity
         {
             // the Skater screen and the menu: a portrait of the rider
             bool showroom = follow != null && (follow.showroom || follow.attract) && follow.target != null && follow.target.Rig != null;
-            lens.active = follow != null && follow.lowMode && !showroom && fisheye != 0f;
+            // (no fisheye over the park editor's view)
+            lens.active = follow != null && follow.lowMode && !showroom && !follow.editing && fisheye != 0f;
             if (!showroom)
             {
                 dof.mode.Override(DepthOfFieldMode.Off);

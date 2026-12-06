@@ -1,0 +1,219 @@
+# Phone playtest checklist
+
+Versions 0.6 to 0.17 have never been played on a phone. This list collects every "Not verified yet" item from
+`handoff.md` into one session, in the order you'd play. Tick what works. Under anything that doesn't, write a line
+about what happened.
+
+Phone: ______________________  Android version: ______  Date: __________
+
+## Before you start
+
+- Install `Builds/Skate v0.17.apk` (59.7 MB, the one built on 2026-12-06: it has **Show FPS**; the 18 November one
+  didn't). Copy it to the phone and open it, or plug in with USB debugging on:
+
+  ```powershell
+  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.17.apk"
+  ```
+
+- Turn on Android's screen recorder (in quick settings) when something looks wrong. A 10-second clip shows more than
+  a description.
+- Turn on **Menu → Settings → Show FPS**. The top-left corner then shows something like `58 FPS · WORST 41`
+  under the speed: the frames per second over the last half second, and the slowest single frame in that time (a
+  hitch shows there even when the average is fine). White is smooth (50 or more), gold is dropping (30 to 49), red
+  is slow (under 30). The game is capped at 60, so 60 is the best it shows. The park editor shows it too.
+- For a trick that won't come out, write down how you moved your thumb (where it started, which way it went, fast or
+  slow). That goes into the trick tests (`FlickStickTests`) before anything is tuned.
+
+## If you only have 15 minutes
+
+These are the ones that could make the game unplayable. Check them first.
+
+- [ ] Tilting the phone right steers right (if it's backwards: the sign in `SkateControls.ReadTilt`)
+- [ ] Tipping the top edge away from you crouches, toward you brakes (if backwards: the sign in `SkateControls.PitchOf`)
+- [ ] The game runs smoothly on High graphics in Flick City: ______ FPS, worst ______
+- [ ] The trick board (bottom right) is a good size and in a good place for your thumb
+- [ ] A swipe up from the tail is an ollie, even when your thumb drifts a little sideways
+- [ ] An angled flick past the nose's right corner is a kickflip, past the left corner a heelflip
+- [ ] A push doesn't feel laggy (the foot has to reach the ground first, 0.16 s; to change: `SkaterRig.PushReach`)
+- [ ] The menu and HUD text is readable
+- [ ] Startup doesn't feel too long. Time it: ______ s
+
+## 1. Starting up and the menu
+
+- [ ] Startup time (from tapping the icon to the title screen): ______ s
+- [ ] Tapping menu items works first time, nothing hard to hit
+- [ ] Text is sharp, not blurry or squashed (the HUD squeezes letters sideways)
+- [ ] Settings fits on one screen with the new SHOW FPS row, and the FPS line under the speed is readable and
+      doesn't run into a spot's name when it slides in
+- [ ] The How to play screen is readable on your screen
+- [ ] Trick list: the pictures and the short text on the SHOVE-IT + FLIP tab are readable
+- [ ] Skater screen: everything fits on screen, the arrows are easy to tap
+- [ ] Skater screen: changing an option doesn't freeze the game for long
+- [ ] On a long, thin screen (20:9 and similar), the edges of the view don't look too stretched
+- [ ] Menu → Map: switching between Flick City and World Spots takes ______ s
+- [ ] Leave the app mid-ride (home button), come back. What happens? ______________________
+
+## 2. Speed and heat
+
+Write the FPS, and the worst, from the corner of the screen.
+
+- [ ] Flick City on High graphics: ______ FPS, worst ______
+- [ ] World Spots on High graphics: ______ FPS, worst ______
+- [ ] Looking down a long street with lots of trees and buildings: ______ FPS, worst ______
+- [ ] Settings → Graphics → Low: ______ FPS, worst ______. The fisheye is still there
+- [ ] After 10 minutes: is the phone hot? FPS now: ______
+- [ ] Skating as a real person vs your own built skater (Skater → Rider): ______ vs ______ FPS
+- [ ] The worst number drops a lot at certain moments (a landing, a new spot coming into view)? When: ______
+
+If High is slow, the first things to try are SSAO off or `renderScale` 0.8 in `Game.ApplyGraphics`.
+
+## 3. Steering and riding (Tilt + board, the default)
+
+- [ ] Settings → Center tilt: after it, holding the phone the way you held it rolls straight
+- [ ] Settings → Tilt steering: low, medium, high. Which feels best? ______
+- [ ] Tilt forward / back: the 12° before it does anything and full at 30° feel right
+- [ ] Turning at walking pace pivots the board round, at speed it carves wider
+- [ ] Carving hard into an ollie doesn't spin you by accident
+- [ ] A small steer in the air doesn't spin you, a big one does
+- [ ] Tapping push quickly several times: no taps ignored
+- [ ] Holding the left side up keeps pushing, down brakes, down at speed powerslides
+- [ ] Pushing while rolling backwards (fakie) works and looks right
+- [ ] Pumping: hold push (or tip forward) through the curve of a ramp. You gain speed
+- [ ] The vert ramp in the skatepark: you can get to the top by pumping
+- [ ] Landings: a little crooked straightens out, more crooked is a wobble, only very sideways is a slam
+- [ ] The camera follows you up on a jump and dips a little when you land
+
+## 4. Tricks on the trick board
+
+- [ ] Ollie from the tail, also when your thumb rests on the tail first
+- [ ] Kickflip and heelflip
+- [ ] BS and FS shove-it (round the right / left edge)
+- [ ] 360 flip (left edge, round the tail, out past the nose's right corner)
+- [ ] Varial flips and hardflip
+- [ ] Nollie anything (start on the nose)
+- [ ] Manual: tap the tail, then hold it. The timing (hold within 0.4 s) feels natural
+- [ ] Nose manual the same way on the nose
+- [ ] A trick out of a manual (swipe from where your thumb is)
+- [ ] Landing with your thumb on the tail goes into a manual
+- [ ] Grabs: hold an edge, the tail or the nose in the air
+- [ ] Tweaked grabs: hold a grab, then slide toward the nose, the tail or across
+- [ ] Late tricks: tap the board in the air after the trick
+- [ ] Late backfoot kickflip / heelflip: a quick flick to the tail's corners in the air
+- [ ] The Switch button (beside the board's nose) doesn't get hit when you start a 360 flip from the edge
+- [ ] Spins with a flip get the right name (BS Flip, FS Heelflip, Bigspin)
+- [ ] Rolling backwards, a flip with a spin is a Half-Cab / Cab
+- [ ] Settings → Trick mode: low and high. Is slowing down helpful or annoying? ______
+- [ ] MARK and BACK (top row) don't crowd the other buttons
+- [ ] Try Settings → Controls → Thumb + board for a few minutes. Better or worse than tilt? ______
+
+## 5. Grinds, slides and wall rides
+
+- [ ] Pressing the board in the air at a rail feels natural (you have 0.2 s of grace after letting go)
+- [ ] No press: you land on top of a ledge, and on a rail you hang up on it
+- [ ] Middle of the board = 50-50; tail corner on the rail's side = 5-0; nose corner = nosegrind
+- [ ] Feeble, crooked, smith, overcrook, willy
+- [ ] Board sideways: boardslide, lipslide, tailslide, noseslide, bluntslide
+- [ ] Changing grind mid-rail by holding a different part
+- [ ] Press the same way again mid-grind: smith becomes salad, willy becomes overwilly
+- [ ] Handrails down stairs (the plaza's 7-stair)
+- [ ] Jumping off a grind without pressing: you come down beside the rail, not back on it
+- [ ] Near a rail or wall, late tricks and grabs don't fire. Does that get in the way? ______
+- [ ] Wall ride on a building wall
+- [ ] Wall ride on a parked car, a skatepark wall, a short or curved wall
+- [ ] Wall ride riding switch and rolling fakie
+- [ ] Spinning into a wall ride
+- [ ] A trick to pop off the wall
+
+## 6. Big air
+
+Use a quarter pipe, the vert ramp or a drop.
+
+- [ ] Frontflip: thumb up on the left side or tip the phone forward, in the air
+- [ ] Backflip: thumb down or tip it back
+- [ ] Holding it longer: double, triple
+- [ ] Landing anything but right way up slams you
+- [ ] A flat ollie can't do a body flip by accident
+- [ ] Quarter pipes: you launch, turn round and land back down the ramp
+
+## 7. How the skater looks
+
+Watch the rider while you skate. Write down anything that looks broken (arms through the body, a foot in the wrong
+place, a pose that pops).
+
+- [ ] The tweaked grabs, above all coffin (laid back), christ air, rocket air, no-foot air (to fix: `SkaterRig.GrabPoseOf`)
+- [ ] Body flips
+- [ ] Manual and nose manual look different from behind
+- [ ] Arms in grinds, grabs and powerslides
+- [ ] Turning from fakie to switch: do the feet jump on the board?
+- [ ] Pushing several times in a row, and the crouch before an ollie
+- [ ] A real person's arms don't stretch to reach where the hands should be
+- [ ] Your own built skater's hands (Skater → Rider → Build your own)
+- [ ] Goofy (Skater → Rider → Stance): posture looks right
+- [ ] Goofy: trick names and grind names (FS / BS) come out right while skating
+
+## 8. Spots and goals
+
+Menu → Challenges → Spot goals → a spot → Skate here.
+
+- [ ] Each kind of goal ticks when you do it: a trick, a gap, a grind, a manual, an air, a combo, a speed. If one
+      doesn't, write the spot and the goal: ______________________
+- [ ] The big gaps and stairs can be cleared with a normal run-up: Carlsbad gap, Hollywood High 16, El Toro 20,
+      Le Dôme's sixteen. Which can't? ______
+- [ ] Lujiazui ring bridge: riding round it, and the stairs down
+- [ ] Copacabana beach wall and the Bund's river wall: grinds
+- [ ] Parked cars along the curbs don't block lines that should be clear
+
+## 9. Challenges
+
+- [ ] S.K.A.T.E. against the computer on Easy, Medium and Hard. Does each feel fair?
+- [ ] The computer copies a set with a 180 spin
+- [ ] The computer copies a late trick, a grab and a nose manual
+- [ ] 1-Up against the computer
+- [ ] Score attack: your score in two minutes ______ (the computer's targets are 12k / 30k / 60k, guessed)
+- [ ] 2 players: S.K.A.T.E., 1-Up and score attack. The "pass the phone" screen works with a tap
+- [ ] The panel at the top is readable
+
+## 10. Park editor
+
+Menu → Park editor.
+
+- [ ] The screen looks right: buttons, the piece list, the gold cursor, the gold frame round a picked piece
+- [ ] Drag the ground to move, pinch to zoom, twist two fingers to turn
+- [ ] Pressing a piece and dragging moves it
+- [ ] The buttons are easy to hit with a thumb
+- [ ] Ride each piece: kicker and big kicker, quarter and big quarter launch to a good height
+- [ ] Coping grinds on the quarters (press the board, like any grind)
+- [ ] Spine: transfer over it
+- [ ] Stairs: the handrail and the hubba grind all the way down
+- [ ] The wall piece: wall rides
+- [ ] Drop a big piece half on a curb: does it float or poke through?
+- [ ] 100 or more pieces: ______ FPS in the editor, ______ FPS skating the park
+- [ ] Leave the editor (SKATE), close the app fully, open it again: your park is still there
+
+## 11. The trick stick scheme
+
+Settings → Controls → Trick stick.
+
+- [ ] The stick feels right: pull back, then flick
+- [ ] 360 flips and varials
+- [ ] A flick that curves a little is still a flick
+- [ ] Drag hard left / right on the steering pad in the air to spin. The spin starts at the right point
+- [ ] Grinds and grabs by direction aren't too fiddly
+- [ ] The Switch button above the stick is easy to tap
+
+## 12. With a game controller (if you have one)
+
+- [ ] After a flick the right stick springs back. That shouldn't start another trick or a late flick
+- [ ] Pushing the stick up: the feet don't jump to the nollie spots
+- [ ] A shove-it swing that springs back before reaching the side: does it do nothing? (expected)
+- [ ] A controller for player 2 in a 2-player challenge
+
+## Already known (no need to report)
+
+- The help screen doesn't mention the park editor yet.
+- Trick mode's slow motion also slows a challenge's clock.
+- Shanghai's TV tower can be seen from the Rio spots (the map mixes cities).
+- A 360 spin can't be done in a flat ollie's air.
+
+## Notes
+

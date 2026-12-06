@@ -27,6 +27,9 @@ namespace FlickCity
         public bool attract;
         float attractAngle = 35f;
 
+        /// <summary>The park editor is up and moves the camera itself.</summary>
+        public bool editing;
+
         [Header("Customising")]
         public bool showroom;
         public int showFocus;          // a SkaterRig.FocusPoint
@@ -60,6 +63,11 @@ namespace FlickCity
         void LateUpdate()
         {
             if (target == null) return;
+            if (editing)
+            {
+                snapped = false;
+                return;
+            }
             if (showroom && target.Rig != null)
             {
                 Showroom();

@@ -43,6 +43,15 @@ namespace FlickCity
         public static readonly Color JerusalemStone = new Color(0.83f, 0.75f, 0.61f);
         public static readonly Color MuseumWhite = new Color(0.84f, 0.84f, 0.82f);
         public static readonly Color PalmLeaves = new Color(0.30f, 0.46f, 0.20f);
+        public static readonly Color ParisStone = new Color(0.85f, 0.79f, 0.67f);    // Paris's pale limestone
+        public static readonly Color MosaicWhite = new Color(0.86f, 0.85f, 0.81f);   // Rio's Portuguese stone mosaic
+        public static readonly Color MosaicBlack = new Color(0.13f, 0.13f, 0.14f);
+        public static readonly Color Sand = new Color(0.84f, 0.76f, 0.58f);
+        // plain: bronze statues, beach kiosks, the bike path, the TV tower's balls
+        public static readonly Color Bronze = new Color(0.30f, 0.25f, 0.17f);
+        public static readonly Color KioskGreen = new Color(0.16f, 0.42f, 0.30f);
+        public static readonly Color BikeRed = new Color(0.62f, 0.22f, 0.18f);
+        public static readonly Color PearlPink = new Color(0.78f, 0.36f, 0.48f);
         // street details (plain: paint, plastic, glass)
         public static readonly Color Glass = new Color(0.10f, 0.13f, 0.16f);
         public static readonly Color Frame = new Color(0.16f, 0.17f, 0.18f);
@@ -201,6 +210,11 @@ namespace FlickCity
             Define(Marble, "Marble021", 2f, 1f, 0.6f, 0.6f, 1f, 0.08f, 0.5f);
             Define(JerusalemStone, "Bricks106A", 2.4f, 0.35f, 1f, 1f, 1f, 0.1f, 0.4f, 0.3f);
             Define(MuseumWhite, "Plaster001", 2f, 0.8f, 0.8f, 0.6f, 1f, 0.06f, 0f, 0.3f);
+            // big dressed limestone blocks; the mosaic's small stones (a fine paving photo, small); fine beach sand
+            Define(ParisStone, "Bricks106A", 3.2f, 0.55f, 1f, 0.8f, 1f, 0.1f, 0.4f, 0.3f);
+            Define(MosaicWhite, "PavingStones136", 0.9f, 0.85f, 0.9f, 1f, 1f, 0.12f, 0.6f);
+            Define(MosaicBlack, "PavingStones136", 0.9f, 0.85f, 0.9f, 1f, 1f, 0.05f, 0.6f);
+            Define(Sand, "Concrete034", 1.1f, 0.9f, 0.5f, 1.4f, 1f, 0.2f, 1f);
             foreach (Color c in Buildings) Define(c, "Plaster001", 2f, 1f, 0.8f, 0.8f, 1f, 0.15f, 0f, 0.5f);
             foreach (Color c in Houses) Define(c, "Plaster001", 2f, 1f, 0.8f, 0.8f, 1f, 0.12f, 0f, 0.4f);
         }

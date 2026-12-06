@@ -21,7 +21,7 @@ namespace FlickCity
             Palette.FacadeKind kind = Palette.FacadeKind.BrickGrid;
             Color wall = color;
             if (color == Palette.WarehouseWall) style = Style.Warehouse;
-            else if (color == Palette.JerusalemStone || color == Palette.MuseumWhite) style = Style.Windows;
+            else if (color == Palette.JerusalemStone || color == Palette.MuseumWhite || color == Palette.ParisStone) style = Style.Windows;
             else if (color == Palette.Brick)
             {
                 style = Style.Facade;

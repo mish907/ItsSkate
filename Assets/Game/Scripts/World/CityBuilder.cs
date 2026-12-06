@@ -111,31 +111,47 @@ namespace FlickCity
             Shapes.Box(root, "Ground", new Vector3(0f, -0.5f, 20f), new Vector3(420f, 1f, 460f), Palette.Asphalt, 0f, true, 0.05f);
         }
 
-        static bool NearCrossing(float v)
+        static bool NearCrossing(float v) => NearLine(v, 0, 4);
+
+        // near one of the streets at -120 + 60k, k = from..to
+        static bool NearLine(float v, int from, int to)
         {
-            for (int k = 0; k < 5; k++)
+            for (int k = from; k <= to; k++)
                 if (Mathf.Abs(v - (-120f + Pitch * k)) < 7.5f) return true;
             return false;
         }
 
-        internal static void RoadMarkings(Transform root)
+        /// <summary>
+        /// Centre lines, crossings, manholes and drains. The east-west streets are at z = -120 + 60k (k 0..4); the
+        /// north-south ones at x = -120 + 60k for k = <paramref name="xFrom"/>..<paramref name="xTo"/> (Flick City
+        /// 0..4; World Spots, a column of blocks wider on each side, -1..5).
+        /// </summary>
+        internal static void RoadMarkings(Transform root, int xFrom = 0, int xTo = 4)
         {
             var t = new GameObject("Road markings").transform;
             t.SetParent(root, false);
-            for (int k = 0; k < 5; k++)
+            float x0 = -120f + Pitch * xFrom, x1 = -120f + Pitch * xTo;
+            for (int k = Mathf.Min(0, xFrom); k <= Mathf.Max(4, xTo); k++)
             {
                 float c = -120f + Pitch * k;
-                for (float s = -126f; s < 126f; s += 6f)
-                {
-                    float mid = s + 1.5f;
-                    if (NearCrossing(mid)) continue;
-                    Shapes.Paint(t, "Dash", new Vector3(c, 0.003f, mid), 0.15f, 3f, Palette.YellowLine);
-                    Shapes.Paint(t, "Dash", new Vector3(mid, 0.003f, c), 3f, 0.15f, Palette.YellowLine);
-                }
+                if (k >= xFrom && k <= xTo)
+                    for (float s = -126f; s < 126f; s += 6f)
+                    {
+                        float mid = s + 1.5f;
+                        if (NearCrossing(mid)) continue;
+                        Shapes.Paint(t, "Dash", new Vector3(c, 0.003f, mid), 0.15f, 3f, Palette.YellowLine);
+                    }
+                if (k >= 0 && k <= 4)
+                    for (float s = x0 - 6f; s < x1 + 6f; s += 6f)
+                    {
+                        float mid = s + 1.5f;
+                        if (NearLine(mid, xFrom, xTo)) continue;
+                        Shapes.Paint(t, "Dash", new Vector3(mid, 0.003f, c), 3f, 0.15f, Palette.YellowLine);
+                    }
             }
 
             // zebra crossings on every side of every junction, and the stop lines before them
-            for (int i = 0; i < 5; i++)
+            for (int i = xFrom; i <= xTo; i++)
                 for (int j = 0; j < 5; j++)
                 {
                     float cx = -120f + Pitch * i, cz = -120f + Pitch * j;
@@ -174,6 +190,25 @@ namespace FlickCity
                         Props.Drain(d, new Vector3(m - 15f, 0f, c + side * 5.75f), 0f);
                     }
                 }
+            }
+            // a wider map's extra north-south streets, and the drains along the east-west ones beside its extra blocks
+            for (int k = xFrom; k <= xTo; k++)
+            {
+                if (k >= 0 && k <= 4) continue;
+                float c = -120f + Pitch * k;
+                for (float s = -110f; s < 110f; s += 22f + (float)r.NextDouble() * 14f)
+                    if (!NearCrossing(s)) Props.Manhole(d, new Vector3(c + (r.NextDouble() < 0.5 ? -3f : 3f), 0f, s));
+                for (int j = 0; j < 4; j++)
+                    for (int side = -1; side <= 1; side += 2)
+                        Props.Drain(d, new Vector3(c + side * 5.75f, 0f, -90f + Pitch * j + 15f), 90f);
+            }
+            for (int col = xFrom; col < xTo; col++)
+            {
+                if (col >= 0 && col <= 3) continue;
+                float m = -90f + Pitch * col;
+                for (int k = 0; k < 5; k++)
+                    for (int side = -1; side <= 1; side += 2)
+                        Props.Drain(d, new Vector3(m - 15f, 0f, -120f + Pitch * k + side * 5.75f), 0f);
             }
             d.Flush(t, "Road details", false);
         }

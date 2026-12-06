@@ -92,6 +92,7 @@ namespace FlickCity
                         }
                     });
                     Add("SPOTS", Short(game.Spots[game.SpotIndex].Name), d => { if (d == 0) Go(Page.Spots); });
+                    Add("PARK EDITOR", game.ParkPieces > 0 ? game.ParkPieces + " PIECES" : null, d => { if (d == 0) game.OpenParkEditor(); });
                     Add("TRICK LIST", null, d => { if (d == 0) Go(Page.Tricks); });
                     Add("SKATER", null, d => { if (d == 0) game.OpenSkaterFromMenu(); });
                     Add("SETTINGS", null, d => { if (d == 0) Go(Page.Settings); });
@@ -224,6 +225,8 @@ namespace FlickCity
                             Build();
                         });
                     }
+                    // a frame-rate readout under the speed, for playtesting (FrameRate)
+                    Add("SHOW FPS", FrameRate.Shown ? "ON" : "OFF", d => { FrameRate.Shown = !FrameRate.Shown; Build(); });
                     Add("BACK", null, d => { if (d == 0) Go(Page.Main); });
                     break;
             }
@@ -327,9 +330,11 @@ namespace FlickCity
 
         // ------------------------------------------------------------------ drawing
 
-        int Columns => page != Page.Tricks && items.Count > 9 ? 2 : 1;
+        // Settings stays one column like the main menu (it has 10 rows with tilt steering); long lists split in two
+        int Columns => page != Page.Tricks && page != Page.Main && page != Page.Settings && items.Count > 9 ? 2 : 1;
         int PerColumn => Mathf.CeilToInt(items.Count / (float)Columns);
-        float RowHeight => Ui.Unit * (Columns > 1 ? 1.05f : 1.3f);
+        // (a long list, like World Spots' 24 spots, squeezes its rows to fit under the title)
+        float RowHeight => Mathf.Min(Ui.Unit * (Columns > 1 ? 1.05f : 1.3f), (Ui.SafeRect().height - Ui.Unit * 5.2f) / Mathf.Max(1, PerColumn));
 
         Rect Panel()
         {
