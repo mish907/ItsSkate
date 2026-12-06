@@ -1,9 +1,10 @@
 # Flick City handoff
 
-Written 2026-10-29, updated 2026-12-06. Everything is on the branch
-`realism-update` (made from `main` at `c28dff5`), not merged into
-`main` yet. Backed up since 2026-12-06 to the **private** GitHub repo `mish907/ItsSkate` (remote `origin`,
-https://github.com/mish907/ItsSkate; both `main` and `realism-update` pushed, published from GitHub Desktop). The commits on it, oldest first: "Switch to URP and make the
+Written 2026-10-29, updated 2026-12-06. Everything was done on the branch
+`realism-update` (made from `main` at `c28dff5`) and was **merged into `main` on 2026-12-06** (a
+fast-forward, no merge commit), so `main` now has all of it and is the branch to work on. Backed up since 2026-12-06 to the
+**private** GitHub repo `mish907/ItsSkate` (remote `origin`, https://github.com/mish907/ItsSkate; both `main` and
+`realism-update` pushed, published from GitHub Desktop). The commits, oldest first: "Switch to URP and make the
 skater look and ride more realistically", "Give the game a Skate 3 style look"
 (`565b0e6`), **version 0.6** (`315b210`: real people, the World Spots map and
 the menu), **version 0.7** (`66920ec`: a forgiving trick stick, the fakie
