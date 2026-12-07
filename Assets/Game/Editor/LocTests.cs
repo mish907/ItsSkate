@@ -226,6 +226,7 @@ namespace FlickCity.EditorTools
             foreach (string s in Game.MapNames) Add(s);
             foreach (string s in Challenges.Opponents) Add(s);
             foreach (string s in Challenges.ModeNames) Add(s);
+            foreach (string s in Tutorial.Texts()) Add(s);
             foreach (string s in (string[])typeof(Challenges).GetField("RivalNames", Any).GetValue(null)) Add(s);
             foreach (string s in (string[])typeof(GameMenu).GetField("PageNames", Any).GetValue(null)) Add(s);
             foreach (string s in (string[])typeof(CustomizeMenu).GetField("TabNames", Any).GetValue(null)) Add(s);

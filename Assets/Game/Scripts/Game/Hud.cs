@@ -12,7 +12,7 @@ namespace FlickCity
     /// </summary>
     public class Hud : MonoBehaviour
     {
-        public enum Button { None, Reset, Camera, Spot, Help, Graphics, Customize, Menu, Switch, MarkSet, MarkGo }
+        public enum Button { None, Reset, Camera, Spot, Help, Graphics, Customize, Menu, Switch, MarkSet, MarkGo, LessonA, LessonB }
 
         public bool HelpVisible { get; set; }
         /// <summary>The customise screen is up: it draws itself and the HUD stays out of the way.</summary>
@@ -23,9 +23,19 @@ namespace FlickCity
         Skater skater;
         ScoreKeeper score;
         SkateControls controls;
-        readonly Rect[] rects = new Rect[11];
+        readonly Rect[] rects = new Rect[13];
         /// <summary>A session marker is down (Game): the BACK button shows.</summary>
         public bool HasMarker { get; set; }
+        /// <summary>
+        /// Learn to skate is on (<see cref="Tutorial"/>): no session marker buttons or spot banner. LessonButtons says
+        /// which of its buttons show, top left under the score: 0 none, 1 TRY IT (while the coach shows the move),
+        /// 2 WATCH AGAIN and SKIP (your go).
+        /// </summary>
+        public bool Lessons { get; set; }
+        public int LessonButtons { get; set; }
+        /// <summary>Where the buttons along the top right start (GUI x), so the lesson panel can keep clear of them.</summary>
+        public float TopButtonsX { get { Layout(); return topButtonsX; } }
+        float topButtonsX;
         string flashBig = "", flashSmall = "";
         Color flashColor = Color.white;
         float flashTimer;
@@ -103,9 +113,18 @@ namespace FlickCity
             Place(Button.Reset, ref x, y, u * 2.5f, h, gap);
             Place(Button.Camera, ref x, y, u * 2.1f, h, gap);
             // the session marker: drop one where you are, and go back to it (only once there is one)
-            Place(Button.MarkSet, ref x, y, u * 2.3f, h, gap);
-            if (HasMarker) Place(Button.MarkGo, ref x, y, u * 2.3f, h, gap);
-            else rects[(int)Button.MarkGo] = Rect.zero;
+            if (Lessons) rects[(int)Button.MarkSet] = rects[(int)Button.MarkGo] = Rect.zero;
+            else
+            {
+                Place(Button.MarkSet, ref x, y, u * 2.3f, h, gap);
+                if (HasMarker) Place(Button.MarkGo, ref x, y, u * 2.3f, h, gap);
+                else rects[(int)Button.MarkGo] = Rect.zero;
+            }
+            topButtonsX = x + gap;
+            // the lesson's buttons, top left under the score and speed
+            float lw = u * 4.2f, lx = safe.x + u * 0.6f, ly = safe.y + u * 2.9f;
+            rects[(int)Button.LessonA] = Lessons && LessonButtons > 0 ? new Rect(lx, ly, lw, h) : Rect.zero;
+            rects[(int)Button.LessonB] = Lessons && LessonButtons > 1 ? new Rect(lx, ly + h + gap, lw, h) : Rect.zero;
             // Switch sits by the trick stick, on the right edge just above where the thumb rests, so it's a short
             // reach mid-line. (A flick passing over it doesn't press it: buttons only take a touch that starts on them.)
             float r = controls != null ? controls.StickRadius : Screen.height * 0.1f;
@@ -194,7 +213,7 @@ namespace FlickCity
             if (!HelpVisible)
             {
                 DrawCorner(safe, u);
-                DrawBanner(safe, u);
+                if (!Lessons) DrawBanner(safe, u);
                 DrawTrickLine(safe, u);
             }
 
@@ -214,8 +233,20 @@ namespace FlickCity
             DrawButton(Button.Camera, Loc.T("CAM"));
             DrawButton(Button.Reset, Loc.T("RESET"));
             DrawButton(Button.Menu, Loc.T("MENU"));
-            DrawButton(Button.MarkSet, Loc.T("MARK"));
-            if (HasMarker) DrawButton(Button.MarkGo, Loc.T("BACK", "marker"));
+            if (!Lessons)
+            {
+                DrawButton(Button.MarkSet, Loc.T("MARK"));
+                if (HasMarker) DrawButton(Button.MarkGo, Loc.T("BACK", "marker"));
+            }
+            else if (!HelpVisible)
+            {
+                if (LessonButtons == 1) DrawButton(Button.LessonA, Loc.T("TRY IT"), true);
+                if (LessonButtons == 2)
+                {
+                    DrawButton(Button.LessonA, Loc.T("WATCH AGAIN"));
+                    DrawButton(Button.LessonB, Loc.T("SKIP"));
+                }
+            }
 
             if (controls != null) controls.DrawGUI();
 
@@ -296,7 +327,7 @@ namespace FlickCity
         {
             Rect r = rects[(int)b];
             Ui.Pill(r, on ? new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, 0.9f) : new Color(0.04f, 0.05f, 0.07f, 0.5f));
-            Ui.Text(r, text, button, on ? new Color(0.08f, 0.08f, 0.1f) : Color.white, 1f, !on);
+            Ui.Text(r, text, button, on ? new Color(0.08f, 0.08f, 0.1f) : Color.white, Ui.Fit(text, button, r.width - Unit * 0.4f), !on);
         }
 
         void DrawHelp(Rect safe, float u)

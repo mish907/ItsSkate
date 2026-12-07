@@ -26,6 +26,7 @@ namespace FlickCity
         CustomizeMenu menu;
         GameMenu gameMenu;
         Challenges challenges;
+        Tutorial tutorial;
         GoalTracker goals;
         ParkEditor parkEditor;
         bool skaterFromMenu, helpFromMenu;
@@ -99,6 +100,9 @@ namespace FlickCity
             goals.SetMap(city, map);
             challenges = gameObject.AddComponent<Challenges>();
             challenges.Init(this, skater, score, controls, hud, skateCam, look);
+            // Learn to skate: a coach shows each of the basics, then it's your go
+            tutorial = gameObject.AddComponent<Tutorial>();
+            tutorial.Init(this, skater, score, controls, hud, skateCam, look);
             // your own park on this map, from the park editor
             parkEditor = gameObject.AddComponent<ParkEditor>();
             parkEditor.Init(this);
@@ -133,8 +137,9 @@ namespace FlickCity
             if (menu.Visible || parkEditor.Visible) return;
             if (gameMenu.Visible)
             {
-                // the world stays alive behind the menu while the skater is just standing there; a ride (or a challenge) pauses
-                Time.timeScale = skater.State == SkaterState.Ground && skater.Speed < 0.3f && !challenges.Active ? 1f : 0f;
+                // the world stays alive behind the menu while the skater is just standing there; a ride (or a challenge,
+                // or a lesson) pauses
+                Time.timeScale = skater.State == SkaterState.Ground && skater.Speed < 0.3f && !challenges.Active && !tutorial.Active ? 1f : 0f;
                 return;
             }
             if (hud.HelpVisible)
@@ -143,8 +148,9 @@ namespace FlickCity
                 return;
             }
             // Trick Mode: with a finger on the trick board in the air (or drawing a move on it), time slows down to
-            // give you longer to draw it, easing back once you let go
-            float pace = skater.TrickModeWanted ? SkateControls.TrickModeScale : 1f;
+            // give you longer to draw it, easing back once you let go. A lesson's coach shows a move in slow motion.
+            float pace = tutorial.Active && tutorial.TimeScale < 1f ? tutorial.TimeScale
+                : skater.TrickModeWanted ? SkateControls.TrickModeScale : 1f;
             Time.timeScale = Mathf.MoveTowards(Time.timeScale, pace, Time.unscaledDeltaTime * (pace < Time.timeScale ? 6f : 3f));
             if (f.MarkSet) SetMarker();
             if (f.MarkGo) GoToMarker();
@@ -158,17 +164,18 @@ namespace FlickCity
                 OpenHelp();
                 return;
             }
-            if (f.Customize && !challenges.Active)
+            if (f.Customize && !challenges.Active && !tutorial.Active)
             {
                 OpenMenu();
                 return;
             }
             if (f.Reset)
             {
-                if (challenges.Active) challenges.OnReset();
+                if (tutorial.Active) tutorial.OnReset();
+                else if (challenges.Active) challenges.OnReset();
                 else RespawnAtSpot();
             }
-            if (f.NextSpot && !challenges.Active) SetSpot((spot + 1) % city.Spots.Count);
+            if (f.NextSpot && !challenges.Active && !tutorial.Active) SetSpot((spot + 1) % city.Spots.Count);
             if (f.CameraToggle)
             {
                 ToggleCamera();
@@ -190,6 +197,7 @@ namespace FlickCity
             m = Mathf.Clamp(m, 0, MapNames.Length - 1);
             if (m == map && city != null) return;
             challenges.Stop();
+            tutorial.Stop();
             // switched off now (colliders, grind lines), gone at the end of the frame
             city.Root.gameObject.SetActive(false);
             Destroy(city.Root.gameObject);
@@ -223,6 +231,7 @@ namespace FlickCity
         public bool SoundOn => AudioListener.volume > 0.5f;
         public City CurrentCity => city;
         public Challenges Challenges => challenges;
+        public Tutorial Tutorial => tutorial;
         public GoalTracker Goals => goals;
         /// <summary>False on the title screen, until the player first skates.</summary>
         public bool Started { get; private set; }
@@ -246,12 +255,13 @@ namespace FlickCity
             bool first = !Started;
             Started = true;
             if (first && PlayerPrefs.GetInt("seenHelp", 0) == 0) OpenHelp();
-            else if (!challenges.Active) hud.ShowLocation(city.Spots[spot].Name, goals.SpotSummary(city.Spots[spot].Name));
+            else if (!challenges.Active && !tutorial.Active) hud.ShowLocation(city.Spots[spot].Name, goals.SpotSummary(city.Spots[spot].Name));
         }
 
         public void GoToSpot(int s)
         {
             challenges.Stop();
+            tutorial.Stop();
             SetSpot(s);
             Resume();
         }
@@ -259,7 +269,17 @@ namespace FlickCity
         /// <summary>Starts a challenge from the menu (Challenges.cs).</summary>
         public void StartChallenge(ChallengeMode m)
         {
+            tutorial.Stop();
             challenges.Begin(m);
+            Resume();
+        }
+
+        /// <summary>Starts Learn to skate at this lesson (from the menu; Tutorial.cs).</summary>
+        public void StartTutorial(int lesson)
+        {
+            challenges.Stop();
+            tutorial.Begin(lesson);
+            Started = true;   // straight into the lesson, not the help screen
             Resume();
         }
 
@@ -270,6 +290,7 @@ namespace FlickCity
         public void OpenParkEditor()
         {
             challenges.Stop();
+            tutorial.Stop();
             gameMenu.Close();
             hud.MenuVisible = true;
             skateCam.attract = false;
@@ -405,6 +426,7 @@ namespace FlickCity
         // Drops the session marker where the skater is rolling (on the ground, not in a challenge).
         void SetMarker()
         {
+            if (tutorial.Active) return;   // the lesson puts you back on its start line
             if (challenges.Active) { hud.Flash(Loc.T("Not in a challenge"), "", Color.white); return; }
             if (skater.State != SkaterState.Ground) { hud.Flash(Loc.T("Land first"), Loc.T("then drop the marker"), Color.white); return; }
             Vector3 d = skater.TravelDirection;
@@ -417,7 +439,7 @@ namespace FlickCity
 
         void GoToMarker()
         {
-            if (!hasMarker || challenges.Active) return;
+            if (!hasMarker || challenges.Active || tutorial.Active) return;
             skater.Respawn(markerPos, markerYaw);
             skateCam.Snap();
         }

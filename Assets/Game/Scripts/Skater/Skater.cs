@@ -85,6 +85,9 @@ namespace FlickCity
         /// <summary>A second skater (the rival or player 2): its bails and falls are its own, not the game's.</summary>
         public bool Npc { get; set; }
 
+        /// <summary>How far to the side of a rail the board still locks onto it, m (Learn to skate's grind lesson gives a little more).</summary>
+        public float grindReach = 0.5f;
+
         public event Action<AirRecord> AirLanded;
         public event Action<string> Bailed;
         public event Action<GrindRail> GrindStarted;
@@ -1119,7 +1122,7 @@ namespace FlickCity
                 Vector3 flat = new Vector3(off.x, 0f, off.z);
                 flat -= dir * Vector3.Dot(flat, dir);
                 float lat = flat.magnitude;
-                if (lat > 0.5f || above < -0.3f || above > 0.45f) continue;
+                if (lat > grindReach || above < -0.3f || above > 0.45f) continue;
                 if (v.y > 2f && above < 0.05f) continue;   // still rising past it from below
                 float along = Vector3.Dot(v, dir);
                 if (Mathf.Abs(along) < 1.5f) continue;
@@ -1165,7 +1168,7 @@ namespace FlickCity
                 Vector3 off = p - (r.A + dir * Mathf.Clamp(s, 0f, len));
                 Vector3 flat = new Vector3(off.x, 0f, off.z);
                 flat -= dir * Vector3.Dot(flat, dir);
-                if (flat.magnitude > 0.8f || off.y < -0.6f || off.y > 1.2f) continue;
+                if (flat.magnitude > grindReach + 0.3f || off.y < -0.6f || off.y > 1.2f) continue;
                 Vector3 vh = new Vector3(v.x, 0f, v.z), dh = new Vector3(dir.x, 0f, dir.z);
                 if (vh.sqrMagnitude > 0.5f && dh.sqrMagnitude > 0.01f && Vector3.Angle(vh, dh * Mathf.Sign(Vector3.Dot(v, dir))) > 60f) continue;
                 return true;

@@ -22,6 +22,7 @@ namespace FlickCity
         public bool Switch;            // turn round to ride switch (or back)
         public bool MarkSet, MarkGo;   // session marker: drop it here / go back to it
         public bool Reset, CameraToggle, NextSpot, Help, GraphicsToggle, Customize, Menu, AnyPress;
+        public bool LessonA, LessonB;  // Learn to skate's buttons (TRY IT, or WATCH AGAIN; SKIP)
     }
 
     /// <summary>How the phone is played (Settings → Controls).</summary>
@@ -181,6 +182,16 @@ namespace FlickCity
             }
         }
 
+        /// <summary>The trick board as laid out now (screen space, y up), for drawing a move on it.</summary>
+        public BoardPad BoardLayout
+        {
+            get
+            {
+                LayoutBoard();
+                return board;
+            }
+        }
+
         /// <summary>The trick board as drawn, in GUI space (y down).</summary>
         public Rect BoardGuiRect
         {
@@ -299,6 +310,8 @@ namespace FlickCity
                 case Hud.Button.Switch: f.Switch = true; break;
                 case Hud.Button.MarkSet: f.MarkSet = true; break;
                 case Hud.Button.MarkGo: f.MarkGo = true; break;
+                case Hud.Button.LessonA: f.LessonA = true; break;
+                case Hud.Button.LessonB: f.LessonB = true; break;
             }
         }
 
@@ -640,7 +653,7 @@ namespace FlickCity
         }
 
         // A soft-edged white disc (inner = 0) or ring.
-        static Texture2D Circle(int size, float inner, float outer)
+        internal static Texture2D Circle(int size, float inner, float outer)
         {
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             var px = new Color32[size * size];

@@ -12,7 +12,8 @@ The streets look like real ones:
 photo-scanned asphalt, paving, concrete and brick, buildings with window
 facades over shopfronts, trees, street lamps, traffic lights and parked cars.
 Play **challenges** against a computer rival or a friend on the same phone (a
-game of S.K.A.T.E., 1-Up, score attack) and tick off **spot goals**. A menu
+game of S.K.A.T.E., 1-Up, score attack) and tick off **spot goals**. New to it?
+**Learn to skate** shows you each of the basics, then has you do it. A menu
 opens the game and pauses it.
 
 Everything is our own (the code, the cities, the code-built skater, the sounds
@@ -27,6 +28,20 @@ so rename it if you like (see `ProjectSetup.cs`).
 
 ## What's in it
 
+- **Learn to skate** (Menu → Learn to skate): nine lessons, from pushing to a
+  50-50 grind: push, ollie, kickflip, heelflip, pop shove-it, manual, grab (off a
+  big kicker), 180, and 50-50 (on a long rail). In each one a coach (one of the
+  real people, riding your stance) first **shows** the move in slow motion while
+  a ghost thumb draws it on **your own controls**: on the trick board where your
+  thumb goes, on the trick stick, or on the left pad (a tilting phone for tilt
+  steering). Then it's **your go**, with the ghost looping faintly, until you
+  land it and roll away (the combo banks). Not it? It says what you did instead
+  ("That was Kickflip"), and puts you back on the start line. **TRY IT** skips
+  the demo, **WATCH AGAIN** shows it again, **SKIP** goes to the next lesson,
+  **RESET** puts you back on the line. The text says how to do it on whichever
+  controls you use (board, tilt, stick or PC keys). Lessons done are saved; the
+  menu shows how many (5 / 9) and the lessons page marks them DONE. Played on
+  the flat stretch of Main Street where the challenges are.
 - **Challenges** (Menu → Challenges), against the **computer** (a rival who is
   one of the real people, Easy, Medium or Hard) or **2 players** passing the
   phone:
@@ -61,7 +76,7 @@ so rename it if you like (see `ProjectSetup.cs`).
   so you can drag a ledge onto a platform. **SKATE** drops you at the cursor.
   Each map keeps its own park (up to 150 pieces), saved on the phone.
 - **Menu**: the title screen when the game starts and the pause menu after
-  (**MENU** button, `Esc`, controller Start). Skate / Resume, **Map** (Flick
+  (**MENU** button, `Esc`, controller Start). Skate / Resume, **Learn to skate**, **Challenges**, **Map** (Flick
   City or World Spots), **Spots** (start at any spot on the map), **Park
   editor**, **Trick list**, **Skater**, **Settings** (graphics, camera, sound, controls, **Show FPS**: a
   frame-rate readout under the speed for testing, white / gold / red for smooth / dropping / slow, and
@@ -486,6 +501,7 @@ you wobble and lose speed.
 ```
 Assets/Game/Scripts/Game     Game.cs (starts everything, maps, lighting, graphics settings), Hud.cs, SkateCamera.cs,
                              Challenges.cs (S.K.A.T.E., 1-Up, score attack: turns, letters, the second skater),
+                             Tutorial.cs (Learn to skate: the lessons, the coach's demos, the ghost thumb),
                              RivalBrain.cs (the computer rival), GoalTracker.cs (spot goals),
                              PostFX.cs (the URP post-processing volume), CustomizeMenu.cs (Skater screen),
                              ParkEditor.cs (the park editor: camera, input, buttons, undo, saving),

@@ -1,6 +1,6 @@
 # Flick City handoff
 
-Written 2026-10-29, updated 2026-12-06. Everything was done on the branch
+Written 2026-10-29, updated 2026-12-07. Everything was done on the branch
 `realism-update` (made from `main` at `c28dff5`) and was **merged into `main` on 2026-12-06** (a
 fast-forward, no merge commit), so `main` now has all of it and is the branch to work on. Backed up since 2026-12-06 to the
 **private** GitHub repo `mish907/ItsSkate` (remote `origin`, https://github.com/mish907/ItsSkate; both `main` and
@@ -87,6 +87,54 @@ after 0.8, at the user's request.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.18.apk"
   ```
+
+## After 0.18: Learn to skate (2026-12-07)
+
+Asked for: "add option to teach the new player how to play: first to show him, then the player must do that, for
+example how to ollie, grind, kickflip". Menu → **LEARN TO SKATE** (second row, value `3 / 9`, `DONE` or `PLAYING`)
+opens a page of the nine lessons. Not in a version or an APK yet (no version bump).
+
+| What | Where | How |
+|---|---|---|
+| The lessons | `Game/Tutorial.cs` (`Lessons`) | PUSH (15 km/h), OLLIE, KICKFLIP, HEELFLIP, POP SHOVE-IT (either way), MANUAL (2 s; 1.9 counts), GRAB (any grab off a big kicker), 180 (`SpinDeg` ≥ 180), 50-50 GRIND (any grind over 0.8 m on a long rail). Each has a goal line and how-to texts for the board, tilt (if different), stick and PC, and the moves the ghost draws (`TrickList.Gesture`, as in the trick list), one set for the board and one for the stick. Nollies don't count for the pop lessons |
+| Steps | `Tutorial.Update` | **Intro** (1.6 s card: "LESSON 2 OF 9", the name, WATCH; the coach on the start line, you to the side) → **Show** (the coach's demo; TRY IT skips it) → **Try** (you on the line, the coach to the side; WATCH AGAIN, SKIP; RESET = back to the line) → **Passed** (2.6 s "NAILED IT!", "Next: KICKFLIP") → the next lesson; after the last, **Done** ("THAT'S THE BASICS!", tap to go back to skating at the spot). You're locked (`SkateLocked`) except on your go and while passing. Paused while the menu or help is up. If the coach bails, the demo starts again once they're up |
+| The coach | `Tutorial.MakeCoach`, `Demo`, `Pop` | A second skater like a challenge's (another real person, your stance, `Npc`, external controls, 3D sound, no collision with you). Its demos are scripts of `ControlFrame`s, like `RivalBrain`: push to a speed, then the move with `DirectTrick` (flips), `ManualKey`, `GrabKey` (Indy), `BoardPress` (the 50-50), `Steer.x` held until it's round (the 180). The world goes into slow motion (`TimeScale` 0.25 while the thumb draws, 0.35-0.6 in the air; `Game.Update` uses it in place of Trick Mode's pace) |
+| The ghost thumb | `Tutorial.ThumbAt`, `DrawMove`, `ToGui`, `DrawLeft` | A thumb (dot and gold ring) that comes down, draws the move leaving a gold trail over a faint one of the whole move, holds and lifts. On the board it comes down where the move starts (`BoardPad.ScreenOf` of that zone, the middle for a press) and moves by `BoardPad.Scale` (× `Sideways` across), the way `BoardPad.StickAt` reads a finger, so copying it does the move. On the stick, round the trick stick hint's spot (on PC, the same spot for the mouse). Left side: a push (a drag up, or a tap with tilt steering) and the held steer for the 180 (a tilted phone with tilt steering). In the demo the coach's script starts each move in step with the coach; on your go it loops (3.6 units/s, 1.2 s holds, 0.9 s rest), fainter, and hides while your thumb is on the trick board or stick |
+| Judging | `Tutorial.Judge`, `Missed` | On your go, what you land (`AirLanded`), your longest manual and any grind are kept until the combo banks (`ScoreKeeper.Banked`), then checked. Not it: "NOT QUITE" with "That was {combo}" (or "Hold it for 2 seconds", "No grab that time", "Not all the way round", "No grind that time"), and back to the line after 1.6 s if the lesson has a kicker or rail or you're 12 m away. A bail: the game's own Bail! message, back after 3.5 s. Rolled 6 m past the kicker or rail without trying, or 70 m off: back to the line. PUSH passes on speed alone |
+| Props | `Tutorial.BuildProp` | Park editor pieces (`ParkKit.Build`) for the lesson only: a **BigKicker** centred on the line 20 m out, a **LongRail** 14-22 m out, 0.4 m to the right of the line so you roll beside it. Both on Main Street's flatground (`City.Battle`), on both maps |
+| Grind reach | `Skater.grindReach` | New field (0.5 m, as before) for how far to the side of a rail the board locks on; `RailNear` uses it + 0.3. The grind lesson gives the player 0.8 so an ollie from beside the rail catches it |
+| Saved | PlayerPrefs `lessons` | A bit per lesson done. `Tutorial.DoneCount`, `IsDone`, `FirstToDo` (the lessons page starts there) |
+| Buttons | `Hud.Lessons`, `LessonButtons`, `Button.LessonA/B`, `ControlFrame.LessonA/B` | Top left under the score: TRY IT (gold) during the demo; WATCH AGAIN and SKIP on your go. While lessons are on, the MARK / BACK buttons and the spot banner are hidden (the marker keys do nothing). `Hud.DrawButton` now shrinks a label to fit (Russian) |
+| Panel | `Tutorial.DrawPanel` | Top middle (kept clear of the buttons top right, `Hud.TopButtonsX`): "LESSON 2 OF 9", the name, how to do it on the controls you use (`TouchMode`, `BoardMode`, `TiltSteering`), then WATCH or "YOUR TURN · LAND AN OLLIE" |
+| Stopping | `Game` | Starting a challenge, going to a spot, another map or the park editor stops the lessons (the coach and props go); QUIT LESSONS on the lessons page goes back to the spot. Customize, Next spot and the marker are off during lessons. `StartTutorial` counts as starting the game, so the first-time help doesn't cover lesson 1 |
+| Languages | `LangHebrew.cs`, `LangRussian.cs`, `LocTests` | 57 new texts in both. The lessons' texts are shown through variables, so `LocTests` reads them from `Tutorial.Texts()`. Lesson names stay English (trick names) except PUSH (דחיפה, ТОЛЧОК) and GRAB (גראב, ГРЭБ) |
+
+### Verification that was done
+
+- Compiles with no errors or warnings in our code: Roslyn, then Unity itself (the Windows build, and switching back
+  to Android afterwards). No APK was built.
+- `LocTests` in batch mode: all pass (785 Hebrew and 803 Russian entries; 739 texts found, all in both).
+- A temporary Windows build with a harness (deleted afterwards; it fed the player's `ControlFrame` from
+  `[DefaultExecutionOrder(-47)]`, between the input and the lessons), 1600×900:
+  - English with the phone's board controls, all nine lessons: **the coach landed every demo** (Ollie, Kickflip,
+    Heelflip, a 2.41 s manual, an Indy off the kicker, a BS 180, a 7.6 m BS 50-50) and **the player passed every
+    lesson** (a kickflip in the ollie lesson got "NOT QUITE / That was Kickflip"; WATCH AGAIN, TRY IT, the finish
+    screen, tapping back to the spot, the menu's "DONE" and the lessons page all worked).
+  - Hebrew (board) lessons 6-9, Russian with the stick scheme lessons 5-9, and PC lessons 8-9: all passed, the
+    coach's demos too. Seen: the ghost on the board (each flip's diagonal, the tail tap and hold, the edge hold,
+    the middle press), on the stick, and on PC; the left pad's push and the held steer; the Hebrew panel right to
+    left; Russian buttons fitting. No errors in the players' logs.
+  - The harness (`ShotHarness.cs` with `-from N -to N -touch -lang N -controls N`, and `ShotBuild.cs`) and the Roslyn
+    script (`compile.sh`) are in Claude's temp folder,
+    `C:\Users\Misha\AppData\Local\Temp\claude\s\766942605234\scratchpad\harness\`, which can be cleared.
+
+### Not verified yet
+
+- **A phone**: whether a real thumb copying the ghost does the move (the ghost follows `BoardPad`'s maths, but nobody
+  has tried it), and the tilt version (the push tap, the tilted phone for the 180) never ran (the PC has no tilt
+  sensor). The panel's how-to text in tilt mode wasn't seen.
+- Whether 15 km/h, 2 s of manual and the rail's placement feel right for a beginner.
+- The PC stick ghost sits low, partly over the PC key hint line at the bottom.
 
 ## Version 0.18: Hebrew and Russian (2026-12-06)
 

@@ -17,7 +17,7 @@ namespace FlickCity
     /// </summary>
     public class GameMenu : MonoBehaviour
     {
-        enum Page { Main, Maps, Spots, Settings, Tricks, Challenges, Goals, SpotGoals }
+        enum Page { Main, Maps, Spots, Settings, Tricks, Challenges, Goals, SpotGoals, Lessons }
 
         struct Item
         {
@@ -41,7 +41,7 @@ namespace FlickCity
         string goalSpot = "";
         string tiltNote;   // after Center Tilt: whether it worked
 
-        static readonly string[] PageNames = { "", "MAP", "SPOTS", "SETTINGS", "TRICK LIST", "CHALLENGES", "SPOT GOALS", "SPOT GOALS" };
+        static readonly string[] PageNames = { "", "MAP", "SPOTS", "SETTINGS", "TRICK LIST", "CHALLENGES", "SPOT GOALS", "SPOT GOALS", "LEARN TO SKATE" };
 
         public void Init(Game g) => game = g;
 
@@ -63,6 +63,8 @@ namespace FlickCity
             // on the spot list, start at the spot you're at; on the trick list, at the last tab looked at
             if (p == Page.Spots) selected = Mathf.Clamp(game.SpotIndex, 0, items.Count - 1);
             if (p == Page.Tricks) selected = trickCat;
+            // on the lessons, at the next one to do
+            if (p == Page.Lessons) selected = Mathf.Clamp(Tutorial.FirstToDo + (game.Tutorial.Active ? 1 : 0), 0, items.Count - 1);
         }
 
         void Add(string label, string val, Action<int> act) => items.Add(new Item { Label = label, Value = val, Act = act });
@@ -83,6 +85,9 @@ namespace FlickCity
             {
                 case Page.Main:
                     Add(Loc.T(game.Started ? "RESUME" : "SKATE"), null, d => { if (d == 0) game.Resume(); });
+                    Add(Loc.T("LEARN TO SKATE"), game.Tutorial.Active ? Loc.T("PLAYING")
+                        : Tutorial.DoneCount == Tutorial.Count ? Loc.T("DONE") : Tutorial.DoneCount + " / " + Tutorial.Count,
+                        d => { if (d == 0) Go(Page.Lessons); });
                     Add(Loc.T("CHALLENGES"), game.Challenges.Active ? Loc.T("PLAYING") : null,
                         d => { if (d == 0) Go(Page.Challenges); });
                     Add(Loc.T("MAP"), MapName(game.Map), d =>
@@ -151,6 +156,25 @@ namespace FlickCity
                         Build();
                     });
                     Add(Loc.T("SPOT GOALS"), game.Goals.DoneCount + " / " + game.Goals.Goals.Count, d => { if (d == 0) Go(Page.Goals); });
+                    Add(Loc.T("BACK"), null, d => { if (d == 0) Go(Page.Main); });
+                    break;
+                }
+                case Page.Lessons:
+                {
+                    Tutorial tu = game.Tutorial;
+                    if (tu.Active)
+                        Add(Loc.T("QUIT LESSONS"), null, d =>
+                        {
+                            if (d != 0) return;
+                            tu.Quit();
+                            game.Resume();
+                        });
+                    for (int i = 0; i < Tutorial.Count; i++)
+                    {
+                        int k = i;
+                        Add((i + 1) + "  " + Tutorial.TitleOf(i), Tutorial.IsDone(i) ? Loc.T("DONE") : null,
+                            d => { if (d == 0) game.StartTutorial(k); });
+                    }
                     Add(Loc.T("BACK"), null, d => { if (d == 0) Go(Page.Main); });
                     break;
                 }
@@ -340,7 +364,7 @@ namespace FlickCity
         // ------------------------------------------------------------------ drawing
 
         // Settings stays one column like the main menu (it has 11 rows with tilt steering); long lists split in two
-        int Columns => page != Page.Tricks && page != Page.Main && page != Page.Settings && items.Count > 9 ? 2 : 1;
+        int Columns => page != Page.Tricks && page != Page.Main && page != Page.Settings && page != Page.Lessons && items.Count > 9 ? 2 : 1;
         int PerColumn => Mathf.CeilToInt(items.Count / (float)Columns);
         // (a long list, like World Spots' 24 spots, squeezes its rows to fit under the title)
         float RowHeight => Mathf.Min(Ui.Unit * (Columns > 1 ? 1.05f : 1.3f), (Ui.SafeRect().height - Ui.Unit * 5.2f) / Mathf.Max(1, PerColumn));

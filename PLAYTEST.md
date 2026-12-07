@@ -219,6 +219,18 @@ Settings → Language: English, עברית (Hebrew), РУССКИЙ (Russian). N
 - [ ] The challenge messages read naturally (Hebrew: nothing should sound like it's only for boys or only for girls)
 - [ ] Anything that's still in English and shouldn't be: ______________________
 
+## 14. Learn to skate (after 0.18)
+
+Menu → Learn to skate. Not in 0.18's APK.
+
+- [ ] Lesson 1 starts straight away, with the coach on the line and you beside it
+- [ ] The ghost thumb on the trick board: copying it does the move (ollie, kickflip, heelflip, shove-it, manual, grab, 50-50)
+- [ ] With tilt steering: the push tap on the left, and the tilted phone for the 180
+- [ ] WATCH AGAIN, TRY IT and SKIP are easy to tap and don't get in the way
+- [ ] The grab lesson's kicker and the grind lesson's rail: easy enough to reach and hit
+- [ ] After the last lesson, a tap takes you back to skating; the menu then says DONE
+- [ ] Lessons that felt too hard or too easy: ______________________
+
 ## Already known (no need to report)
 
 - The help screen doesn't mention the park editor yet.
