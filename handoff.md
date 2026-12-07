@@ -17,7 +17,8 @@ challenges against the computer or a friend, spot goals), **version 0.13** (`c77
 when you push the stick, tail and nose grinds, manual fixes, the switch button by the stick), **version 0.14**
 (`1bfb5b0`: the trick board and tilt steering, the default phone controls), **version 0.15** (`43235c3`: Skate
 It's whole trick list) and **versions 0.16 and 0.17** together (`9acd540`: Paris, Rio and Shanghai, the park editor,
-the playtest checklist and Show FPS; one commit because they change the same files). Each version commit
+the playtest checklist and Show FPS; one commit because they change the same files). **Version 0.18** (Hebrew and
+Russian) is the commit "Version 0.18: Hebrew and Russian", tagged `v0.18`. Each version commit
 includes the version bump in
 `ProjectSettings/ProjectSettings.asset`. The editor's own URP changes to
 `ProjectSettings/GraphicsSettings.asset` (linear light intensity and colour
@@ -33,8 +34,10 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.17 is built**: `Builds/Skate v0.17.apk` (the park editor, built 2026-11-18, rebuilt
-  2026-12-06 with Settings → Show FPS for the playtest; commit `9acd540`, together with 0.16).
+- **The APK of version 0.18 is built**: `Builds/Skate v0.18.apk` (59.8 MB, built 2026-12-06 in 15.9 minutes;
+  Hebrew and Russian; tag `v0.18`, and on the GitHub release v0.18). `Builds/Skate v0.17.apk` (the park editor, built 2026-11-18, rebuilt
+  2026-12-06 with Settings → Show FPS for the playtest; commit `9acd540`, together with 0.16; on the GitHub release
+  v0.17).
   `Builds/Skate v0.16.apk` (56.9 MB, built 2026-11-08 in 3.9 minutes; Paris, Rio and Shanghai in World Spots; in
   `9acd540`). `Skate v0.15.apk` (56.9 MB; Skate
   It's whole trick list: advanced grabs, body flips, backfoot late flips, salad / overwilly, Trick Mode, tilt forward /
@@ -74,16 +77,58 @@ after 0.8, at the user's request.
   or the build overwrites that version's APK.
 - Look for `[Flick City] APK built:` in the log. The size printed there is
   Unity's uncompressed total (hundreds of MB), not the APK file size.
-- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.17`
-  (version code 17; 0.16 was 16, 0.15 was 15, 0.14 was 14, 0.13 was 13, 0.12 was 12, 0.11 was 11, 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
+- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.18`
+  (version code 18; 0.17 was 17, 0.16 was 16, 0.15 was 15, 0.14 was 14, 0.13 was 13, 0.12 was 12, 0.11 was 11, 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
   key, so a new build installs over an older one built on the same PC. A build
   from another PC has to be uninstalled first.
 - Install by copying the APK to the phone and opening it (allow installing
   unknown apps), or over USB with debugging on:
 
   ```bash
-  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.17.apk"
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.18.apk"
   ```
+
+## Version 0.18: Hebrew and Russian (2026-12-06)
+
+Asked for while the user playtests 0.17: "add 2 more languages, Hebrew and Russian". Settings → **Language** cycles
+English / עברית / РУССКИЙ; until it's set, the game follows the phone's language (`Application.systemLanguage`).
+
+| What | Where | How |
+|---|---|---|
+| Lookup | `Game/Loc.cs` | The English text in the code is the key: `Loc.T("SKATE")`, `Loc.F("{0} OF {1} GOALS DONE", d, n)`, `Loc.Count(n, "{0} piece", "{0} pieces")` (Russian's 2-4 form is the key `"few|{0} pieces"`). `Loc.T(text, "context")` looks up `"context|text"` first, for one English word with two translations (`"camera|HIGH"`, `"Eyes|Brown"`: the Skater screen passes the row's label, so adjectives agree with it). A missing text stays English and is logged once (`[Loc] missing ...`) in the editor and development builds. PlayerPrefs `lang` (0 English, 1 Hebrew, 2 Russian); `Loc.Version` goes up on a change |
+| Tables | `Game/LangRussian.cs`, `Game/LangHebrew.cs` | `Pairs`: English, translation, sorted. **New text in the game needs a line in both** (`LocTests` lists what's missing). Kept in English on purpose: trick, grind and grab names, SWITCH / FAKIE, the S.K.A.T.E. letters, spot, city and street names, real people, "FLICK CITY". Translated: the rivals' names, "You" / "Player 1", map names. Russian uses "ты". Hebrew avoids gendered forms: infinitives for instructions, nouns for bails ("נחיתה עקומה"), "התור של {0}" for turns, "אני" for "You" |
+| Right to left | `Game/Bidi.cs`, `Ui.Text`, `Ui.Label`, `Ui.BeginRtl` / `EndRtl` | IMGUI draws characters left to right, so a line with Hebrew in it is put in visual order first: a cut-down Unicode bidi algorithm for a right-to-left line (W4-W7, N1-N2; English words and numbers like `8,000`, `50-50`, `5°` stay left to right inside it; brackets mirrored; `<b>` / `<color>` tags kept round the same letters). Wrapping styles are wrapped in reading order first (greedy, `CalcSize`), then drawn right-aligned with wrapping off. Results are cached. Only lines with Hebrew letters change, so English and Russian go through untouched. The help screen's four columns go right to left in Hebrew (PHONE on the right); otherwise the layout isn't mirrored (menus stay on the left). A Hebrew text can't end in a lone period after English ("משחק S.K.A.T.E" has none): the period would land on the far left |
+| Every text | `GameMenu`, `Hud` (help as `Column` / `Head`), `Challenges` (`Say(player, "You ...", "{0} ...")`: whole sentences, so each language can phrase "you" and "Tal" its own way), `CustomizeMenu`, `ParkEditor`, `GoalTracker`, `Game`, `Skater` / `RivalBrain` (bail and miss reasons), `SkateControls`, `TrickList` (the SPINS & FLIPS note is now two whole sentences, not glued pieces) | Goal ids and saved data stay English |
+| Long text | `Hud.DrawColumns`, `Ui.Fit`, `CustomizeMenu.Text` | The help screen's text shrinks (to 70% at most) until all four columns fit: Russian ran off the bottom. One-line labels shrink to fit their box (to 60%): trick list tabs, park editor buttons, the Skater screen's values |
+| Fix on the way | `CustomizeMenu.noteRect` | The Clothes tab for a real person was empty in every language: the "This skater wears their own clothes" note took its place from the first row, and there are no rows then |
+| Test | `Editor/LocTests.cs` (Flick City → Test Languages, `-executeMethod FlickCity.EditorTools.LocTests.RunBatch`) | Bidi cases; both tables have the same texts, with the same `{0}` placeholders, tags and line breaks; and every text the game shows (read from the scripts' `Loc` calls, the help, the challenges, the trick list, the goals, and the data tables by reflection) is in both |
+
+### Verification that was done
+
+- Compiles with no errors (Roslyn, then Unity's own build).
+- The APK: `Builds/Skate v0.18.apk`, 59.8 MB, 15.9 minutes, exit 0. `aapt2 dump badging`: `com.misha.flickcity`
+  0.18 / 18; `unzip -t` clean. `Skate v0.17.apk` is untouched.
+- `LocTests` in batch mode: all pass (13 Bidi cases; 746 Russian and 728 Hebrew entries; 682 texts found, all in both).
+- A temporary Windows build with a screenshot harness (deleted afterwards), 1560×720, in all three languages:
+  - Seen: the start screen, the menu, Settings (with the LANGUAGE row), maps, spots, challenges, goals, a spot's
+    goals, the trick list's tabs, the help, riding and a bail, the Skater screen's three tabs, the park editor and its
+    catalogue, a game of S.K.A.T.E. against Tal, score attack with two players, the phone's pads, and the board and
+    tilt help. No `[Loc] missing` lines and no errors in the players' logs.
+  - Right in Hebrew: lines read right to left with English trick names and numbers inside them in the right order
+    (`8,000`, `1 / 150`, `2:00`, "Player 1: 0"); the park editor's "‹ TURN" / "TURN ›" point the same way as in English.
+  - Found and fixed: the Russian help ran off the bottom; Russian trick list tabs, Skater values and park editor
+    buttons were cut off; the Clothes tab was empty for a real person (every language); the Hebrew help's columns
+    read left to right (now PHONE is on the right); the final period of "משחק S.K.A.T.E." landed on the far left
+    (the Hebrew text has none now). The last two were shot again after the fix.
+
+### Not verified yet
+
+- **A phone.** The menus use Unity's built-in font; on Windows the Hebrew and Cyrillic letters came from the system's
+  fallback fonts. Android should do the same, but it hasn't been seen. If Hebrew shows as boxes, the fix is a font
+  asset with Hebrew in it.
+- The translations haven't been read by a native speaker. Hebrew skate slang varies (קרש, גריינד, פליפ, אף / זנב for
+  nose / tail); it's worth a look by the user.
+- Starting in the phone's language (`Application.systemLanguage`) on a phone set to Hebrew or Russian.
 
 ## After 0.17: the playtest checklist and Show FPS (2026-12-06)
 

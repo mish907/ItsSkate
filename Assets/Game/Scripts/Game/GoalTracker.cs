@@ -64,7 +64,7 @@ namespace FlickCity
                     if (done.Contains(g.Id)) d++;
                 }
             if (n == 0) return null;
-            return d == n ? "ALL " + n + " GOALS DONE" : d + " OF " + n + " GOALS DONE";
+            return d == n ? Loc.F("ALL {0} GOALS DONE", n) : Loc.F("{0} OF {1} GOALS DONE", d, n);
         }
 
         bool Active => city != null && skater != null && !skater.Npc && skater.Showroom == 0;
@@ -76,7 +76,7 @@ namespace FlickCity
             PlayerPrefs.SetString("goals" + map, string.Join("\n", done));
             PlayerPrefs.Save();
             int total = city.Goals.Count, n = DoneCount;
-            hud.Flash("Goal!", g.Text + "  ·  " + n + " / " + total, Ui.Accent);
+            hud.Flash(Loc.T("Goal!"), Loc.T(g.Text) + "  ·  " + n + " / " + total, Ui.Accent);
         }
 
         void OnAir(AirRecord r)

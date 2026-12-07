@@ -172,12 +172,12 @@ namespace FlickCity
             if (f.CameraToggle)
             {
                 ToggleCamera();
-                hud.Flash(skateCam.lowMode ? "Low camera" : "High camera", "", Color.white);
+                hud.Flash(Loc.T(skateCam.lowMode ? "Low camera" : "High camera"), "", Color.white);
             }
             if (f.GraphicsToggle)
             {
                 ToggleGraphics();
-                hud.Flash(highGraphics ? "High graphics" : "Low graphics", highGraphics ? "" : "faster on older phones", Color.white);
+                hud.Flash(Loc.T(highGraphics ? "High graphics" : "Low graphics"), highGraphics ? "" : Loc.T("faster on older phones"), Color.white);
             }
         }
 
@@ -291,7 +291,7 @@ namespace FlickCity
             }
             skater.Respawn(at, yaw);
             Resume();
-            hud.ShowLocation("Your park", parkEditor.Count + (parkEditor.Count == 1 ? " piece" : " pieces"));
+            hud.ShowLocation(Loc.T("Your park"), Loc.Count(parkEditor.Count, "{0} piece", "{0} pieces"));
         }
 
         public void OpenSkaterFromMenu()
@@ -405,14 +405,14 @@ namespace FlickCity
         // Drops the session marker where the skater is rolling (on the ground, not in a challenge).
         void SetMarker()
         {
-            if (challenges.Active) { hud.Flash("Not in a challenge", "", Color.white); return; }
-            if (skater.State != SkaterState.Ground) { hud.Flash("Land first", "then drop the marker", Color.white); return; }
+            if (challenges.Active) { hud.Flash(Loc.T("Not in a challenge"), "", Color.white); return; }
+            if (skater.State != SkaterState.Ground) { hud.Flash(Loc.T("Land first"), Loc.T("then drop the marker"), Color.white); return; }
             Vector3 d = skater.TravelDirection;
             hasMarker = true;
             markerPos = skater.transform.position + Vector3.up * 0.05f;
             markerYaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
             hud.HasMarker = true;
-            hud.Flash("Marker set", "BACK brings you here", Ui.Accent);
+            hud.Flash(Loc.T("Marker set"), Loc.T("BACK brings you here"), Ui.Accent);
         }
 
         void GoToMarker()
@@ -433,7 +433,7 @@ namespace FlickCity
         public void OnBail(string reason)
         {
             if (challenges != null && challenges.Active) return;   // the challenge says what happened
-            hud.Flash("Bail!", reason, new Color(1f, 0.42f, 0.35f));
+            hud.Flash(Loc.T("Bail!"), reason, new Color(1f, 0.42f, 0.35f));
         }
 
         public void OnSlam(int slam)
@@ -441,7 +441,7 @@ namespace FlickCity
             if (slam <= 0 || (challenges != null && challenges.Active)) return;
             bool best = slam > score.BestSlam;
             if (best) score.BestSlam = slam;
-            hud.Flash("Slam " + slam.ToString("N0"), best ? "Your hardest slam yet" : "", new Color(1f, 0.6f, 0.3f));
+            hud.Flash(Loc.F("Slam {0}", slam.ToString("N0")), best ? Loc.T("Your hardest slam yet") : "", new Color(1f, 0.6f, 0.3f));
         }
 
         void SetupLighting()

@@ -63,9 +63,14 @@ so rename it if you like (see `ProjectSetup.cs`).
 - **Menu**: the title screen when the game starts and the pause menu after
   (**MENU** button, `Esc`, controller Start). Skate / Resume, **Map** (Flick
   City or World Spots), **Spots** (start at any spot on the map), **Park
-  editor**, **Trick list**, **Skater**, **Settings** (graphics, camera, sound, controls, and **Show FPS**: a
-  frame-rate readout under the speed for testing, white / gold / red for smooth / dropping / slow), **How to play**,
-  Quit. The camera circles the skater behind it.
+  editor**, **Trick list**, **Skater**, **Settings** (graphics, camera, sound, controls, **Show FPS**: a
+  frame-rate readout under the speed for testing, white / gold / red for smooth / dropping / slow, and
+  **Language**), **How to play**, Quit. The camera circles the skater behind it.
+- **Languages**: English, Hebrew and Russian (Settings → Language; until you pick one, the game follows the
+  phone's language). Everything you read is translated: the menu, the help, the trick list, the Skater screen,
+  the park editor, challenges, goals and bails. Trick, grind and grab names, spots and people's names stay in
+  English, the way skaters say them. Hebrew reads right to left, with the English trick names inside it the right
+  way round.
 - **Trick list** (in the menu): every move with a picture of how to do it on
   the trick stick, like a game guide: a ring, a dot where your thumb starts and
   a gold arrow where it goes (or a big dot to hold the stick at). Tabs for flip

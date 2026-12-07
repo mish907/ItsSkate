@@ -363,8 +363,8 @@ namespace FlickCity
         string MissReason(Move m)
         {
             string[] reasons = m.HasTrick
-                ? new[] { "Didn't catch the " + TrickBook.Get(m.Trick).Name, "Landed primo", "Shot the board out", "Over-flipped it" }
-                : new[] { "Landed primo", "Slipped off the tail", "Shot the board out" };
+                ? new[] { Loc.F("Didn't catch the {0}", TrickBook.Get(m.Trick).Name), Loc.T("Landed primo"), Loc.T("Shot the board out"), Loc.T("Over-flipped it") }
+                : new[] { Loc.T("Landed primo"), Loc.T("Slipped off the tail"), Loc.T("Shot the board out") };
             return reasons[rng.Next(reasons.Length)];
         }
     }

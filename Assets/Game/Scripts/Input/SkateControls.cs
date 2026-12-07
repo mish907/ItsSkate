@@ -107,9 +107,9 @@ namespace FlickCity
         }
 
         public static string SchemeName(ControlScheme s) =>
-            s == ControlScheme.TiltBoard ? "TILT + BOARD" : s == ControlScheme.ThumbBoard ? "THUMB + BOARD" : "TRICK STICK";
+            Loc.T(s == ControlScheme.TiltBoard ? "TILT + BOARD" : s == ControlScheme.ThumbBoard ? "THUMB + BOARD" : "TRICK STICK");
 
-        public static string TiltLevelName(int level) => level <= 0 ? "LOW" : level == 1 ? "MEDIUM" : "HIGH";
+        public static string TiltLevelName(int level) => Loc.T(level <= 0 ? "LOW" : level == 1 ? "MEDIUM" : "HIGH", "tilt");
 
         // the tilt (degrees either way) that steers fully round
         static float FullTilt => TiltLevel <= 0 ? 32f : TiltLevel == 1 ? 24f : 16f;
@@ -148,7 +148,7 @@ namespace FlickCity
             }
         }
 
-        public static string TrickModeName(int level) => level <= 0 ? "OFF" : level == 1 ? "LOW" : "HIGH";
+        public static string TrickModeName(int level) => Loc.T(level <= 0 ? "OFF" : level == 1 ? "LOW" : "HIGH", "trickmode");
 
         /// <summary>How fast time runs in Trick Mode (1 when it's off).</summary>
         public static float TrickModeScale => TrickMode <= 0 ? 1f : TrickMode == 1 ? 0.7f : 0.45f;
@@ -576,8 +576,8 @@ namespace FlickCity
                 float y = safe.yMax - r * 1.35f;
                 if (leftId < 0)
                     DrawHint(new Vector2(safe.x + r * 1.5f, y), r,
-                        TiltSteering ? "Tilt to steer\ntap / up = push" : "Steer\nup = push");
-                if (rightId < 0 && !BoardMode) DrawHint(new Vector2(safe.xMax - r * 1.6f, y), r, "Trick stick\npull back, flick");
+                        Loc.T(TiltSteering ? "Tilt to steer\ntap / up = push" : "Steer\nup = push"));
+                if (rightId < 0 && !BoardMode) DrawHint(new Vector2(safe.xMax - r * 1.6f, y), r, Loc.T("Trick stick\npull back, flick"));
             }
         }
 
@@ -602,8 +602,8 @@ namespace FlickCity
             {
                 GUI.color = new Color(1f, 1f, 1f, 0.55f);
                 float w = board.Width * 2.4f;
-                GUI.Label(new Rect(br.x - w - board.Width * 0.3f, br.center.y - board.Width * 0.5f, w, board.Width),
-                    "Tricks: swipe up\nfrom the tail", hud.SmallCentered);
+                Ui.Label(new Rect(br.x - w - board.Width * 0.3f, br.center.y - board.Width * 0.5f, w, board.Width),
+                    Loc.T("Tricks: swipe up\nfrom the tail"), hud.SmallCentered);
             }
             GUI.color = Color.white;
         }
@@ -627,7 +627,7 @@ namespace FlickCity
             GUI.DrawTexture(new Rect(center.x - r, center.y - r, r * 2f, r * 2f), ring);
             GUI.color = new Color(1f, 1f, 1f, 0.55f);
             var style = hud != null ? hud.SmallCentered : GUI.skin.label;
-            GUI.Label(new Rect(center.x - r * 1.5f, center.y - r * 0.5f, r * 3f, r), label, style);
+            Ui.Label(new Rect(center.x - r * 1.5f, center.y - r * 0.5f, r * 3f, r), label, style);
             GUI.color = Color.white;
         }
 

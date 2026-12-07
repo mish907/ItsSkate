@@ -53,6 +53,20 @@ namespace FlickCity
         /// Text condensed about the side it's anchored to (scale > 1 makes it bigger round the same point),
         /// with a dark outline and a soft drop shadow (left off for dark text on a light box).
         /// </summary>
+        static readonly GUIContent fitContent = new GUIContent();
+
+        /// <summary>
+        /// The scale for <see cref="Text"/> that keeps one line of text inside a width: a longer translation (Russian)
+        /// shrinks to fit, down to 60%. It's the scale given if the text fits, or the style wraps.
+        /// </summary>
+        public static float Fit(string text, GUIStyle style, float width, float scale = 1f)
+        {
+            if (string.IsNullOrEmpty(text) || style.wordWrap) return scale;
+            fitContent.text = text;
+            float need = style.CalcSize(fitContent).x * Condense * scale;
+            return need > width ? scale * Mathf.Max(0.6f, width / need) : scale;
+        }
+
         public static void Text(Rect r, string text, GUIStyle style, Color color, float scale = 1f, bool outline = true)
         {
             if (string.IsNullOrEmpty(text)) return;
@@ -66,6 +80,7 @@ namespace FlickCity
                          Matrix4x4.TRS(-pivot, Quaternion.identity, Vector3.one);
             // the rect in the squeezed space that lands back on r
             var lr = new Rect(pivot.x + (r.x - pivot.x) / sx, pivot.y + (r.y - pivot.y) / sy, r.width / sx, r.height / sy);
+            text = BeginRtl(text, style, lr.width, out RtlState rtl);
 
             Color keep = style.normal.textColor;
             if (outline)
@@ -82,8 +97,54 @@ namespace FlickCity
             style.normal.textColor = color;
             GUI.Label(lr, text, style);
             style.normal.textColor = keep;
+            EndRtl(style, rtl);
             GUI.matrix = old;
         }
+
+        /// <summary>GUI.Label, with Hebrew laid out right to left (Bidi). For the plain small print.</summary>
+        public static void Label(Rect r, string text, GUIStyle style)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            text = BeginRtl(text, style, r.width, out RtlState rtl);
+            GUI.Label(r, text, style);
+            EndRtl(style, rtl);
+        }
+
+        public struct RtlState
+        {
+            public bool Changed, Wrap;
+            public TextAnchor Anchor;
+        }
+
+        /// <summary>
+        /// Hebrew text in the order it's drawn; wrapped Hebrew is wrapped by Bidi and drawn right-aligned, with the
+        /// style's own wrapping off until EndRtl puts it back.
+        /// </summary>
+        public static string BeginRtl(string text, GUIStyle style, float width, out RtlState state)
+        {
+            state = default;
+            if (!Loc.Rtl) return text;
+            string shown = Bidi.Prepare(text, style, width, out bool right);
+            if (right)
+            {
+                state = new RtlState { Changed = true, Wrap = style.wordWrap, Anchor = style.alignment };
+                style.wordWrap = false;
+                style.alignment = RightOf(style.alignment);
+            }
+            return shown;
+        }
+
+        public static void EndRtl(GUIStyle style, RtlState state)
+        {
+            if (!state.Changed) return;
+            style.wordWrap = state.Wrap;
+            style.alignment = state.Anchor;
+        }
+
+        static TextAnchor RightOf(TextAnchor a) =>
+            a == TextAnchor.UpperLeft ? TextAnchor.UpperRight
+            : a == TextAnchor.MiddleLeft ? TextAnchor.MiddleRight
+            : a == TextAnchor.LowerLeft ? TextAnchor.LowerRight : a;
 
         public static void Fill(Rect r, Color c)
         {

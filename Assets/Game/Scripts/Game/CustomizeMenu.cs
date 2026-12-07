@@ -44,7 +44,7 @@ namespace FlickCity
         string toast = "";
 
         // layout (GUI space, y down)
-        Rect panel, randomRect, doneRect;
+        Rect panel, randomRect, doneRect, noteRect;
         readonly Rect[] tabRects = new Rect[3];
         readonly List<Rect> rowLeft = new List<Rect>(), rowMid = new List<Rect>(), rowRight = new List<Rect>(), rowAll = new List<Rect>();
         float rowH;
@@ -126,14 +126,15 @@ namespace FlickCity
                 new Row
                 {
                     Label = "Stance", Focus = Full, Count = Wardrobe.Stances.Length, Get = l => l.Stance, Set = (l, i) => l.Stance = i,
-                    Name = i => i == 0 ? "Regular · left foot fwd" : "Goofy · right foot fwd", Stance = true,
+                    Name = i => Loc.T(i == 0 ? "Regular · left foot fwd" : "Goofy · right foot fwd"), Stance = true,
                 },
                 // named by the foot itself, since that's the foot that pushes riding switch or fakie too
                 new Row
                 {
                     Label = "Push with", Focus = Full, Count = Wardrobe.PushFeet.Length, Get = l => l.Push, Set = (l, i) => l.Push = i,
-                    Name = i => (look.Goofy != (i == 1) ? "Left foot" : "Right foot") + (i == 1 ? " · mongo" : ""),
-                    Tip = l => "You push with your " + (l.PushesLeft ? "left" : "right") + " foot, riding switch and fakie too.",
+                    Name = i => Loc.T(look.Goofy != (i == 1) ? "Left foot" : "Right foot") + (i == 1 ? " · " + Loc.T("mongo") : ""),
+                    Tip = l => Loc.T(l.PushesLeft ? "You push with your left foot, riding switch and fakie too."
+                        : "You push with your right foot, riding switch and fakie too."),
                 },
             };
             var clothes = new List<Row>
@@ -205,7 +206,7 @@ namespace FlickCity
                 skater.SetShowroom(2);
                 stanceTimer = 2.8f;
                 cam.showFocus = Full;
-                Toast(look.Goofy ? "Goofy: right foot forward. Tricks and grinds turn the other way." : "Regular: left foot forward.");
+                Toast(Loc.T(look.Goofy ? "Goofy: right foot forward. Tricks and grinds turn the other way." : "Regular: left foot forward."));
             }
             if (r.Tip != null) Toast(r.Tip(look));
             int keep = selected;
@@ -362,6 +363,7 @@ namespace FlickCity
                 rowMid.Add(new Rect(x + labelW + arrow, y, w - labelW - arrow * 2f, rowH - u * 0.06f));
                 rowRight.Add(new Rect(x + w - arrow, y, arrow, rowH - u * 0.06f));
             }
+            noteRect = new Rect(x, top, w, rowH * 3f);
             float bw = (w - u * 0.2f) * 0.5f;
             randomRect = new Rect(x, panel.yMax - pad - footH, bw, footH);
             doneRect = new Rect(x + bw + u * 0.2f, panel.yMax - pad - footH, bw, footH);
@@ -403,6 +405,14 @@ namespace FlickCity
 
         void Text(Rect r, string text, GUIStyle style, Color color)
         {
+            int size = style.fontSize;
+            if (!style.wordWrap && !string.IsNullOrEmpty(text))
+            {
+                fitContent.text = text;
+                float need = style.CalcSize(fitContent).x, room = r.width * 0.96f;
+                if (need > room) style.fontSize = Mathf.Max(Mathf.RoundToInt(size * 0.6f), Mathf.FloorToInt(size * room / need));
+            }
+            text = Ui.BeginRtl(text, style, r.width, out Ui.RtlState rtl);
             Color old = style.normal.textColor;
             float o = Mathf.Max(1f, style.fontSize * 0.06f);
             style.normal.textColor = new Color(0f, 0f, 0f, color.a * 0.6f);
@@ -410,7 +420,11 @@ namespace FlickCity
             style.normal.textColor = color;
             GUI.Label(r, text, style);
             style.normal.textColor = old;
+            Ui.EndRtl(style, rtl);
+            style.fontSize = size;
         }
+
+        static readonly GUIContent fitContent = new GUIContent();
 
         void OnGUI()
         {
@@ -425,7 +439,7 @@ namespace FlickCity
             {
                 bool on = i == tab;
                 Fill(tabRects[i], on ? new Color(gold.r, gold.g, gold.b, 0.95f) : new Color(1f, 1f, 1f, 0.1f));
-                Text(tabRects[i], TabNames[i], tabStyle, on ? new Color(0.08f, 0.08f, 0.1f) : Color.white);
+                Text(tabRects[i], Loc.T(TabNames[i]), tabStyle, on ? new Color(0.08f, 0.08f, 0.1f) : Color.white);
             }
 
             for (int i = 0; i < rows.Count && i < rowAll.Count; i++)
@@ -433,7 +447,7 @@ namespace FlickCity
                 Row r = rows[i];
                 Rect all = rowAll[i];
                 if (i == selected) Fill(all, new Color(1f, 1f, 1f, 0.08f));
-                Text(new Rect(all.x + u * 0.2f, all.y, rowLeft[i].x - all.x - u * 0.2f, all.height), r.Label, label, new Color(1f, 1f, 1f, 0.75f));
+                Text(new Rect(all.x + u * 0.2f, all.y, rowLeft[i].x - all.x - u * 0.2f, all.height), Loc.T(r.Label), label, new Color(1f, 1f, 1f, 0.75f));
                 Fill(rowLeft[i], new Color(1f, 1f, 1f, 0.12f));
                 Fill(rowRight[i], new Color(1f, 1f, 1f, 0.12f));
                 Text(rowLeft[i], "‹", button, Color.white);
@@ -441,7 +455,7 @@ namespace FlickCity
 
                 int idx = Mathf.Clamp(r.Get(look), 0, r.Count - 1);
                 Rect mid = rowMid[i];
-                string name = r.Name(idx);
+                string name = r.Stance || r.Tip != null ? r.Name(idx) : Loc.T(r.Name(idx), r.Label);
                 if (r.Swatch != null)
                 {
                     float s = all.height * 0.62f;
@@ -452,27 +466,26 @@ namespace FlickCity
                 }
                 else Text(mid, name, value, Color.white);
             }
-            if (rows.Count == 0 && rowAll.Count > 0)
+            if (rows.Count == 0)
             {
-                Rect note = rowAll[0];
-                note.height *= 3f;
+                Rect note = noteRect;
                 small.wordWrap = true;
                 small.alignment = TextAnchor.UpperLeft;
-                Text(note, "This skater wears their own clothes.\nPick \"Build your own\" under Person (Rider) to dress your own.",
+                Text(note, Loc.T("This skater wears their own clothes.\nPick \"Build your own\" under Person (Rider) to dress your own."),
                     small, new Color(1f, 1f, 1f, 0.75f));
                 small.wordWrap = false;
                 small.alignment = TextAnchor.LowerRight;
             }
 
             Fill(randomRect, new Color(1f, 1f, 1f, 0.14f));
-            Text(randomRect, "Random", button, Color.white);
+            Text(randomRect, Loc.T("Random"), button, Color.white);
             Fill(doneRect, new Color(gold.r, gold.g, gold.b, 0.95f));
-            Text(doneRect, "Done", button, new Color(0.08f, 0.08f, 0.1f));
+            Text(doneRect, Loc.T("Done"), button, new Color(0.08f, 0.08f, 0.1f));
 
             Rect safe = Hud.SafeGuiRect();
             var hint = new Rect(panel.xMax + u, safe.yMax - u * 2.2f, safe.xMax - panel.xMax - u * 1.4f, u * 1.8f);
-            string keys = RawInput.HasKeyboard && !Application.isMobilePlatform ? "\nArrows choose · Q/E tabs · R random · Esc done" : "";
-            Text(hint, "Drag to turn the skater" + keys, small, new Color(1f, 1f, 1f, 0.65f));
+            string keys = RawInput.HasKeyboard && !Application.isMobilePlatform ? "\n" + Loc.T("Arrows choose · Q/E tabs · R random · Esc done") : "";
+            Text(hint, Loc.T("Drag to turn the skater") + keys, small, new Color(1f, 1f, 1f, 0.65f));
             if (toastTimer > 0f)
             {
                 var tr = new Rect(panel.xMax + u, safe.y + u * 0.5f, safe.xMax - panel.xMax - u * 1.4f, u * 1.2f);

@@ -208,6 +208,17 @@ Settings → Controls → Trick stick.
 - [ ] A shove-it swing that springs back before reaching the side: does it do nothing? (expected)
 - [ ] A controller for player 2 in a 2-player challenge
 
+## 13. Languages (version 0.18 and later)
+
+Settings → Language: English, עברית (Hebrew), РУССКИЙ (Russian). Not in 0.17.
+
+- [ ] A phone set to Hebrew or Russian starts the game in that language (before you pick one in Settings)
+- [ ] Hebrew and Russian letters show up at all (not as empty boxes)
+- [ ] Hebrew reads right to left, and the English trick names and numbers inside it read the right way round
+- [ ] The help screen, the trick list and the Skater screen fit in both languages (Russian words are long)
+- [ ] The challenge messages read naturally (Hebrew: nothing should sound like it's only for boys or only for girls)
+- [ ] Anything that's still in English and shouldn't be: ______________________
+
 ## Already known (no need to report)
 
 - The help screen doesn't mention the park editor yet.

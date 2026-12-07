@@ -330,15 +330,15 @@ namespace FlickCity
             Add(s, "Nose Manual", Say("Hold halfway up", "Tap the nose, then hold it"),
                 board ? Gesture.TapThenHold(Up) : Gesture.HoldAt(Up, 0.42f));
 
-            // Spins and body flips come from steering and the push / brake side, not the trick stick.
-            string tilt = board && SkateControls.Scheme == ControlScheme.TiltBoard
-                ? "tip the phone forward (back), or push (brake) with your left thumb"
-                : "push (brake): up (down) on the left thumb, W (S), or the left stick";
-            Category sp = Cat("SPINS & FLIPS", Say(
-                "Spins: steer hard as you pop and in the air; hold it longer to go further round. Body flips: in the air " +
-                "with time to go round, " + tilt + ". Keep holding for a double. Land right way up or slam.",
-                "Spins: steer hard as you pop and in the air; hold it longer to go further round. Body flips: in the air " +
-                "with time to go round, " + tilt + ". Keep holding for a double. Land right way up or slam."));
+            // Spins and body flips come from steering and the push / brake side, not the trick stick. (Each note is
+            // whole, so it's translated whole.)
+            Category sp = Cat("SPINS & FLIPS", board && SkateControls.Scheme == ControlScheme.TiltBoard
+                ? "Spins: steer hard as you pop and in the air; hold it longer to go further round. Body flips: in the air " +
+                  "with time to go round, tip the phone forward (back), or push (brake) with your left thumb. Keep holding " +
+                  "for a double. Land right way up or slam."
+                : "Spins: steer hard as you pop and in the air; hold it longer to go further round. Body flips: in the air " +
+                  "with time to go round, push (brake): up (down) on the left thumb, W (S), or the left stick. Keep " +
+                  "holding for a double. Land right way up or slam.");
             Add(sp, "FS / BS 180, 360 ...", Say("Steer and hold it through the air", "Tilt (steer) and hold it through the air"), Gesture.None());
             Add(sp, "Half-Cab", Say("Rolling fakie, ollie with a 180", "Rolling fakie, ollie with a 180"), Gesture.None());
             Add(sp, "Cab", Say("Rolling fakie, ollie with a 360", "Rolling fakie, ollie with a 360"), Gesture.None());

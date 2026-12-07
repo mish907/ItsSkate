@@ -665,7 +665,7 @@ namespace FlickCity
                 if (into <= 0.05f) return;
                 if (first && into > wallBailSpeed)
                 {
-                    Bail("Ran into a wall");
+                    Bail(Loc.T("Ran into a wall"));
                     return;
                 }
                 // slide along the wall
@@ -684,11 +684,11 @@ namespace FlickCity
                 if (n.y > 0.55f)
                 {
                     // coming down onto a rail (not grinding it) you hang up on it; anything else you land on
-                    if (IsBar(c.collider)) { if (Vector3.Dot(body.linearVelocity, n) < 0f) Bail("Hung up on the rail"); }
+                    if (IsBar(c.collider)) { if (Vector3.Dot(body.linearVelocity, n) < 0f) Bail(Loc.T("Hung up on the rail")); }
                     else if (landGrace <= 0f && Vector3.Dot(body.linearVelocity, n) < 0.5f) Land(cp.point, n);
                     return;
                 }
-                if (first && Mathf.Abs(Vector3.Dot(c.relativeVelocity, n)) > wallBailSpeed) Bail("Slammed into a wall");
+                if (first && Mathf.Abs(Vector3.Dot(c.relativeVelocity, n)) > wallBailSpeed) Bail(Loc.T("Slammed into a wall"));
             }
         }
 
@@ -1008,10 +1008,10 @@ namespace FlickCity
         {
             Vector3 v = body.linearVelocity;
             float impact = -Vector3.Dot(v, n);
-            if (!BodyFlipLanded()) { Bail(bodyFlipDir > 0 ? "Under-rotated the frontflip" : "Under-rotated the backflip"); return; }
-            if (trickActive && TrickProgress < 0.8f) { Bail("Didn't catch the " + trick.Name); return; }
-            if (Vector3.Angle(airUp, n) > 55f) { Bail("Landed crooked"); return; }
-            if (impact > maxLandingImpact) { Bail("Too big a drop"); return; }
+            if (!BodyFlipLanded()) { Bail(Loc.T(bodyFlipDir > 0 ? "Under-rotated the frontflip" : "Under-rotated the backflip")); return; }
+            if (trickActive && TrickProgress < 0.8f) { Bail(Loc.F("Didn't catch the {0}", trick.Name)); return; }
+            if (Vector3.Angle(airUp, n) > 55f) { Bail(Loc.T("Landed crooked")); return; }
+            if (impact > maxLandingImpact) { Bail(Loc.T("Too big a drop")); return; }
 
             Vector3 vt = Vector3.ProjectOnPlane(v, n);
             Vector3 fwd = Vector3.ProjectOnPlane(airForward, n).normalized;
@@ -1023,7 +1023,7 @@ namespace FlickCity
                 // it's sketchy (you scrub speed and wobble); too far and you can't ride it out.
                 float ang = Vector3.SignedAngle(fwd, vt, n);
                 float off = Mathf.Min(Mathf.Abs(ang), 180f - Mathf.Abs(ang));
-                if (off > sideLanding) { Bail("Landed sideways"); return; }
+                if (off > sideLanding) { Bail(Loc.T("Landed sideways")); return; }
                 if (Mathf.Abs(ang) <= 90f) { forward = vt / vm; speed = vm; }
                 else { forward = -vt / vm; speed = -vm; }
                 if (off > cleanLanding)
@@ -1142,7 +1142,7 @@ namespace FlickCity
                 // Not meaning to grind it: a ledge or a curb you just land on, but a rail the board has come down onto
                 // you hang up on.
                 if (best.Kind != "Rail" || bestLat > 0.22f || bestAbove > 0.03f || v.y >= 0f) return false;
-                Bail("Hung up on the rail");
+                Bail(Loc.T("Hung up on the rail"));
                 return true;
             }
             StartGrind(best, bestS, v);
@@ -1175,8 +1175,8 @@ namespace FlickCity
 
         void StartGrind(GrindRail r, float s, Vector3 v)
         {
-            if (trickActive && TrickProgress < 0.75f) { Bail("Landed on it mid-flip"); return; }
-            if (!BodyFlipLanded()) { Bail("Came down on it upside down"); return; }
+            if (trickActive && TrickProgress < 0.75f) { Bail(Loc.T("Landed on it mid-flip")); return; }
+            if (!BodyFlipLanded()) { Bail(Loc.T("Came down on it upside down")); return; }
             trickActive = false;
             rig.EndFlip();
             EndGrab();

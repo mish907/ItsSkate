@@ -172,6 +172,7 @@ namespace FlickCity
         // The old plain shadowed text, for the help screen's small print.
         void Shadow(Rect r, string text, GUIStyle style, Color color)
         {
+            text = Ui.BeginRtl(text, style, r.width, out Ui.RtlState rtl);
             Color old = style.normal.textColor;
             float o = Mathf.Max(1f, style.fontSize * 0.07f);
             style.normal.textColor = new Color(0f, 0f, 0f, color.a * 0.7f);
@@ -179,6 +180,7 @@ namespace FlickCity
             style.normal.textColor = color;
             GUI.Label(r, text, style);
             style.normal.textColor = old;
+            Ui.EndRtl(style, rtl);
         }
 
         void OnGUI()
@@ -209,18 +211,18 @@ namespace FlickCity
             }
 
             DrawButton(Button.Switch, "SWITCH", skater != null && skater.IsSwitch);
-            DrawButton(Button.Camera, "CAM");
-            DrawButton(Button.Reset, "RESET");
-            DrawButton(Button.Menu, "MENU");
-            DrawButton(Button.MarkSet, "MARK");
-            if (HasMarker) DrawButton(Button.MarkGo, "BACK");
+            DrawButton(Button.Camera, Loc.T("CAM"));
+            DrawButton(Button.Reset, Loc.T("RESET"));
+            DrawButton(Button.Menu, Loc.T("MENU"));
+            DrawButton(Button.MarkSet, Loc.T("MARK"));
+            if (HasMarker) DrawButton(Button.MarkGo, Loc.T("BACK", "marker"));
 
             if (controls != null) controls.DrawGUI();
 
             if (!HelpVisible && controls != null && !controls.TouchMode)
             {
                 Shadow(new Rect(safe.x, safe.yMax - u * 0.95f, safe.width, u * 0.8f),
-                    "W push · A/D steer · S brake (fast = powerslide; in the air W/S = flips) · hold left mouse and flick = tricks · arrows = trick stick · 1 mark / 2 back · Esc = menu · H = help",
+                    Loc.T("W push · A/D steer · S brake (fast = powerslide; in the air W/S = flips) · hold left mouse and flick = tricks · arrows = trick stick · 1 mark / 2 back · Esc = menu · H = help"),
                     smallCentered, new Color(1f, 1f, 1f, 0.5f));
             }
 
@@ -235,7 +237,7 @@ namespace FlickCity
             Ui.Text(new Rect(x, y, u * 12f, u * 1.1f), score.Total.ToString("N0"), label, Color.white, 1.45f);
             if (skater != null)
             {
-                string spd = Mathf.RoundToInt(skater.Speed * 3.6f) + " KM/H" + (skater.IsSwitch ? "  ·  SWITCH" : "") +
+                string spd = Mathf.RoundToInt(skater.Speed * 3.6f) + " " + Loc.T("KM/H") + (skater.IsSwitch ? "  ·  SWITCH" : "") +
                              (skater.IsFakie ? "  ·  FAKIE" : "");
                 Ui.Text(new Rect(x, y + u * 1.05f, u * 12f, u * 0.7f), spd, label, new Color(1f, 1f, 1f, 0.7f), 0.75f);
             }
@@ -310,143 +312,196 @@ namespace FlickCity
             float total = colW * 4f + gap * 3f;
             float x0 = safe.x + (safe.width - total) * 0.5f;
             float hgt = safe.height - u * 4.2f;
-            const string H = "<color=#FFCC38><b>", E = "</b></color>";
 
             if (controls != null && controls.BoardMode)
             {
-                DrawBoardHelp(x0, top, colW, gap, hgt, H, E);
-                Ui.Text(new Rect(safe.x, safe.yMax - u * 1.1f, safe.width, u), "TAP OR PRESS ANY KEY TO SKATE", button, Color.white);
+                DrawColumns(BoardHelpColumns(), x0, top, colW, gap, hgt);
+                Ui.Text(new Rect(safe.x, safe.yMax - u * 1.1f, safe.width, u), Loc.T("TAP OR PRESS ANY KEY TO SKATE"), button, Color.white);
                 return;
             }
 
-            GUI.Label(new Rect(x0, top, colW, hgt),
-                H + "PHONE" + E + "\n" +
+            var cols = new string[4];
+            cols[0] = Column(
+                Head("PHONE"),
                 "<b>Left side</b>: steering pad. Drag left/right to steer (hard left/right spins you in the air), up to push, " +
                 "down to brake. Brake fast = <b>powerslide</b>. A quick tap also pushes. Hold push through a ramp's curve to " +
-                "<b>pump</b> it for speed.\n" +
-                "<b>Right side</b>: trick stick. Thumb down, <b>pull back, then flick</b>. A snappy flick pops higher.\n" +
+                "<b>pump</b> it for speed.",
+                "<b>Right side</b>: trick stick. Thumb down, <b>pull back, then flick</b>. A snappy flick pops higher.",
                 "Hold it halfway back / up on the ground = manual / nose manual (or land with it held). Flick from " +
-                "there for a trick out of it.\n" +
+                "there for a trick out of it.",
                 "<b>SWITCH</b> (right, above the stick): turn round and ride with the other foot forward. Rolling " +
-                "fakie, it turns you to face the way you're going.\n\n" +
-                H + "PC (TESTING)" + E + "\n" +
-                "W push · A/D steer · S brake · Alt switch\n" +
-                "Left mouse or arrow keys = trick stick\n" +
-                "Space J L K I U O N M: ollie, kickflip, heelflip, shove-its, varials, 360 flip, laser flip\n" +
-                "G hardflip · V inward heel · B impossible · Y double kickflip · P 360 shove-it\n" +
-                "Ctrl + key = nollie · Z/X manuals · E/Q/Shift/F grabs (+ arrows to tweak) · W/S in the air = flips\n" +
-                "1 drop a marker · 2 back to it · R reset · T spot · C camera · F2 graphics · Tab skater · H help · Esc menu\n\n" +
-                H + "MENU" + E + " (top right): maps, spots, your skater (a real person or your own), stance, board and settings",
-                help);
-            GUI.Label(new Rect(x0 + (colW + gap), top, colW, hgt),
-                H + "FLIP TRICKS" + E + " (pull back first)\n" +
-                "Up: <b>Ollie</b> · up-right: <b>Kickflip</b> · up-left: <b>Heelflip</b>\n" +
-                "...and keep sweeping round: <b>Double</b>, <b>Triple</b>, <b>Quad</b>\n" +
-                "Round to the right: <b>BS Shove-it</b> · to the left: <b>FS Shove-it</b>\n" +
-                "From the left, round the bottom to the right: <b>BS 360 Shove-it</b> (from the right: <b>FS</b>)\n" +
-                "Up, then straight back down: <b>Impossible</b>\n" +
-                H + "SHOVE-IT + FLIP" + E + "\n" +
-                "Do the shove-it part round the edge, then flick the flip: up-right kickflip, up-left heelflip.\n" +
-                "Back, a little right: up-right <b>Varial Kickflip</b>, up-left <b>Inward Heelflip</b>\n" +
-                "Back, a little left: up-right <b>Hardflip</b>, up-left <b>Varial Heelflip</b>\n" +
-                "Left, round to the bottom: up-right <b>360 Flip</b>, up-left <b>360 Inward Heel</b>\n" +
-                "Right, round to the bottom: up-left <b>Laser Flip</b>, up-right <b>360 Hardflip</b>\n" +
-                "Push up first instead of back: <b>Nollie</b>\n" +
-                "Spin 180 with a flip: <b>BS Flip</b>, <b>FS Heelflip</b>, <b>Bigspin</b> ...",
-                help);
-            GUI.Label(new Rect(x0 + (colW + gap) * 2f, top, colW, hgt),
-                H + "GRINDS AND SLIDES" + E + "\n" +
+                "fakie, it turns you to face the way you're going.",
+                "",
+                Head("PC (TESTING)"),
+                "W push · A/D steer · S brake · Alt switch",
+                "Left mouse or arrow keys = trick stick",
+                "Space J L K I U O N M: ollie, kickflip, heelflip, shove-its, varials, 360 flip, laser flip",
+                "G hardflip · V inward heel · B impossible · Y double kickflip · P 360 shove-it",
+                "Ctrl + key = nollie · Z/X manuals · E/Q/Shift/F grabs (+ arrows to tweak) · W/S in the air = flips",
+                "1 drop a marker · 2 back to it · R reset · T spot · C camera · F2 graphics · Tab skater · H help · Esc menu",
+                "",
+                Head("MENU") + " " + Loc.T("(top right): maps, spots, your skater (a real person or your own), stance, board and settings"));
+            cols[1] = Column(
+                Head("FLIP TRICKS") + " " + Loc.T("(pull back first)"),
+                "Up: <b>Ollie</b> · up-right: <b>Kickflip</b> · up-left: <b>Heelflip</b>",
+                "...and keep sweeping round: <b>Double</b>, <b>Triple</b>, <b>Quad</b>",
+                "Round to the right: <b>BS Shove-it</b> · to the left: <b>FS Shove-it</b>",
+                "From the left, round the bottom to the right: <b>BS 360 Shove-it</b> (from the right: <b>FS</b>)",
+                "Up, then straight back down: <b>Impossible</b>",
+                Head("SHOVE-IT + FLIP"),
+                "Do the shove-it part round the edge, then flick the flip: up-right kickflip, up-left heelflip.",
+                "Back, a little right: up-right <b>Varial Kickflip</b>, up-left <b>Inward Heelflip</b>",
+                "Back, a little left: up-right <b>Hardflip</b>, up-left <b>Varial Heelflip</b>",
+                "Left, round to the bottom: up-right <b>360 Flip</b>, up-left <b>360 Inward Heel</b>",
+                "Right, round to the bottom: up-left <b>Laser Flip</b>, up-right <b>360 Hardflip</b>",
+                "Push up first instead of back: <b>Nollie</b>",
+                "Spin 180 with a flip: <b>BS Flip</b>, <b>FS Heelflip</b>, <b>Bigspin</b> ...");
+            cols[2] = Column(
+                Head("GRINDS AND SLIDES"),
                 "Jump at a rail, ledge or curb and <b>push the stick</b> in the air: no push, no grind (and come down on a " +
                 "rail without one and you hang up on it). Board straight = grind, sideways = slide. Which way you push " +
-                "picks it (\"toward\" = the rail's side):\n" +
+                "picks it (\"toward\" = the rail's side):",
                 "<b>Straight</b>: toward 50-50 · down + toward <b>5-0</b> (tail grind) · up + toward <b>Nosegrind</b> · " +
-                "down Feeble · up Crooked · down + away Smith · up + away Overcrook · away Willy\n" +
+                "down Feeble · up Crooked · down + away Smith · up + away Overcrook · away Willy",
                 "<b>Sideways</b>: toward Boardslide (Lipslide if the tail went over) · down + toward Tailslide · " +
-                "up + toward Noseslide · down Bluntslide · up Nosebluntslide\n" +
-                "Hold another way to change it. Flick to pop off with a trick; jump off and leave the stick and you're off.\n\n" +
-                H + "WALL RIDES" + E + "\n" +
+                "up + toward Noseslide · down Bluntslide · up Nosebluntslide",
+                "Hold another way to change it. Flick to pop off with a trick; jump off and leave the stick and you're off.",
+                "",
+                Head("WALL RIDES"),
                 "Going along a wall, jump and push the stick toward it. Real gravity: you ride up it and back down. " +
-                "Flick to pop off it with a trick.",
-                help);
-            GUI.Label(new Rect(x0 + (colW + gap) * 3f, top, colW, hgt),
-                H + "IN THE AIR" + E + "\n" +
+                "Flick to pop off it with a trick.");
+            cols[3] = Column(
+                Head("IN THE AIR"),
                 "<b>Grabs</b>: hold the stick. Right Indy · left Melon · down Tail · up Nose · up-right Mute · " +
                 "up-left Method · down-right Crail · down-left Stalefish. Then slide up, down or across to tweak it " +
-                "(Nosebone, Tailbone, Tuck Knee, Christ Air, Rocket Air ... see the Trick list)\n" +
+                "(Nosebone, Tailbone, Tuck Knee, Christ Air, Rocket Air ... see the Trick list)",
                 "<b>Late tricks</b>: once the board is caught, flick quickly out and back (no pull-back). " +
                 "Right Kickflip · left Heelflip · down-right / down-left <b>Backfoot</b> flips · up Impossible. " +
-                "Swing round the bottom for a late shove-it, or do any full trick again.\n" +
-                "<b>Body flips</b>: with big air, push (forward) = Frontflip, brake (back) = Backflip. Hold for a double.\n" +
-                "Steer to spin. Catch the board before you land, and land straight: a bit off is sketchy, too far off and you bail.\n\n" +
-                "Land tricks in a row for a combo. Roll away to bank it. Bail and it's gone. MARK drops a spot to come BACK to.",
-                help);
+                "Swing round the bottom for a late shove-it, or do any full trick again.",
+                "<b>Body flips</b>: with big air, push (forward) = Frontflip, brake (back) = Backflip. Hold for a double.",
+                "Steer to spin. Catch the board before you land, and land straight: a bit off is sketchy, too far off and you bail.",
+                "",
+                "Land tricks in a row for a combo. Roll away to bank it. Bail and it's gone. MARK drops a spot to come BACK to.");
+            DrawColumns(cols, x0, top, colW, gap, hgt);
 
-            Ui.Text(new Rect(safe.x, safe.yMax - u * 1.1f, safe.width, u), "TAP OR PRESS ANY KEY TO SKATE", button, Color.white);
+            Ui.Text(new Rect(safe.x, safe.yMax - u * 1.1f, safe.width, u), Loc.T("TAP OR PRESS ANY KEY TO SKATE"), button, Color.white);
+        }
+
+        // A help heading in gold.
+        static string Head(string english) => "<color=#FFCC38><b>" + Loc.T(english) + "</b></color>";
+
+        // A help column: each paragraph translated on its own (a heading is already done), one to a line; "" is a
+        // blank line, null is left out.
+        static string Column(params string[] paragraphs)
+        {
+            var lines = new System.Collections.Generic.List<string>(paragraphs.Length);
+            foreach (string p in paragraphs)
+                if (p != null) lines.Add(p.StartsWith("<color") ? p : Loc.T(p));
+            return string.Join("\n", lines);
+        }
+
+        // The four help columns side by side. A longer language (Russian) can run past the bottom at the help's size,
+        // so the text is made smaller, down to 70%, until every column fits. Worked out again only when the text or
+        // the screen changes.
+        int fitSize;
+        long fitKey = -1;
+
+        void DrawColumns(string[] cols, float x0, float top, float colW, float gap, float hgt)
+        {
+            int baseSize = help.fontSize;
+            long key = ((long)baseSize << 48) ^ ((long)Mathf.RoundToInt(colW) << 32) ^ ((long)Mathf.RoundToInt(hgt) << 16)
+                ^ (long)(cols[0].Length + cols[1].Length * 3 + cols[2].Length * 7 + cols[3].Length * 13 + (int)Loc.Current * 100003);
+            if (key != fitKey)
+            {
+                fitKey = key;
+                var content = new GUIContent();
+                int least = Mathf.CeilToInt(baseSize * 0.7f);
+                for (fitSize = baseSize; fitSize > least; fitSize--)
+                {
+                    help.fontSize = fitSize;
+                    bool fits = true;
+                    foreach (string c in cols)
+                    {
+                        content.text = c;
+                        if (help.CalcHeight(content, colW) > hgt) { fits = false; break; }
+                    }
+                    if (fits) break;
+                }
+            }
+            help.fontSize = fitSize;
+            for (int i = 0; i < cols.Length; i++)
+            {
+                int slot = Loc.Rtl ? cols.Length - 1 - i : i;   // read right to left in Hebrew: the first column on the right
+                Ui.Label(new Rect(x0 + (colW + gap) * slot, top, colW, hgt), cols[i], help);
+            }
+            help.fontSize = baseSize;
         }
 
         // The phone's help with the trick board: the same moves as the stick, drawn on the board from where your foot
         // would go ("the tail" is the stick's "back", "the nose" its "up", the edges its sides).
-        void DrawBoardHelp(float x0, float top, float colW, float gap, float hgt, string H, string E)
+        string[] BoardHelpColumns()
         {
             bool tilt = SkateControls.Scheme == ControlScheme.TiltBoard;
-            GUI.Label(new Rect(x0, top, colW, hgt),
-                H + "PHONE" + E + "\n" +
-                (tilt
+            var cols = new string[4];
+            cols[0] = Column(
+                Head("PHONE"),
+                tilt
                     ? "<b>Tilt the phone</b> like a steering wheel to turn (and to spin in the air). Tip it forward to " +
-                      "crouch (pumps ramps), back to brake. Menu → Settings → Center tilt if straight feels off.\n" +
-                      "<b>Left side</b>: tap to push, or hold it up to keep pushing; hold it down to brake (fast = " +
-                      "<b>powerslide</b>). Hold push through a ramp's curve to <b>pump</b>.\n"
+                      "crouch (pumps ramps), back to brake. Menu → Settings → Center tilt if straight feels off."
                     : "<b>Left side</b>: steering pad. Drag left/right to steer (and spin in the air), up to push, down " +
-                      "to brake (fast = <b>powerslide</b>). A quick tap also pushes.\n") +
+                      "to brake (fast = <b>powerslide</b>). A quick tap also pushes.",
+                tilt
+                    ? "<b>Left side</b>: tap to push, or hold it up to keep pushing; hold it down to brake (fast = " +
+                      "<b>powerslide</b>). Hold push through a ramp's curve to <b>pump</b>."
+                    : null,
                 "<b>The board</b> (bottom right, nose up): tricks are drawn on it from where your foot would go. " +
-                "Put your thumb on the <b>tail</b> and swipe: the bigger and snappier, the higher the pop.\n" +
+                "Put your thumb on the <b>tail</b> and swipe: the bigger and snappier, the higher the pop.",
                 "<b>Manual</b>: tap the tail, then hold it. <b>Nose manual</b>: tap the nose, then hold it. Or land " +
-                "with your thumb on the tail / nose. Swipe from there for a trick out of it.\n" +
-                "<b>SWITCH</b> (beside the board's nose): ride with the other foot forward.\n" +
-                "Menu → Settings → Controls: tilt or thumb steering, or the trick stick instead of the board.",
-                help);
-            GUI.Label(new Rect(x0 + (colW + gap), top, colW, hgt),
-                H + "FLIP TRICKS" + E + " (start on the tail)\n" +
+                "with your thumb on the tail / nose. Swipe from there for a trick out of it.",
+                "<b>SWITCH</b> (beside the board's nose): ride with the other foot forward.",
+                "Menu → Settings → Controls: tilt or thumb steering, or the trick stick instead of the board.");
+            cols[1] = Column(
+                Head("FLIP TRICKS") + " " + Loc.T("(start on the tail)"),
                 "Straight up the board: <b>Ollie</b> · up and out past the nose's right corner: <b>Kickflip</b> · " +
-                "past its left corner: <b>Heelflip</b>\n" +
-                "...and keep curling round: <b>Double</b>, <b>Triple</b>, <b>Quad</b>\n" +
-                "Round the right edge: <b>BS Shove-it</b> · the left edge: <b>FS Shove-it</b>\n" +
-                "From the left edge, round the tail to the right edge: <b>BS 360 Shove-it</b> (from the right: <b>FS</b>)\n" +
-                "Up, then straight back down: <b>Impossible</b>\n" +
-                H + "SHOVE-IT + FLIP" + E + "\n" +
+                "past its left corner: <b>Heelflip</b>",
+                "...and keep curling round: <b>Double</b>, <b>Triple</b>, <b>Quad</b>",
+                "Round the right edge: <b>BS Shove-it</b> · the left edge: <b>FS Shove-it</b>",
+                "From the left edge, round the tail to the right edge: <b>BS 360 Shove-it</b> (from the right: <b>FS</b>)",
+                "Up, then straight back down: <b>Impossible</b>",
+                Head("SHOVE-IT + FLIP"),
                 "Slide along the tail out to its edge first (a clear corner, not a curve), then flick out past a " +
-                "corner of the nose.\n" +
-                "Tail, slide right: right corner <b>Varial Kickflip</b>, left corner <b>Inward Heelflip</b>\n" +
-                "Tail, slide left: right corner <b>Hardflip</b>, left corner <b>Varial Heelflip</b>\n" +
-                "Left edge, round the tail: right corner <b>360 Flip</b>, left corner <b>360 Inward Heel</b>\n" +
-                "Right edge, round the tail: left corner <b>Laser Flip</b>, right corner <b>360 Hardflip</b>\n" +
-                "Start on the nose instead of the tail: <b>Nollie</b> anything",
-                help);
-            GUI.Label(new Rect(x0 + (colW + gap) * 2f, top, colW, hgt),
-                H + "GRINDS AND SLIDES" + E + "\n" +
+                "corner of the nose.",
+                "Tail, slide right: right corner <b>Varial Kickflip</b>, left corner <b>Inward Heelflip</b>",
+                "Tail, slide left: right corner <b>Hardflip</b>, left corner <b>Varial Heelflip</b>",
+                "Left edge, round the tail: right corner <b>360 Flip</b>, left corner <b>360 Inward Heel</b>",
+                "Right edge, round the tail: left corner <b>Laser Flip</b>, right corner <b>360 Hardflip</b>",
+                "Start on the nose instead of the tail: <b>Nollie</b> anything");
+            cols[2] = Column(
+                Head("GRINDS AND SLIDES"),
                 "Jump at a rail, ledge or curb and <b>press the board</b> in the air: no press, no grind. Where you press " +
-                "picks it (\"toward\" = the rail's side):\n" +
+                "picks it (\"toward\" = the rail's side):",
                 "<b>Middle</b>: 50-50 (sideways: Boardslide) · tail corner toward the rail <b>5-0</b> · nose corner " +
                 "toward <b>Nosegrind</b> · tail Feeble · nose Crooked · tail corner away Smith · nose corner away " +
-                "Overcrook · edge away Willy\n" +
+                "Overcrook · edge away Willy",
                 "<b>Sideways</b>: tail corner toward Tailslide · nose corner toward Noseslide · tail Bluntslide · nose " +
-                "Nosebluntslide\n" +
-                "Press somewhere else to change it. Swipe to pop off with a trick.\n\n" +
-                H + "WALL RIDES" + E + "\n" +
-                "Going along a wall, jump and press the board's edge on the wall's side.",
-                help);
-            GUI.Label(new Rect(x0 + (colW + gap) * 3f, top, colW, hgt),
-                H + "IN THE AIR" + E + "\n" +
+                "Nosebluntslide",
+                "Press somewhere else to change it. Swipe to pop off with a trick.",
+                "",
+                Head("WALL RIDES"),
+                "Going along a wall, jump and press the board's edge on the wall's side.");
+            cols[3] = Column(
+                Head("IN THE AIR"),
                 "<b>Grabs</b>: hold part of the board. Right edge Indy · left edge Melon · tail Tail grab · nose Nose " +
                 "grab · nose corners Mute / Method · tail corners Crail / Stalefish. Then slide your thumb toward the " +
-                "nose, the tail or across to tweak it (Nosebone, Tuck Knee, Christ Air, Rocket Air ... see the Trick list)\n" +
+                "nose, the tail or across to tweak it (Nosebone, Tuck Knee, Christ Air, Rocket Air ... see the Trick list)",
                 "<b>Late tricks</b>: once the board is caught, a quick tap or flick on it. Right edge Kickflip · left " +
-                "edge Heelflip · a tail corner a <b>Backfoot</b> flip · nose Impossible. Round the tail: a late shove-it.\n" +
-                "<b>Body flips</b>: with big air, " + (tilt ? "tip the phone back (Backflip) or forward (Frontflip)"
-                    : "hold the left side down (Backflip) or up (Frontflip)") + ". Hold it for a double.\n" +
-                "<b>Trick Mode</b>: time slows while your thumb is on the board (Settings).\n" +
-                "Catch the board and land straight, or you bail. MARK drops a spot to come BACK to.",
-                help);
+                "edge Heelflip · a tail corner a <b>Backfoot</b> flip · nose Impossible. Round the tail: a late shove-it.",
+                tilt
+                    ? "<b>Body flips</b>: with big air, tip the phone back (Backflip) or forward (Frontflip). Hold it for a double."
+                    : "<b>Body flips</b>: with big air, hold the left side down (Backflip) or up (Frontflip). Hold it for a double.",
+                "<b>Trick Mode</b>: time slows while your thumb is on the board (Settings).",
+                "Catch the board and land straight, or you bail. MARK drops a spot to come BACK to.");
+            return cols;
         }
     }
 }

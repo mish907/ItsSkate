@@ -10,7 +10,8 @@ namespace FlickCity
     /// Main: skate (or resume), the map, its spots, the trick list, the Skater screen, settings, how to play, quit.
     /// Map: Flick City or World Spots. Spots: every spot on the map. Trick list: every move with a picture of how to
     /// do it on the trick board or stick (TrickList), a tab per kind. Settings: graphics, camera, sound, controls (tilt
-    /// or thumb steering with the trick board, or the trick stick), tilt sensitivity and centring.
+    /// or thumb steering with the trick board, or the trick stick), tilt sensitivity and centring, and the language
+    /// (Loc: every label is translated as it's added, so changing it rebuilds the page in the new language).
     /// Taps and clicks are read directly (like the Skater screen), so it works with a finger, a mouse, the keyboard
     /// (arrows, Enter, Esc) or a controller (d-pad, A, B).
     /// </summary>
@@ -66,6 +67,8 @@ namespace FlickCity
 
         void Add(string label, string val, Action<int> act) => items.Add(new Item { Label = label, Value = val, Act = act });
 
+        static string MapName(int map) => Loc.T(Game.MapNames[map]).ToUpperInvariant();
+
         // a spot's name without its city ("EMB · SF" → "EMB"), to fit beside a label
         static string Short(string spot)
         {
@@ -79,10 +82,10 @@ namespace FlickCity
             switch (page)
             {
                 case Page.Main:
-                    Add(game.Started ? "RESUME" : "SKATE", null, d => { if (d == 0) game.Resume(); });
-                    Add("CHALLENGES", game.Challenges.Active ? "PLAYING" : null,
+                    Add(Loc.T(game.Started ? "RESUME" : "SKATE"), null, d => { if (d == 0) game.Resume(); });
+                    Add(Loc.T("CHALLENGES"), game.Challenges.Active ? Loc.T("PLAYING") : null,
                         d => { if (d == 0) Go(Page.Challenges); });
-                    Add("MAP", Game.MapNames[game.Map].ToUpperInvariant(), d =>
+                    Add(Loc.T("MAP"), MapName(game.Map), d =>
                     {
                         if (d == 0) Go(Page.Maps);
                         else
@@ -91,26 +94,26 @@ namespace FlickCity
                             Build();
                         }
                     });
-                    Add("SPOTS", Short(game.Spots[game.SpotIndex].Name), d => { if (d == 0) Go(Page.Spots); });
-                    Add("PARK EDITOR", game.ParkPieces > 0 ? game.ParkPieces + " PIECES" : null, d => { if (d == 0) game.OpenParkEditor(); });
-                    Add("TRICK LIST", null, d => { if (d == 0) Go(Page.Tricks); });
-                    Add("SKATER", null, d => { if (d == 0) game.OpenSkaterFromMenu(); });
-                    Add("SETTINGS", null, d => { if (d == 0) Go(Page.Settings); });
-                    Add("HOW TO PLAY", null, d => { if (d == 0) game.OpenHelpFromMenu(); });
-                    Add("QUIT", null, d => { if (d == 0) game.Quit(); });
+                    Add(Loc.T("SPOTS"), Short(game.Spots[game.SpotIndex].Name), d => { if (d == 0) Go(Page.Spots); });
+                    Add(Loc.T("PARK EDITOR"), game.ParkPieces > 0 ? Loc.Count(game.ParkPieces, "{0} piece", "{0} pieces").ToUpperInvariant() : null, d => { if (d == 0) game.OpenParkEditor(); });
+                    Add(Loc.T("TRICK LIST"), null, d => { if (d == 0) Go(Page.Tricks); });
+                    Add(Loc.T("SKATER"), null, d => { if (d == 0) game.OpenSkaterFromMenu(); });
+                    Add(Loc.T("SETTINGS"), null, d => { if (d == 0) Go(Page.Settings); });
+                    Add(Loc.T("HOW TO PLAY"), null, d => { if (d == 0) game.OpenHelpFromMenu(); });
+                    Add(Loc.T("QUIT"), null, d => { if (d == 0) game.Quit(); });
                     break;
                 case Page.Maps:
                     for (int i = 0; i < Game.MapNames.Length; i++)
                     {
                         int m = i;
-                        Add(Game.MapNames[i].ToUpperInvariant(), m == game.Map ? "HERE" : null, d =>
+                        Add(MapName(i), m == game.Map ? Loc.T("HERE") : null, d =>
                         {
                             if (d != 0) return;
                             game.LoadMap(m);
                             Go(Page.Main);
                         });
                     }
-                    Add("BACK", null, d => { if (d == 0) Go(Page.Main); });
+                    Add(Loc.T("BACK"), null, d => { if (d == 0) Go(Page.Main); });
                     break;
                 case Page.Spots:
                     for (int i = 0; i < game.Spots.Count; i++)
@@ -118,37 +121,37 @@ namespace FlickCity
                         int s = i;
                         Add(game.Spots[i].Name.ToUpperInvariant(), null, d => { if (d == 0) game.GoToSpot(s); });
                     }
-                    Add("BACK", null, d => { if (d == 0) Go(Page.Main); });
+                    Add(Loc.T("BACK"), null, d => { if (d == 0) Go(Page.Main); });
                     break;
                 case Page.Tricks:
                     for (int i = 0; i < TrickList.Categories.Count; i++)
                     {
                         int c = i;
-                        Add(TrickList.Categories[i].Name, null, d => { if (d == 0) trickCat = c; });
+                        Add(Loc.T(TrickList.Categories[i].Name), null, d => { if (d == 0) trickCat = c; });
                     }
-                    Add("BACK", null, d => { if (d == 0) Go(Page.Main); });
+                    Add(Loc.T("BACK"), null, d => { if (d == 0) Go(Page.Main); });
                     break;
                 case Page.Challenges:
                 {
                     Challenges ch = game.Challenges;
                     if (ch.Active)
-                        Add("QUIT " + Challenges.ModeNames[(int)ch.Mode], null, d =>
+                        Add(Loc.F("QUIT {0}", Loc.T(Challenges.ModeNames[(int)ch.Mode])), null, d =>
                         {
                             if (d != 0) return;
                             ch.Quit();
                             game.Resume();
                         });
-                    Add("GAME OF S.K.A.T.E.", null, d => { if (d == 0) game.StartChallenge(ChallengeMode.Skate); });
-                    Add("1-UP", null, d => { if (d == 0) game.StartChallenge(ChallengeMode.OneUp); });
-                    Add("SCORE ATTACK", Short(game.Spots[game.SpotIndex].Name), d => { if (d == 0) game.StartChallenge(ChallengeMode.ScoreAttack); });
-                    Add("OPPONENT", Challenges.Opponents[ch.Opponent], d =>
+                    Add(Loc.T("GAME OF S.K.A.T.E."), null, d => { if (d == 0) game.StartChallenge(ChallengeMode.Skate); });
+                    Add(Loc.T("1-UP"), null, d => { if (d == 0) game.StartChallenge(ChallengeMode.OneUp); });
+                    Add(Loc.T("SCORE ATTACK"), Short(game.Spots[game.SpotIndex].Name), d => { if (d == 0) game.StartChallenge(ChallengeMode.ScoreAttack); });
+                    Add(Loc.T("OPPONENT"), Loc.T(Challenges.Opponents[ch.Opponent]), d =>
                     {
                         int n = Challenges.Opponents.Length;
                         ch.Opponent = (ch.Opponent + (d == 0 ? 1 : d) + n) % n;
                         Build();
                     });
-                    Add("SPOT GOALS", game.Goals.DoneCount + " / " + game.Goals.Goals.Count, d => { if (d == 0) Go(Page.Goals); });
-                    Add("BACK", null, d => { if (d == 0) Go(Page.Main); });
+                    Add(Loc.T("SPOT GOALS"), game.Goals.DoneCount + " / " + game.Goals.Goals.Count, d => { if (d == 0) Go(Page.Goals); });
+                    Add(Loc.T("BACK"), null, d => { if (d == 0) Go(Page.Main); });
                     break;
                 }
                 case Page.Goals:
@@ -172,25 +175,25 @@ namespace FlickCity
                             Go(Page.SpotGoals);
                         });
                     }
-                    Add("BACK", null, d => { if (d == 0) Go(Page.Challenges); });
+                    Add(Loc.T("BACK"), null, d => { if (d == 0) Go(Page.Challenges); });
                     break;
                 }
                 case Page.SpotGoals:
                 {
                     foreach (Goal g in game.Goals.Goals)
-                        if (g.Spot == goalSpot) Add(g.Text.ToUpperInvariant(), game.Goals.IsDone(g) ? "DONE" : null, d => { });
+                        if (g.Spot == goalSpot) Add(Loc.T(g.Text).ToUpperInvariant(), game.Goals.IsDone(g) ? Loc.T("DONE") : null, d => { });
                     int index = 0;
                     for (int i = 0; i < game.Spots.Count; i++) if (game.Spots[i].Name == goalSpot) index = i;
-                    Add("SKATE HERE", null, d => { if (d == 0) game.GoToSpot(index); });
-                    Add("BACK", null, d => { if (d == 0) Go(Page.Goals); });
+                    Add(Loc.T("SKATE HERE"), null, d => { if (d == 0) game.GoToSpot(index); });
+                    Add(Loc.T("BACK"), null, d => { if (d == 0) Go(Page.Goals); });
                     break;
                 }
                 case Page.Settings:
-                    Add("GRAPHICS", game.HighGraphics ? "HIGH" : "LOW", d => { game.ToggleGraphics(); Build(); });
-                    Add("CAMERA", game.LowCamera ? "LOW" : "HIGH", d => { game.ToggleCamera(); Build(); });
-                    Add("SOUND", game.SoundOn ? "ON" : "OFF", d => { game.ToggleSound(); Build(); });
+                    Add(Loc.T("GRAPHICS"), Loc.T(game.HighGraphics ? "HIGH" : "LOW", "graphics"), d => { game.ToggleGraphics(); Build(); });
+                    Add(Loc.T("CAMERA"), Loc.T(game.LowCamera ? "LOW" : "HIGH", "camera"), d => { game.ToggleCamera(); Build(); });
+                    Add(Loc.T("SOUND"), Loc.T(game.SoundOn ? "ON" : "OFF"), d => { game.ToggleSound(); Build(); });
                     // how the phone is played: tilt or thumb steering with the trick board, or the trick stick
-                    Add("CONTROLS", SkateControls.SchemeName(SkateControls.Scheme), d =>
+                    Add(Loc.T("CONTROLS"), SkateControls.SchemeName(SkateControls.Scheme), d =>
                     {
                         SkateControls.Scheme = (ControlScheme)(((int)SkateControls.Scheme + (d < 0 ? 2 : 1)) % 3);
                         TrickList.Rebuild();
@@ -198,18 +201,18 @@ namespace FlickCity
                     });
                     if (SkateControls.Scheme == ControlScheme.TiltBoard)
                     {
-                        Add("TILT STEERING", SkateControls.TiltLevelName(SkateControls.TiltLevel), d =>
+                        Add(Loc.T("TILT STEERING"), SkateControls.TiltLevelName(SkateControls.TiltLevel), d =>
                         {
                             SkateControls.TiltLevel = (SkateControls.TiltLevel + (d < 0 ? 2 : 1)) % 3;
                             Build();
                         });
                         // tipped forward crouches, back brakes; in the air, frontflips and backflips
-                        Add("TILT FWD / BACK", SkateControls.TiltPitch ? "ON" : "OFF", d =>
+                        Add(Loc.T("TILT FWD / BACK"), Loc.T(SkateControls.TiltPitch ? "ON" : "OFF"), d =>
                         {
                             SkateControls.TiltPitch = !SkateControls.TiltPitch;
                             Build();
                         });
-                        Add("CENTER TILT", tiltNote, d =>
+                        Add(Loc.T("CENTER TILT"), tiltNote == null ? null : Loc.T(tiltNote), d =>
                         {
                             if (d != 0) return;
                             tiltNote = SkateControls.CenterTilt() ? "DONE" : "NO TILT SENSOR";
@@ -219,15 +222,21 @@ namespace FlickCity
                     if (SkateControls.Scheme != ControlScheme.Stick)
                     {
                         // time slows while a finger is on the trick board
-                        Add("TRICK MODE", SkateControls.TrickModeName(SkateControls.TrickMode), d =>
+                        Add(Loc.T("TRICK MODE"), SkateControls.TrickModeName(SkateControls.TrickMode), d =>
                         {
                             SkateControls.TrickMode = (SkateControls.TrickMode + (d < 0 ? 2 : 1)) % 3;
                             Build();
                         });
                     }
                     // a frame-rate readout under the speed, for playtesting (FrameRate)
-                    Add("SHOW FPS", FrameRate.Shown ? "ON" : "OFF", d => { FrameRate.Shown = !FrameRate.Shown; Build(); });
-                    Add("BACK", null, d => { if (d == 0) Go(Page.Main); });
+                    Add(Loc.T("SHOW FPS"), Loc.T(FrameRate.Shown ? "ON" : "OFF"), d => { FrameRate.Shown = !FrameRate.Shown; Build(); });
+                    // in the language's own words; the English word stays beside it, in case the letters don't show
+                    Add(Loc.Current == Language.English ? "LANGUAGE" : Loc.T("LANGUAGE") + " · LANGUAGE", Loc.LanguageNames[(int)Loc.Current], d =>
+                    {
+                        Loc.Cycle(d);
+                        Build();
+                    });
+                    Add(Loc.T("BACK"), null, d => { if (d == 0) Go(Page.Main); });
                     break;
             }
             selected = Mathf.Clamp(selected, 0, items.Count - 1);
@@ -330,7 +339,7 @@ namespace FlickCity
 
         // ------------------------------------------------------------------ drawing
 
-        // Settings stays one column like the main menu (it has 10 rows with tilt steering); long lists split in two
+        // Settings stays one column like the main menu (it has 11 rows with tilt steering); long lists split in two
         int Columns => page != Page.Tricks && page != Page.Main && page != Page.Settings && items.Count > 9 ? 2 : 1;
         int PerColumn => Mathf.CeilToInt(items.Count / (float)Columns);
         // (a long list, like World Spots' 24 spots, squeezes its rows to fit under the title)
@@ -406,8 +415,8 @@ namespace FlickCity
             var head = new Rect(panel.x + dx, safe.y + u * 0.9f, panel.width, u * 2.2f);
             Ui.Text(head, "FLICK CITY", title, new Color(1f, 1f, 1f, slide));
             Ui.Fill(new Rect(panel.x + dx, head.yMax + u * 0.05f, u * 2.6f, u * 0.13f), Ui.Accent);
-            string sub = page == Page.Main ? Game.MapNames[game.Map].ToUpperInvariant()
-                : page == Page.SpotGoals ? Short(goalSpot) : PageNames[(int)page];
+            string sub = page == Page.Main ? MapName(game.Map)
+                : page == Page.SpotGoals ? Short(goalSpot) : Loc.T(PageNames[(int)page]);
             Ui.Text(new Rect(panel.x + dx + u * 2.9f, head.yMax - u * 0.25f, panel.width, u * 0.7f), sub, small, Ui.Accent);
 
             bool items2 = Columns > 1 || page == Page.SpotGoals;
@@ -428,7 +437,7 @@ namespace FlickCity
                 if (items[i].Value != null)
                 {
                     string v = items[i].Value;
-                    if ((page == Page.Settings && items[i].Label != "CENTER TILT") || (page == Page.Challenges && items[i].Label == "OPPONENT"))
+                    if ((page == Page.Settings && items[i].Label != Loc.T("CENTER TILT")) || (page == Page.Challenges && items[i].Label == Loc.T("OPPONENT")))
                         v = "‹  " + v + "  ›";
                     Ui.Text(new Rect(r.x, r.y, r.width - u * 0.2f, r.height), v, value, on ? Ui.Accent : new Color(1f, 1f, 1f, 0.55f));
                 }
@@ -436,7 +445,7 @@ namespace FlickCity
             item.fontSize = keepSize;
 
             bool keys = RawInput.HasKeyboard && !Application.isMobilePlatform;
-            string hint = keys ? "ARROWS CHOOSE · ENTER SELECT · ESC BACK" : "TAP TO CHOOSE";
+            string hint = Loc.T(keys ? "ARROWS CHOOSE · ENTER SELECT · ESC BACK" : "TAP TO CHOOSE");
             Ui.Text(new Rect(panel.x + dx, safe.yMax - u * 1.2f, panel.width, u * 0.8f), hint, small, new Color(1f, 1f, 1f, 0.55f));
         }
 
@@ -449,7 +458,7 @@ namespace FlickCity
             Ui.Fill(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.02f, 0.03f, 0.05f, 0.9f * fade));
 
             var head = new Rect(safe.x + u * 0.8f, safe.y + u * 0.5f, safe.width, u * 2f);
-            Ui.Text(head, "TRICK LIST", title, Color.white);
+            Ui.Text(head, Loc.T("TRICK LIST"), title, Color.white);
             Ui.Fill(new Rect(head.x, head.yMax - u * 0.1f, u * 2.6f, u * 0.13f), Ui.Accent);
 
             for (int i = 0; i < cats.Count && i < rects.Count; i++)
@@ -458,14 +467,14 @@ namespace FlickCity
                 bool on = i == trickCat, sel = i == selected;
                 Ui.Pill(r, on ? new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, 0.95f) : new Color(1f, 1f, 1f, sel ? 0.16f : 0.08f));
                 small.alignment = TextAnchor.MiddleCenter;
-                Ui.Text(r, items[i].Label, small, on ? new Color(0.08f, 0.08f, 0.1f) : Color.white, 1f, !on);
+                Ui.Text(r, items[i].Label, small, on ? new Color(0.08f, 0.08f, 0.1f) : Color.white, Ui.Fit(items[i].Label, small, r.width * 0.92f), !on);
                 small.alignment = TextAnchor.MiddleLeft;
             }
 
             TrickList.Category cat = cats[trickCat];
             float x0 = safe.x + u * 0.8f, w = safe.width - u * 1.6f;
             GUI.color = new Color(1f, 1f, 1f, 0.75f);
-            GUI.Label(new Rect(x0, safe.y + u * 4.05f, w, u * 1.2f), cat.Note, note);
+            Ui.Label(new Rect(x0, safe.y + u * 4.05f, w, u * 1.2f), Loc.T(cat.Note), note);
             GUI.color = Color.white;
 
             // the cards, four across
@@ -488,7 +497,7 @@ namespace FlickCity
                 float need = cardName.CalcSize(new GUIContent(name)).x * Ui.Condense;
                 Ui.Text(new Rect(tx, card.y + u * 0.2f, tw, u * 0.9f), name, cardName, Color.white, Mathf.Min(1f, tw / Mathf.Max(1f, need)));
                 GUI.color = new Color(1f, 1f, 1f, 0.7f);
-                GUI.Label(new Rect(tx, card.y + u * 1.05f, tw, card.height - u * 1.1f), e.How, cardHow);
+                Ui.Label(new Rect(tx, card.y + u * 1.05f, tw, card.height - u * 1.1f), Loc.T(e.How), cardHow);
                 GUI.color = Color.white;
             }
 
@@ -498,11 +507,11 @@ namespace FlickCity
                 bool sel = selected == cats.Count;
                 Ui.Pill(b, new Color(1f, 1f, 1f, sel ? 0.2f : 0.1f));
                 small.alignment = TextAnchor.MiddleCenter;
-                Ui.Text(b, "BACK", small, Color.white);
+                Ui.Text(b, Loc.T("BACK"), small, Color.white);
                 small.alignment = TextAnchor.MiddleLeft;
             }
             bool keys = RawInput.HasKeyboard && !Application.isMobilePlatform;
-            string hint = keys ? "LEFT / RIGHT CHANGE TAB · ESC BACK" : "TAP A TAB";
+            string hint = Loc.T(keys ? "LEFT / RIGHT CHANGE TAB · ESC BACK" : "TAP A TAB");
             Ui.Text(new Rect(x0 + u * 3.6f, safe.yMax - u * 1.35f, w, u * 1f), hint, small, new Color(1f, 1f, 1f, 0.55f));
         }
     }

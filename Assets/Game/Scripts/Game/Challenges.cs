@@ -330,15 +330,15 @@ namespace FlickCity
 
         void ResolveSkate(Player p, bool landed, string text, string why)
         {
-            if (landed && grinded) { landed = false; why = "Flatground only: no grinds"; }
-            else if (landed && offFlat) { landed = false; why = "Flatground only"; }
-            else if (landed && text.Contains("Powerslide")) { landed = false; why = "No powerslides"; }
+            if (landed && grinded) { landed = false; why = Loc.T("Flatground only: no grinds"); }
+            else if (landed && offFlat) { landed = false; why = Loc.T("Flatground only"); }
+            else if (landed && text.Contains("Powerslide")) { landed = false; why = Loc.T("No powerslides"); }
 
             if (!matching)
             {
                 if (landed && used.Contains(text))
                 {
-                    Show(text.ToUpperInvariant() + " WAS DONE ALREADY", Verb(p, "sets", "set") + " nothing, " + Verb(players[Other(turn)], "sets", "set"), Ui.BailRed, Other(turn));
+                    Show(Loc.F("{0} was done already", text), Say(p, "You set nothing", "{0} sets nothing") + ", " + Say(players[Other(turn)], "You set", "{0} sets"), Ui.BailRed, Other(turn));
                     setter = Other(turn);
                 }
                 else if (landed)
@@ -350,13 +350,13 @@ namespace FlickCity
                     matching = true;
                     Player f = players[Other(turn)];
                     tries = f.Letters == Word.Length - 1 ? 2 : 1;
-                    Show(Name(p) + " set " + text.ToUpperInvariant(), Verb(f, "has", "have") + " to land it" + (tries == 2 ? " (two tries: last letter)" : ""),
+                    Show(Say(p, "You set {1}", "{0} set {1}", text), Say(f, "You have to land it", "{0} has to land it") + (tries == 2 ? " " + Loc.T("(two tries: last letter)") : ""),
                         Ui.Accent, Other(turn));
                 }
                 else
                 {
                     setter = Other(turn);
-                    Show(Name(p) + " missed", (why.Length > 0 ? why + "  ·  " : "") + Verb(players[setter], "sets", "set"), Ui.BailRed, setter);
+                    Show(Say(p, "You missed", "{0} missed"), (why.Length > 0 ? why + "  ·  " : "") + Say(players[setter], "You set", "{0} sets"), Ui.BailRed, setter);
                 }
                 return;
             }
@@ -365,20 +365,20 @@ namespace FlickCity
             if (landed && text == setText)
             {
                 matching = false;
-                Show(Name(p) + " landed it!", "No letter. " + Verb(players[setter], "sets", "set") + " again", Ui.Accent, setter);
+                Show(Say(p, "You landed it!", "{0} landed it!"), Loc.T("No letter.") + " " + Say(players[setter], "You set again", "{0} sets again"), Ui.Accent, setter);
                 return;
             }
             tries--;
-            string how = landed ? "That was " + text + ", not " + setText : why;
+            string how = landed ? Loc.F("That was {0}, not {1}", text, setText) : why;
             if (tries > 0)
             {
-                Show(Name(p) + " missed", how + "  ·  one more try", Ui.BailRed, turn);
+                Show(Say(p, "You missed", "{0} missed"), how + "  ·  " + Loc.T("one more try"), Ui.BailRed, turn);
                 return;
             }
             matching = false;
             p.Letters++;
             if (p.Letters >= Word.Length) GameOver(players[setter], how);
-            else Show(Verb(p, "takes", "take") + " a letter: " + Letter(p), how, Ui.BailRed, setter);
+            else Show(Say(p, "You take a letter: {1}", "{0} takes a letter: {1}", Letter(p)), how, Ui.BailRed, setter);
         }
 
         void ResolveOneUp(Player p, bool landed, long value, string why)
@@ -388,20 +388,20 @@ namespace FlickCity
             {
                 long old = bar;
                 bar = value;
-                Show(Name(p) + " put up " + value.ToString("N0"), old > 0 ? "beat " + old.ToString("N0") + "  ·  " + players[next].Name + " to beat it"
-                    : players[next].Name + " to beat it", Ui.Accent, next);
+                Show(Say(p, "You put up {1}", "{0} put up {1}", value.ToString("N0")),
+                    (old > 0 ? Loc.F("beat {0}", old.ToString("N0")) + "  ·  " : "") + Say(players[next], "Your turn to beat it", "{0} to beat it"), Ui.Accent, next);
                 return;
             }
             if (bar <= 0)
             {
-                Show(Name(p) + " missed", (why.Length > 0 ? why + "  ·  " : "") + Verb(players[next], "goes", "go"), Ui.BailRed, next);
+                Show(Say(p, "You missed", "{0} missed"), (why.Length > 0 ? why + "  ·  " : "") + Say(players[next], "Your go", "{0} goes"), Ui.BailRed, next);
                 return;
             }
-            string how = landed ? value.ToString("N0") + " didn't beat " + bar.ToString("N0") : why;
+            string how = landed ? Loc.F("{0} didn't beat {1}", value.ToString("N0"), bar.ToString("N0")) : why;
             p.Letters++;
             bar = 0;
             if (p.Letters >= Word.Length) GameOver(players[next], how);
-            else Show(Verb(p, "takes", "take") + " a letter: " + Letter(p), how + "  ·  " + Verb(players[next], "starts", "start") + " a new one", Ui.BailRed, next);
+            else Show(Say(p, "You take a letter: {1}", "{0} takes a letter: {1}", Letter(p)), how + "  ·  " + Say(players[next], "You start a new one", "{0} starts a new one"), Ui.BailRed, next);
         }
 
         void EndAttackRun()
@@ -412,33 +412,43 @@ namespace FlickCity
             if (!TwoPlayers)
             {
                 bool won = p.RunScore > rivalTarget;
-                string sc = p.RunScore.ToString("N0") + " vs " + rivalTarget.ToString("N0");
-                Over(won ? "You beat " + players[1].Name + "!" : players[1].Name + " wins", sc, won ? Ui.Accent : Ui.BailRed);
+                string sc = Loc.F("{0} vs {1}", p.RunScore.ToString("N0"), rivalTarget.ToString("N0"));
+                Over(won ? Loc.F("You beat {0}!", Name(players[1])) : Loc.F("{0} wins", Name(players[1])), sc, won ? Ui.Accent : Ui.BailRed);
                 return;
             }
             if (turn == 0)
             {
-                Show("Time!", "Player 1 scored " + p.RunScore.ToString("N0") + "  ·  Player 2's run", Ui.Accent, 1);
+                Show(Loc.T("Time!"), Loc.F("Player 1 scored {0}", p.RunScore.ToString("N0")) + "  ·  " + Loc.T("Player 2's run"), Ui.Accent, 1);
                 return;
             }
             long a = players[0].RunScore, b = players[1].RunScore;
-            string score = a.ToString("N0") + " vs " + b.ToString("N0");
-            Over(a == b ? "A draw!" : (a > b ? "Player 1" : "Player 2") + " wins", score, Ui.Accent);
+            string score = Loc.F("{0} vs {1}", a.ToString("N0"), b.ToString("N0"));
+            Over(a == b ? Loc.T("A draw!") : Loc.F("{0} wins", Loc.T(a > b ? "Player 1" : "Player 2")), score, Ui.Accent);
         }
 
-        string Name(Player p) => p.Name;
+        // "You", "Player 1" and the rivals' names, in the current language
+        static string Name(Player p) => Loc.T(p.Name);
 
-        // "Tal sets" but "You set": the player against the computer is "You"
-        static string Verb(Player p, string verb, string youVerb) => p.Name + " " + (p.Main && p.Name == "You" ? youVerb : verb);
+        // The player against the computer is "you": "You set Kickflip" but "Tal set Kickflip". Whole sentences, so
+        // each language can say them its own way: {0} is the skater's name (unused in the "you" one), {1}... the rest.
+        bool IsYou(Player p) => p.Main && !TwoPlayers;
+
+        string Say(Player p, string you, string other, params object[] rest)
+        {
+            var args = new object[rest.Length + 1];
+            args[0] = Name(p);
+            rest.CopyTo(args, 1);
+            return string.Format(Loc.T(IsYou(p) ? you : other), args);
+        }
 
         void GameOver(Player winner, string how)
         {
             bool youWon = winner.Main;
-            string title = TwoPlayers ? winner.Name + " wins!" : youWon ? "You win!" : winner.Name + " wins";
+            string title = TwoPlayers ? Loc.F("{0} wins!", Name(winner)) : youWon ? Loc.T("You win!") : Loc.F("{0} wins", Name(winner));
             Over(title, how + "  ·  " + LettersLine(), youWon || TwoPlayers ? Ui.Accent : Ui.BailRed);
         }
 
-        string LettersLine() => players[0].Name + " " + Spelled(players[0]) + "   " + players[1].Name + " " + Spelled(players[1]);
+        string LettersLine() => Name(players[0]) + " " + Spelled(players[0]) + "   " + Name(players[1]) + " " + Spelled(players[1]);
 
         string Spelled(Player p) => p.Letters == 0 ? "-" : string.Join(".", Word.Substring(0, Mathf.Min(p.Letters, Word.Length)).ToCharArray()) + ".";
 
@@ -503,10 +513,10 @@ namespace FlickCity
                         if (clock <= 0f && (!p.Score.HasCombo || clock < -6f) && p.Skater.State != SkaterState.Bail) EndAttackRun();
                     }
                     else if (clock <= 0f && !p.Score.HasCombo && p.Skater.State == SkaterState.Ground)
-                        Resolve(false, "", 0, "Out of time");
+                        Resolve(false, "", 0, Loc.T("Out of time"));
                     else if (p.Brain != null && !p.Brain.Busy && clock < (Mode == ChallengeMode.OneUp ? OneUpTime : SkateTime) - 10f
                              && !p.Score.HasCombo && p.Skater.State == SkaterState.Ground)
-                        Resolve(false, "", 0, "Didn't get it");
+                        Resolve(false, "", 0, Loc.T("Didn't get it"));
                     break;
                 case Phase.Result:
                     timer -= dt;
@@ -561,7 +571,7 @@ namespace FlickCity
             float w = u * 11f;
             var panel = new Rect(safe.center.x - w * 0.5f, safe.y + u * 0.3f, w, Mode == ChallengeMode.ScoreAttack ? u * 2.6f : u * 3.3f);
             Ui.Pill(panel, new Color(0.04f, 0.05f, 0.07f, 0.55f));
-            Ui.Text(new Rect(panel.x, panel.y + u * 0.08f, panel.width, u * 0.6f), ModeNames[(int)Mode], head, Ui.Accent);
+            Ui.Text(new Rect(panel.x, panel.y + u * 0.08f, panel.width, u * 0.6f), Loc.T(ModeNames[(int)Mode]), head, Ui.Accent);
 
             if (Mode == ChallengeMode.ScoreAttack) DrawAttack(panel, u);
             else
@@ -576,17 +586,17 @@ namespace FlickCity
                 Fit(new Rect(safe.x + u, y, safe.width - u * 2f, u * 1.8f), resultBig.ToUpperInvariant(), big, resultColor);
                 Ui.Text(new Rect(safe.x + u * 2f, y + u * 1.7f, safe.width - u * 4f, u * 1.4f), resultSmall.ToUpperInvariant(), small, Color.white);
                 if (phase == Phase.Over && timer > 2f)
-                    Ui.Text(new Rect(safe.x, y + u * 3.2f, safe.width, u), "TAP TO GO BACK TO SKATING", small, new Color(1f, 1f, 1f, 0.7f));
+                    Ui.Text(new Rect(safe.x, y + u * 3.2f, safe.width, u), Loc.T("TAP TO GO BACK TO SKATING"), small, new Color(1f, 1f, 1f, 0.7f));
             }
             else if (phase == Phase.Handoff)
             {
                 Ui.Fill(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.02f, 0.03f, 0.05f, 0.8f));
-                Ui.Text(new Rect(safe.x, safe.y + safe.height * 0.35f, safe.width, u * 1.8f), (players[turn].Name + "'s go").ToUpperInvariant(), big, Ui.Accent);
-                Ui.Text(new Rect(safe.x, safe.y + safe.height * 0.35f + u * 1.9f, safe.width, u), "PASS THE PHONE · TAP TO START", small, Color.white);
+                Ui.Text(new Rect(safe.x, safe.y + safe.height * 0.35f, safe.width, u * 1.8f), Loc.F("{0}'s go", Name(players[turn])).ToUpperInvariant(), big, Ui.Accent);
+                Ui.Text(new Rect(safe.x, safe.y + safe.height * 0.35f + u * 1.9f, safe.width, u), Loc.T("PASS THE PHONE · TAP TO START"), small, Color.white);
             }
             else if (phase == Phase.Ready)
             {
-                string go = players[turn].Brain != null ? players[turn].Name + "'s go" : players[turn].Main && !TwoPlayers ? "Your go" : players[turn].Name + "'s go";
+                string go = IsYou(players[turn]) ? Loc.T("Your go") : Loc.F("{0}'s go", Name(players[turn]));
                 Ui.Text(new Rect(safe.x, safe.y + safe.height * 0.32f, safe.width, u * 1.8f), go.ToUpperInvariant(), big, Color.white);
             }
         }
@@ -601,7 +611,7 @@ namespace FlickCity
         void DrawRow(Player p, bool on, Rect r, float u)
         {
             if (on) Ui.Fill(new Rect(r.x - u * 0.2f, r.y + r.height * 0.2f, u * 0.1f, r.height * 0.6f), Ui.Accent);
-            Ui.Text(new Rect(r.x, r.y, r.width * 0.45f, r.height), p.Name.ToUpperInvariant(), nameStyle, on ? Color.white : new Color(1f, 1f, 1f, 0.7f));
+            Ui.Text(new Rect(r.x, r.y, r.width * 0.45f, r.height), Name(p).ToUpperInvariant(), nameStyle, on ? Color.white : new Color(1f, 1f, 1f, 0.7f));
             string word = Word;
             float lw = u * 0.78f, x0 = r.xMax - lw * word.Length;
             for (int i = 0; i < word.Length; i++)
@@ -621,11 +631,13 @@ namespace FlickCity
             string time = phase == Phase.Attempt ? "  ·  " + Mathf.Max(0, Mathf.CeilToInt(clock)) : "";
             if (Mode == ChallengeMode.OneUp)
             {
-                string what = bar > 0 ? "BEAT " + bar.ToString("N0") : "SET A COMBO";
-                return (you ? what : p.Name.ToUpperInvariant() + ": " + what) + time;
+                string what = bar > 0 ? Loc.F("BEAT {0}", bar.ToString("N0")) : Loc.T("SET A COMBO");
+                return (you ? what : Name(p).ToUpperInvariant() + ": " + what) + time;
             }
-            if (matching) return (you ? "MATCH " : p.Name.ToUpperInvariant() + " MATCHES ") + setText.ToUpperInvariant() + time;
-            return (you ? "SET A TRICK" : p.Name.ToUpperInvariant() + " SETS A TRICK") + time;
+            if (matching)
+                return (you ? Loc.F("MATCH {0}", setText.ToUpperInvariant())
+                    : Loc.F("{0} MATCHES {1}", Name(p).ToUpperInvariant(), setText.ToUpperInvariant())) + time;
+            return (you ? Loc.T("SET A TRICK") : Loc.F("{0} SETS A TRICK", Name(p).ToUpperInvariant())) + time;
         }
 
         void DrawAttack(Rect panel, float u)
@@ -637,8 +649,8 @@ namespace FlickCity
             string t = (secs / 60) + ":" + (secs % 60).ToString("00");
             Ui.Text(new Rect(panel.x, panel.y + u * 0.62f, panel.width, u * 1.0f), t, big, clock < 10f && phase == Phase.Attempt ? Ui.BailRed : Color.white, 0.7f);
             string vs = !TwoPlayers
-                ? "YOU " + now.ToString("N0") + "   ·   " + players[1].Name.ToUpperInvariant() + " " + rivalTarget.ToString("N0")
-                : "P1 " + (turn == 0 ? now : players[0].RunScore).ToString("N0") + "   ·   P2 " + (turn == 1 ? now : players[1].RunScore).ToString("N0");
+                ? Loc.T("YOU") + " " + now.ToString("N0") + "   ·   " + Name(players[1]).ToUpperInvariant() + " " + rivalTarget.ToString("N0")
+                : Loc.T("P1") + " " + (turn == 0 ? now : players[0].RunScore).ToString("N0") + "   ·   " + Loc.T("P2") + " " + (turn == 1 ? now : players[1].RunScore).ToString("N0");
             Fit(new Rect(panel.x + u * 0.2f, panel.yMax - u * 0.85f, panel.width - u * 0.4f, u * 0.7f), vs, info, Color.white);
         }
     }

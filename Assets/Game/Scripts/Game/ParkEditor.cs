@@ -168,7 +168,7 @@ namespace FlickCity
             uiTouches.Clear();
             mouseWasDown = RawInput.MouseHeld(0);
             rightWasDown = RawInput.MouseHeld(1);
-            Say(pieces.Count == 0 ? "Tap ADD to put down your first piece" : pieces.Count + " pieces here");
+            Say(pieces.Count == 0 ? Loc.T("Tap ADD to put down your first piece") : Loc.Count(pieces.Count, "{0} piece here", "{0} pieces here"));
         }
 
         void Close(bool skate)
@@ -246,7 +246,7 @@ namespace FlickCity
                 case Btn.Undo: Undo(); break;
                 case Btn.Snap:
                     snap = !snap;
-                    Say(snap ? "Snap on: 25 cm grid, 15° turns" : "Snap off: free placing, 5° turns");
+                    Say(Loc.T(snap ? "Snap on: 25 cm grid, 15° turns" : "Snap off: free placing, 5° turns"));
                     break;
                 case Btn.Add: catalogue = !catalogue; break;
                 case Btn.TurnL: Turn(-1); break;
@@ -260,7 +260,7 @@ namespace FlickCity
                     if (!clearArmed)
                     {
                         clearArmed = true;
-                        Say("Tap CLEAR PARK again to take everything away");
+                        Say(Loc.T("Tap CLEAR PARK again to take everything away"));
                         break;
                     }
                     clearArmed = false;
@@ -268,7 +268,7 @@ namespace FlickCity
                     Restore("");
                     Save();
                     catalogue = false;
-                    Say("Park cleared (UNDO brings it back)");
+                    Say(Loc.T("Park cleared (UNDO brings it back)"));
                     break;
                 case Btn.Close: catalogue = false; break;
             }
@@ -279,7 +279,7 @@ namespace FlickCity
             catalogue = false;
             if (pieces.Count >= MaxPieces)
             {
-                Say("That's the most pieces a park can have (" + MaxPieces + ")");
+                Say(Loc.F("That's the most pieces a park can have ({0})", MaxPieces));
                 return;
             }
             PushUndo(Serialize());
@@ -290,7 +290,7 @@ namespace FlickCity
             pieces.Add(p);
             selected = p;
             Save();
-            Say(ParkKit.Catalogue[(int)kind].Name + ": drag it to move it");
+            Say(Loc.F("{0}: drag it to move it", Loc.T(ParkKit.Catalogue[(int)kind].Name)));
         }
 
         // A new piece goes on clear ground: at start if nothing of the park is there, else the nearest free place
@@ -351,7 +351,8 @@ namespace FlickCity
             Vector3 pos = selected.transform.position;
             Place(selected, pos.x, pos.z);
             Save();
-            Say(selected.Lift == 0f ? "On the ground" : (selected.Lift > 0f ? "Raised " : "Sunk ") + Mathf.Abs(selected.Lift).ToString("0.0") + " m");
+            Say(selected.Lift == 0f ? Loc.T("On the ground")
+                : Loc.F(selected.Lift > 0f ? "Raised {0} m" : "Sunk {0} m", Mathf.Abs(selected.Lift).ToString("0.0")));
         }
 
         void Copy()
@@ -359,7 +360,7 @@ namespace FlickCity
             if (selected == null) return;
             if (pieces.Count >= MaxPieces)
             {
-                Say("That's the most pieces a park can have (" + MaxPieces + ")");
+                Say(Loc.F("That's the most pieces a park can have ({0})", MaxPieces));
                 return;
             }
             PushUndo(Serialize());
@@ -392,14 +393,14 @@ namespace FlickCity
         {
             if (undo.Count == 0)
             {
-                Say("Nothing to undo");
+                Say(Loc.T("Nothing to undo"));
                 return;
             }
             string s = undo[undo.Count - 1];
             undo.RemoveAt(undo.Count - 1);
             Restore(s);
             Save();
-            Say("Undone");
+            Say(Loc.T("Undone"));
         }
 
         // ------------------------------------------------------------------ input
@@ -739,27 +740,27 @@ namespace FlickCity
 
             // top left: what this is, and how full the park is
             float x = safe.x + u * 0.6f, y = safe.y + u * 0.35f;
-            FlickCity.Ui.Text(new Rect(x, y, u * 14f, u * 1.3f), "PARK EDITOR", title, Color.white);
+            FlickCity.Ui.Text(new Rect(x, y, u * 14f, u * 1.3f), Loc.T("PARK EDITOR"), title, Color.white);
             FlickCity.Ui.Fill(new Rect(x, y + u * 1.3f, u * 2.2f, u * 0.12f), FlickCity.Ui.Accent);
             FlickCity.Ui.Text(new Rect(x + u * 2.5f, y + u * 1.05f, u * 14f, u * 0.6f),
-                Game.MapNames[Mathf.Clamp(map, 0, Game.MapNames.Length - 1)].ToUpperInvariant() + "  ·  " + pieces.Count + " / " + MaxPieces + " PIECES",
+                Loc.T(Game.MapNames[Mathf.Clamp(map, 0, Game.MapNames.Length - 1)]).ToUpperInvariant() + "  ·  " + Loc.F("{0} / {1} PIECES", pieces.Count, MaxPieces),
                 small, FlickCity.Ui.Accent);
             // Settings → Show FPS: under the piece count, to see what a big park costs
             FlickCity.FrameRate.Draw(new Rect(x + u * 2.5f, y + u * 1.65f, u * 14f, u * 0.55f), small, 0.85f);
 
-            DrawButton(Btn.Menu, "MENU");
-            DrawButton(Btn.Skate, "SKATE", true);
-            DrawButton(Btn.Undo, "UNDO");
-            DrawButton(Btn.Snap, snap ? "SNAP ON" : "SNAP OFF", snap);
-            DrawButton(Btn.Add, catalogue ? "ADD ×" : "ADD +", !catalogue);
+            DrawButton(Btn.Menu, Loc.T("MENU"));
+            DrawButton(Btn.Skate, Loc.T("SKATE", "park"), true);
+            DrawButton(Btn.Undo, Loc.T("UNDO"));
+            DrawButton(Btn.Snap, Loc.T(snap ? "SNAP ON" : "SNAP OFF"), snap);
+            DrawButton(Btn.Add, Loc.T("ADD") + (catalogue ? " ×" : " +"), !catalogue);
             if (selected != null && !catalogue)
             {
-                DrawButton(Btn.TurnL, "‹ TURN");
-                DrawButton(Btn.TurnR, "TURN ›");
-                DrawButton(Btn.Up, "UP");
-                DrawButton(Btn.Down, "DOWN");
-                DrawButton(Btn.Copy, "COPY");
-                DrawButton(Btn.Delete, "DELETE");
+                DrawButton(Btn.TurnL, "‹ " + Loc.T("TURN"));
+                DrawButton(Btn.TurnR, Loc.T("TURN") + " ›");
+                DrawButton(Btn.Up, Loc.T("UP"));
+                DrawButton(Btn.Down, Loc.T("DOWN"));
+                DrawButton(Btn.Copy, Loc.T("COPY"));
+                DrawButton(Btn.Delete, Loc.T("DELETE"));
             }
             if (catalogue) DrawCatalogue(u);
 
@@ -773,9 +774,9 @@ namespace FlickCity
             if (!catalogue)
             {
                 bool keys = RawInput.HasKeyboard && !Application.isMobilePlatform;
-                string hint = keys
+                string hint = Loc.T(keys
                     ? "WASD MOVE · RIGHT DRAG / ARROWS TURN · WHEEL ZOOM · CLICK A PIECE, DRAG IT · Q/E TURN · R/F UP/DOWN · C COPY · X DELETE · Z UNDO · ENTER SKATE"
-                    : "DRAG THE GROUND TO MOVE · PINCH TO ZOOM · TWIST TO TURN · PRESS A PIECE AND DRAG IT";
+                    : "DRAG THE GROUND TO MOVE · PINCH TO ZOOM · TWIST TO TURN · PRESS A PIECE AND DRAG IT");
                 var hr = new Rect(safe.x + u * 4.6f, safe.yMax - u * (selected != null ? 2.75f : 1.45f), safe.width - u * 5.2f, u * 0.7f);
                 small.alignment = selected != null ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
                 float need = small.CalcSize(new GUIContent(hint)).x * FlickCity.Ui.Condense;
@@ -818,28 +819,28 @@ namespace FlickCity
             FlickCity.Ui.Fill(new Rect(max.x - th, min.y, th, max.y - min.y), c);
             buttonStyle.alignment = TextAnchor.MiddleCenter;
             FlickCity.Ui.Text(new Rect(min.x - u * 4f, min.y - u * 0.9f, max.x - min.x + u * 8f, u * 0.8f),
-                ParkKit.Catalogue[(int)selected.Kind].Name.ToUpperInvariant(), buttonStyle, c);
+                Loc.T(ParkKit.Catalogue[(int)selected.Kind].Name).ToUpperInvariant(), buttonStyle, c);
         }
 
         void DrawCatalogue(float u)
         {
             FlickCity.Ui.Pill(panel, new Color(0.02f, 0.03f, 0.05f, 0.88f));
-            FlickCity.Ui.Text(new Rect(panel.x + u * 0.5f, panel.y + u * 0.2f, panel.width, u * 1.1f), "ADD A PIECE", title, Color.white, 0.8f);
+            FlickCity.Ui.Text(new Rect(panel.x + u * 0.5f, panel.y + u * 0.2f, panel.width, u * 1.1f), Loc.T("ADD A PIECE"), title, Color.white, 0.8f);
             for (int i = 0; i < cards.Count; i++)
             {
                 Rect r = cards[i];
                 FlickCity.Ui.Pill(r, new Color(1f, 1f, 1f, 0.08f));
                 FlickCity.Ui.Fill(new Rect(r.x + u * 0.25f, r.y + u * 0.25f, u * 0.12f, r.height - u * 0.5f), FlickCity.Ui.Accent);
-                string name = ParkKit.Catalogue[i].Name.ToUpperInvariant();
+                string name = Loc.T(ParkKit.Catalogue[i].Name).ToUpperInvariant();
                 float tw = r.width - u * 0.7f;
                 float need = cardName.CalcSize(new GUIContent(name)).x * FlickCity.Ui.Condense;
                 FlickCity.Ui.Text(new Rect(r.x + u * 0.55f, r.y + u * 0.15f, tw, u * 0.9f), name, cardName, Color.white, Mathf.Min(1f, tw / Mathf.Max(1f, need)));
                 GUI.color = new Color(1f, 1f, 1f, 0.7f);
-                GUI.Label(new Rect(r.x + u * 0.55f, r.y + u * 0.95f, tw, r.height - u * 1f), ParkKit.Catalogue[i].About, cardAbout);
+                FlickCity.Ui.Label(new Rect(r.x + u * 0.55f, r.y + u * 0.95f, tw, r.height - u * 1f), Loc.T(ParkKit.Catalogue[i].About), cardAbout);
                 GUI.color = Color.white;
             }
-            DrawButton(Btn.Clear, clearArmed ? "TAP AGAIN" : "CLEAR PARK", false, clearArmed);
-            DrawButton(Btn.Close, "CLOSE");
+            DrawButton(Btn.Clear, Loc.T(clearArmed ? "TAP AGAIN" : "CLEAR PARK"), false, clearArmed);
+            DrawButton(Btn.Close, Loc.T("CLOSE"));
         }
 
         void DrawButton(Btn b, string text, bool gold = false, bool red = false)
@@ -851,7 +852,8 @@ namespace FlickCity
                 : new Color(0.04f, 0.05f, 0.07f, 0.62f);
             FlickCity.Ui.Pill(r, fill);
             buttonStyle.alignment = TextAnchor.MiddleCenter;
-            FlickCity.Ui.Text(r, text, buttonStyle, gold ? new Color(0.08f, 0.08f, 0.1f) : Color.white, 1f, !gold);
+            FlickCity.Ui.Text(r, text, buttonStyle, gold ? new Color(0.08f, 0.08f, 0.1f) : Color.white,
+                FlickCity.Ui.Fit(text, buttonStyle, r.width * 0.9f), !gold);
         }
     }
 }
