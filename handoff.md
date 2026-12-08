@@ -41,7 +41,8 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.20 is built**: `Builds/Skate v0.20.apk` (59.9 MB, built 2026-12-08 in 4.7 minutes; MACBA
+- **The APK of version 0.21 is built**: `Builds/Skate v0.21.apk` (59.9 MB, built 2026-12-08 in 4.4 minutes;
+  World Parks and the quarter pipe fixes; tag `v0.21`, and on the GitHub release v0.21). `Builds/Skate v0.20.apk` (59.9 MB, built 2026-12-08 in 4.7 minutes; MACBA
   Barcelona; tag `v0.20`, and on the GitHub release v0.20). `Builds/Skate v0.19.apk` (59.9 MB, built 2026-12-08 in 9.7 minutes;
   Learn to skate; tag `v0.19`, and on the GitHub release v0.19). `Builds/Skate v0.18.apk` (59.8 MB, built
   2026-12-06 in 15.9 minutes; Hebrew and Russian; tag `v0.18`, and on the GitHub release v0.18). `Builds/Skate v0.17.apk` (the park editor, built 2026-11-18, rebuilt
@@ -86,21 +87,21 @@ after 0.8, at the user's request.
   or the build overwrites that version's APK.
 - Look for `[Flick City] APK built:` in the log. The size printed there is
   Unity's uncompressed total (hundreds of MB), not the APK file size.
-- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.20`
-  (version code 20; 0.19 was 19, 0.18 was 18, 0.17 was 17, 0.16 was 16, 0.15 was 15, 0.14 was 14, 0.13 was 13, 0.12 was 12, 0.11 was 11, 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
+- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.21`
+  (version code 21; 0.20 was 20, 0.19 was 19, 0.18 was 18, 0.17 was 17, 0.16 was 16, 0.15 was 15, 0.14 was 14, 0.13 was 13, 0.12 was 12, 0.11 was 11, 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
   key, so a new build installs over an older one built on the same PC. A build
   from another PC has to be uninstalled first.
 - Install by copying the APK to the phone and opening it (allow installing
   unknown apps), or over USB with debugging on:
 
   ```bash
-  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.20.apk"
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
 
-## After 0.20: quarter pipe airs fixed, 90° and 180° quarters (2026-12-08)
+## Version 0.21: quarter pipe airs fixed, 90° and 180° quarters (2026-12-08)
 
-The user said "the air on quarter is not working correctly" and asked for 90 and 180 degree quarters. Not released
-yet: no version bump. `Editor/QuarterAirTests.cs` (Flick City → Test Quarter Airs; `-batchmode -nographics`) rolls the
+The user said "the air on quarter is not working correctly" and asked for 90 and 180 degree quarters. Released
+in 0.21. `Editor/QuarterAirTests.cs` (Flick City → Test Quarter Airs; `-batchmode -nographics`) rolls the
 player into each ramp piece on a floor 400 m up, at a few speeds and angles, and logged what was wrong first:
 
 | Was | Why | Now (`Skater.cs`) |
@@ -124,10 +125,10 @@ transfer, both new pieces at angles and grinding round their copings); ParkEdito
 FlickStickTests 99/99 and 24/24; BowlRideTests (World Parks) ALL OK with these changes. **Not checked yet**: on the phone, and the park editor's catalogue now has 5 rows of
 cards instead of 4 (each a fifth shorter).
 
-## After 0.20: World Parks, real skateparks and pools (2026-12-08)
+## Version 0.21: World Parks, real skateparks and pools (2026-12-08)
 
 The user asked for full skateparks from around the world, pools included, after MACBA ("real spots, precise, not a big
-map"). Not released yet: no version bump.
+map"). Released in 0.21.
 
 | What | Where | How |
 |---|---|---|
