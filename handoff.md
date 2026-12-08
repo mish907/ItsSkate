@@ -1,6 +1,6 @@
 # Flick City handoff
 
-Written 2026-10-29, updated 2026-12-07. Everything was done on the branch
+Written 2026-10-29, updated 2026-12-08. Everything was done on the branch
 `realism-update` (made from `main` at `c28dff5`) and was **merged into `main` on 2026-12-06** (a
 fast-forward, no merge commit), so `main` now has all of it and is the branch to work on. Backed up since 2026-12-06 to the
 **private** GitHub repo `mish907/ItsSkate` (remote `origin`, https://github.com/mish907/ItsSkate; both `main` and
@@ -18,7 +18,9 @@ when you push the stick, tail and nose grinds, manual fixes, the switch button b
 (`1bfb5b0`: the trick board and tilt steering, the default phone controls), **version 0.15** (`43235c3`: Skate
 It's whole trick list) and **versions 0.16 and 0.17** together (`9acd540`: Paris, Rio and Shanghai, the park editor,
 the playtest checklist and Show FPS; one commit because they change the same files). **Version 0.18** (Hebrew and
-Russian) is the commit "Version 0.18: Hebrew and Russian", tagged `v0.18`. Each version commit
+Russian) is the commit "Version 0.18: Hebrew and Russian", tagged `v0.18`. **Version 0.19** (Learn to skate) is
+`73df196` ("Learn to skate: ...") and then the commit "Version 0.19: Learn to skate" (the version bump and these
+notes), tagged `v0.19`. Each version commit
 includes the version bump in
 `ProjectSettings/ProjectSettings.asset`. The editor's own URP changes to
 `ProjectSettings/GraphicsSettings.asset` (linear light intensity and colour
@@ -34,8 +36,9 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.18 is built**: `Builds/Skate v0.18.apk` (59.8 MB, built 2026-12-06 in 15.9 minutes;
-  Hebrew and Russian; tag `v0.18`, and on the GitHub release v0.18). `Builds/Skate v0.17.apk` (the park editor, built 2026-11-18, rebuilt
+- **The APK of version 0.19 is built**: `Builds/Skate v0.19.apk` (59.9 MB, built 2026-12-08 in 9.7 minutes;
+  Learn to skate; tag `v0.19`, and on the GitHub release v0.19). `Builds/Skate v0.18.apk` (59.8 MB, built
+  2026-12-06 in 15.9 minutes; Hebrew and Russian; tag `v0.18`, and on the GitHub release v0.18). `Builds/Skate v0.17.apk` (the park editor, built 2026-11-18, rebuilt
   2026-12-06 with Settings → Show FPS for the playtest; commit `9acd540`, together with 0.16; on the GitHub release
   v0.17).
   `Builds/Skate v0.16.apk` (56.9 MB, built 2026-11-08 in 3.9 minutes; Paris, Rio and Shanghai in World Spots; in
@@ -77,22 +80,22 @@ after 0.8, at the user's request.
   or the build overwrites that version's APK.
 - Look for `[Flick City] APK built:` in the log. The size printed there is
   Unity's uncompressed total (hundreds of MB), not the APK file size.
-- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.18`
-  (version code 18; 0.17 was 17, 0.16 was 16, 0.15 was 15, 0.14 was 14, 0.13 was 13, 0.12 was 12, 0.11 was 11, 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
+- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.19`
+  (version code 19; 0.18 was 18, 0.17 was 17, 0.16 was 16, 0.15 was 15, 0.14 was 14, 0.13 was 13, 0.12 was 12, 0.11 was 11, 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
   key, so a new build installs over an older one built on the same PC. A build
   from another PC has to be uninstalled first.
 - Install by copying the APK to the phone and opening it (allow installing
   unknown apps), or over USB with debugging on:
 
   ```bash
-  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.18.apk"
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.19.apk"
   ```
 
-## After 0.18: Learn to skate (2026-12-07)
+## Version 0.19: Learn to skate (2026-12-07)
 
 Asked for: "add option to teach the new player how to play: first to show him, then the player must do that, for
 example how to ollie, grind, kickflip". Menu → **LEARN TO SKATE** (second row, value `3 / 9`, `DONE` or `PLAYING`)
-opens a page of the nine lessons. Not in a version or an APK yet (no version bump).
+opens a page of the nine lessons. In version 0.19 (`Builds/Skate v0.19.apk`, built 2026-12-08).
 
 | What | Where | How |
 |---|---|---|
@@ -112,7 +115,9 @@ opens a page of the nine lessons. Not in a version or an APK yet (no version bum
 ### Verification that was done
 
 - Compiles with no errors or warnings in our code: Roslyn, then Unity itself (the Windows build, and switching back
-  to Android afterwards). No APK was built.
+  to Android afterwards).
+- The APK: `Builds/Skate v0.19.apk`, 59.9 MB, 9.7 minutes, exit 0. `aapt2 dump badging`: `com.misha.flickcity`
+  0.19 / 19; `unzip -t` clean. `Skate v0.18.apk` is untouched.
 - `LocTests` in batch mode: all pass (785 Hebrew and 803 Russian entries; 739 texts found, all in both).
 - A temporary Windows build with a harness (deleted afterwards; it fed the player's `ControlFrame` from
   `[DefaultExecutionOrder(-47)]`, between the input and the lessons), 1600×900:

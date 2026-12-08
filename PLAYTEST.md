@@ -1,6 +1,6 @@
 # Phone playtest checklist
 
-Versions 0.6 to 0.17 have never been played on a phone. This list collects every "Not verified yet" item from
+Versions 0.6 to 0.19 have never been played on a phone. This list collects every "Not verified yet" item from
 `handoff.md` into one session, in the order you'd play. Tick what works. Under anything that doesn't, write a line
 about what happened.
 
@@ -8,11 +8,11 @@ Phone: ______________________  Android version: ______  Date: __________
 
 ## Before you start
 
-- Install `Builds/Skate v0.17.apk` (59.7 MB, the one built on 2026-12-06: it has **Show FPS**; the 18 November one
-  didn't). Copy it to the phone and open it, or plug in with USB debugging on:
+- Install the newest APK, `Builds/Skate v0.19.apk` (59.9 MB, built 2026-12-08; also on the GitHub release v0.19).
+  Copy it to the phone and open it, or plug in with USB debugging on:
 
   ```powershell
-  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.17.apk"
+  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.19.apk"
   ```
 
 - Turn on Android's screen recorder (in quick settings) when something looks wrong. A 10-second clip shows more than
@@ -219,9 +219,9 @@ Settings → Language: English, עברית (Hebrew), РУССКИЙ (Russian). N
 - [ ] The challenge messages read naturally (Hebrew: nothing should sound like it's only for boys or only for girls)
 - [ ] Anything that's still in English and shouldn't be: ______________________
 
-## 14. Learn to skate (after 0.18)
+## 14. Learn to skate (version 0.19 and later)
 
-Menu → Learn to skate. Not in 0.18's APK.
+Menu → Learn to skate. Not in 0.18.
 
 - [ ] Lesson 1 starts straight away, with the coach on the line and you beside it
 - [ ] The ghost thumb on the trick board: copying it does the move (ollie, kickflip, heelflip, shove-it, manual, grab, 50-50)
