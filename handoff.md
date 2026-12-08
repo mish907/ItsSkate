@@ -2,9 +2,14 @@
 
 Written 2026-10-29, updated 2026-12-08. Everything was done on the branch
 `realism-update` (made from `main` at `c28dff5`) and was **merged into `main` on 2026-12-06** (a
-fast-forward, no merge commit), so `main` now has all of it and is the branch to work on. Backed up since 2026-12-06 to the
-**private** GitHub repo `mish907/ItsSkate` (remote `origin`, https://github.com/mish907/ItsSkate; both `main` and
-`realism-update` pushed, published from GitHub Desktop). The commits, oldest first: "Switch to URP and make the
+fast-forward, no merge commit), so `main` now has all of it and is the branch to work on. On GitHub as
+`mish907/ItsSkate` (remote `origin`, https://github.com/mish907/ItsSkate), **public since 2026-12-08**. Before it went
+public, the whole history was rewritten so every commit and tag uses the GitHub no-reply address
+`152082670+mish907@users.noreply.github.com` (all commit ids changed; the ones in these notes were updated), and this
+repo's own `user.email` is set to that address so new commits keep it. The old private repo, with the old history and
+the old email, was renamed `mish907/ItsSkate-old` (still private; it can be deleted once nothing is needed from it),
+and the new public `ItsSkate` was made from scratch so no old commit can be reached from it. The releases v0.17-v0.19
+were re-created there from the same APKs (same files, same notes; their dates are now 2026-12-08). The commits, oldest first: "Switch to URP and make the
 skater look and ride more realistically", "Give the game a Skate 3 style look"
 (`565b0e6`), **version 0.6** (`315b210`: real people, the World Spots map and
 the menu), **version 0.7** (`66920ec`: a forgiving trick stick, the fakie
@@ -36,7 +41,8 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.19 is built**: `Builds/Skate v0.19.apk` (59.9 MB, built 2026-12-08 in 9.7 minutes;
+- **The APK of version 0.20 is built**: `Builds/Skate v0.20.apk` (59.9 MB, built 2026-12-08 in 4.7 minutes; MACBA
+  Barcelona; tag `v0.20`, and on the GitHub release v0.20). `Builds/Skate v0.19.apk` (59.9 MB, built 2026-12-08 in 9.7 minutes;
   Learn to skate; tag `v0.19`, and on the GitHub release v0.19). `Builds/Skate v0.18.apk` (59.8 MB, built
   2026-12-06 in 15.9 minutes; Hebrew and Russian; tag `v0.18`, and on the GitHub release v0.18). `Builds/Skate v0.17.apk` (the park editor, built 2026-11-18, rebuilt
   2026-12-06 with Settings → Show FPS for the playtest; commit `9acd540`, together with 0.16; on the GitHub release
@@ -80,18 +86,18 @@ after 0.8, at the user's request.
   or the build overwrites that version's APK.
 - Look for `[Flick City] APK built:` in the log. The size printed there is
   Unity's uncompressed total (hundreds of MB), not the APK file size.
-- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.19`
-  (version code 19; 0.18 was 18, 0.17 was 17, 0.16 was 16, 0.15 was 15, 0.14 was 14, 0.13 was 13, 0.12 was 12, 0.11 was 11, 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
+- The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.20`
+  (version code 20; 0.19 was 19, 0.18 was 18, 0.17 was 17, 0.16 was 16, 0.15 was 15, 0.14 was 14, 0.13 was 13, 0.12 was 12, 0.11 was 11, 0.10 was 10, 0.9 was 9, 0.8 was 8, 0.7 was 7, 0.6 was 6, before that 0.1.0 / 1). It's signed with this PC's Android debug
   key, so a new build installs over an older one built on the same PC. A build
   from another PC has to be uninstalled first.
 - Install by copying the APK to the phone and opening it (allow installing
   unknown apps), or over USB with debugging on:
 
   ```bash
-  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.19.apk"
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.20.apk"
   ```
 
-## After 0.19: MACBA Barcelona, a real place at real size (2026-12-08)
+## Version 0.20: MACBA Barcelona, a real place at real size (2026-12-08)
 
 The user asked for real spots, precisely, on a small map, "based on Google Earth", and left the place to Claude. Google
 Earth's 3D data can't legally go into a game, so the layout is **OpenStreetMap** (ODbL: credited in the menu and the
