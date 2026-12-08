@@ -15,7 +15,7 @@ namespace FlickCity
     {
         public static Game Instance { get; private set; }
 
-        public static readonly string[] MapNames = { "Flick City", "World Spots", "MACBA Barcelona" };
+        public static readonly string[] MapNames = { "Flick City", "World Spots", "MACBA Barcelona", "World Parks" };
 
         City city;
         int map;
@@ -190,7 +190,7 @@ namespace FlickCity
 
         // ------------------------------------------------------------------ maps
 
-        static City BuildMap(int m) => m == 2 ? Macba.Build() : m == 1 ? WorldSpots.Build() : CityBuilder.Build();
+        static City BuildMap(int m) => m == 3 ? WorldParks.Build() : m == 2 ? Macba.Build() : m == 1 ? WorldSpots.Build() : CityBuilder.Build();
 
         public void LoadMap(int m)
         {

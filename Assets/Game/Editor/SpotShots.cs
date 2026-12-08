@@ -38,8 +38,9 @@ namespace FlickCity.EditorTools
             string[] words = string.IsNullOrEmpty(only) ? new string[0] : only.Split(',');
 
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            bool macba = System.Environment.GetEnvironmentVariable("FLICK_SHOTS_MAP") == "macba";
-            City city = macba ? Macba.Build() : WorldSpots.Build();
+            string mapName = System.Environment.GetEnvironmentVariable("FLICK_SHOTS_MAP");
+            bool macba = mapName == "macba", parks = mapName == "parks";
+            City city = macba ? Macba.Build() : parks ? WorldParks.Build() : WorldSpots.Build();
 
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
@@ -83,6 +84,25 @@ namespace FlickCity.EditorTools
                 Vector3 bf = Quaternion.Euler(0f, bt.Yaw, 0f) * Vector3.forward;
                 View("battle", bt.Position + Vector3.up * 2.2f - bf * 4f, bt.Position + bf * 40f);
             }
+            if (parks)
+            {
+                void View(string name, Vector3 from, Vector3 at)
+                {
+                    cam.transform.position = from;
+                    cam.transform.LookAt(at);
+                    Shoot(cam, rt, tex, Path.Combine(dir, "parks " + name + ".png"));
+                    sb.AppendLine("parks " + name);
+                }
+                View("air all", new Vector3(-20f, 170f, -190f), new Vector3(-20f, 0f, 0f));
+                View("top venice", new Vector3(-95f, 75f, 0.1f), new Vector3(-95f, 0f, 0f));
+                View("top bondi", new Vector3(-22f, 60f, 2.1f), new Vector3(-22f, 0f, 2f));
+                View("top prado", new Vector3(68f, 75f, 0.1f), new Vector3(68f, 0f, 0f));
+                View("in clover", new Vector3(-95f - 14f, 1.6f, 15f), new Vector3(-95f - 26f, -1.5f, 21f));
+                View("in snake", new Vector3(-95f - 25f, 0.5f, -2f), new Vector3(-95f - 12f, -0.5f, 4f));
+                View("in bondi", new Vector3(-22f - 13f, 1.2f, 2f + 4f), new Vector3(-22f - 2f, -2f, 2f - 2f));
+                View("in prado", new Vector3(68f - 10f, 1.2f, -1f), new Vector3(68f - 22f, -1.5f, 4f));
+                View("in double", new Vector3(68f - 3f, 1.2f, -8f), new Vector3(68f + 8f, -1f, 2f));
+            }
             for (int i = 0; i < city.Spots.Count; i++)
             {
                 City.Spot s = city.Spots[i];
@@ -90,7 +110,7 @@ namespace FlickCity.EditorTools
                     continue;
                 // the block the spot is on
                 int col = Mathf.RoundToInt((s.Position.x + 90f) / 60f), row = Mathf.RoundToInt((s.Position.z + 90f) / 60f);
-                var c = macba ? new Vector3(s.Position.x, 0f, s.Position.z) : new Vector3(-90f + 60f * col, 0f, -90f + 60f * row);
+                var c = macba || parks ? new Vector3(s.Position.x, 0f, s.Position.z) : new Vector3(-90f + 60f * col, 0f, -90f + 60f * row);
                 string file = i.ToString("00") + " " + Safe(s.Name);
 
                 cam.transform.position = c + new Vector3(-30f, 36f, -40f);

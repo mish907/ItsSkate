@@ -97,6 +97,28 @@ after 0.8, at the user's request.
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.20.apk"
   ```
 
+## After 0.20: World Parks, real skateparks and pools (2026-12-08)
+
+The user asked for full skateparks from around the world, pools included, after MACBA ("real spots, precise, not a big
+map"). Not released yet: no version bump.
+
+| What | Where | How |
+|---|---|---|
+| The parks | `World/Real/WorldParks.cs`, map 3 in `Game.MapNames` / `BuildMap` | Venice Beach (frame origin 33.98708 N, 118.47527 W), Bondi (33.89218 S, 151.27421 E), Bowl du Prado (43.25188 N, 5.37462 E), each in its own frame (x east, z north, metres) at `VeniceAt` / `BondiAt` / `PradoAt` on one promenade by the sea. Paving: each park's OSM outline (Venice relation 10311632, Bondi way 448038499, Prado way 127298335), smoothed and grown 2.5 m |
+| The bowls | `World/Real/Bowls.cs` | A `Bowl` is a coping line (control points, Catmull-Rom, resampled every 0.4 m), depth anchors blended by inverse distance (so one outline holds a shallow and a deep end, lobes of different depths, and humps), and a transition radius. Each coping point gets a column: vertical where the bowl is deeper than its radius, then round the curve to the floor; where the bowl is narrower than its curve the radius tightens to fit. A floor sheet under it, pool coping or a steel pipe, an optional tile band, and the coping as chained grind lines (the skater's `NextRail` carries a grind round) |
+| Decks with holes | `Footprints.FlatWithHoles` | Holes joined to the outline by cuts, then the ear clipper (which now skips the cut's doubled corners and looks on from its last ear). Logs a warning if the triangles don't cover the outline less its holes |
+| Where the shapes came from | Traced by eye off Esri World Imagery (Prado, Bondi) and Bing aerials (Venice), zoom 19-20 (about 0.1 m a pixel), checked by drawing the traced lines back over the photos | Depths: Venice clover 9 ft, snake run 3 ft basin to 7 ft kidney (park descriptions); Bondi 3 m deep end, 1.5 m shallow (skater guides, they vary 3-4 m); Prado 1.7-2.7 m (Made in Marseille). Not modelled: Venice's street section beyond three ledges, a rail and a bench; Bondi's blue bank; the shapes inside Prado's east bowl other than its hump |
+| Tests | `Editor/BowlRideTests.cs` (Flick City → Test Bowl Rides; `-batchmode -nographics`) | Plays map 3: airs out of the deep walls, rides over hips and humps, drops in off the deck, runs the snake, grinds round two copings. ALL OK, with one known case logged: a 7 m/s run straight into the snake run's end wall airs and lands sideways (angled vert airs off curved walls; the skater's air code, which the quarter-air session is changing). At low speed a vert air can also end balanced on the lip |
+| Pictures | `Editor/SpotShots.cs` with `FLICK_SHOTS_MAP=parks` | Each spot, the parks from above, and views in the clover, snake, Bondi pool, Prado clover and double bowl |
+
+Spots: Venice clover bowl, snake run, street (the challenges' stretch); Bondi bowl, street bowl; Marseille clover,
+double bowl, east bowl. Goals (all translated): air a metre out of the clover bowl, grind 5 m of its coping, pump the
+snake run to 20 km/h; grind 4 m of the pool coping, air out of the deep end, bank a 5,000 point combo in the street
+bowl; air out of the clover, grind 3 m of the spine, pump the east bowl to 18 km/h.
+
+Batch play mode with graphics crashed once with a D3D12 "device removed" error (the GPU driver), the same day the PC
+crashed: run play-mode tests with `-nographics`. **Not checked yet**: riding it on the phone, and the frame rate.
+
 ## Version 0.20: MACBA Barcelona, a real place at real size (2026-12-08)
 
 The user asked for real spots, precisely, on a small map, "based on Google Earth", and left the place to Claude. Google

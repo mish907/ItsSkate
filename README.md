@@ -21,9 +21,9 @@ generated in code, and the name), except the four real people, who are
 **Microsoft Rocketbox** avatars (MIT licence, see
 `Assets/Game/Resources/Skaters/ROCKETBOX_LICENSE.txt`), and the photo surfaces,
 which are **ambientCG** materials (CC0, public domain, see
-`Assets/Game/Resources/Surfaces/AMBIENTCG.txt`). The MACBA Barcelona map's streets and buildings are
-**OpenStreetMap** data, © OpenStreetMap contributors, under the Open Database License (ODbL,
-https://www.openstreetmap.org/copyright); the game credits it in the menu while that map is on. No content from EA's
+`Assets/Game/Resources/Surfaces/AMBIENTCG.txt`). The MACBA Barcelona map's streets and buildings, and the
+World Parks map's park outlines, are **OpenStreetMap** data, © OpenStreetMap contributors, under the Open Database License (ODbL,
+https://www.openstreetmap.org/copyright); the game credits it in the menu while those maps are on. No content from EA's
 *Skate* games or any other game is used. The real-world spots are built from
 memory of their layout, without their artworks. "Flick City" is a working title,
 so rename it if you like (see `ProjectSetup.cs`).
@@ -132,6 +132,15 @@ so rename it if you like (see `ProjectSetup.cs`).
   end to 1 m at the north-east end, as the square falls away), the **big three** off the south-west end, the glass
   front with its white fins and the curved white tower. Heights were read off photos of the plaza, so they are
   close, not measured. The square is the one skaters know, before the 2025 extension works fenced off its east side.
+- **World Parks** (Menu → Map): three famous concrete parks by the sea, each at real size and with north up, on one
+  promenade: **Venice Beach** (Los Angeles: the 9-foot clover bowl, the snake run from its 3-foot basin to the 7-foot
+  kidney, the street section's ledges and rail), **Bondi** (Sydney: the tiled pool, 3 m at the deep end and 1.5 m at
+  the shallow end, and the street bowl beside it) and the **Bowl du Prado** (Marseille: the clover of three bowls,
+  the two half pipes either side of a spine, the east bowls, all painted pool blue). The paving is each park's
+  OpenStreetMap outline. The bowls aren't in OpenStreetMap: their coping lines were traced off aerial photos and
+  their depths come from what the parks and skaters publish, so the shapes are close; the curves inside are made by
+  the game from the coping line (pool coping and a band of tile where the real ones have them), and every coping is
+  one long grind round the bowl.
 - **Open city**: a 4 × 4 grid of blocks with streets, curbs and benches
   everywhere. Plus a **skatepark** (vert ramp, quarter pipes, funbox, rails,
   kickers), a **plaza** (7-stair set, handrails, hubba ledge, drop ledges), a

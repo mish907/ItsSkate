@@ -47,6 +47,10 @@ namespace FlickCity
         public static readonly Color MosaicWhite = new Color(0.86f, 0.85f, 0.81f);   // Rio's Portuguese stone mosaic
         public static readonly Color MosaicBlack = new Color(0.13f, 0.13f, 0.14f);
         public static readonly Color Sand = new Color(0.84f, 0.76f, 0.58f);
+        public static readonly Color PoolTile = new Color(0.16f, 0.42f, 0.66f);      // the band of tile under a pool's coping
+        public static readonly Color PoolCoping = new Color(0.80f, 0.79f, 0.75f);    // a pool's rounded concrete coping
+        public static readonly Color PoolBlue = new Color(0.22f, 0.40f, 0.68f);      // a bowl painted pool blue (Marseille)
+        public static readonly Color PoolPaint = new Color(0.45f, 0.70f, 0.86f);     // a pool's pale blue paint (Bondi)
         // plain: bronze statues, beach kiosks, the bike path, the TV tower's balls
         public static readonly Color Bronze = new Color(0.30f, 0.25f, 0.17f);
         public static readonly Color KioskGreen = new Color(0.16f, 0.42f, 0.30f);
@@ -215,6 +219,9 @@ namespace FlickCity
             Define(MosaicWhite, "PavingStones136", 0.9f, 0.85f, 0.9f, 1f, 1f, 0.12f, 0.6f);
             Define(MosaicBlack, "PavingStones136", 0.9f, 0.85f, 0.9f, 1f, 1f, 0.05f, 0.6f);
             Define(Sand, "Concrete034", 1.1f, 0.9f, 0.5f, 1.4f, 1f, 0.2f, 1f);
+            Define(PoolCoping, "Concrete024", 1.2f, 0.8f, 0.9f, 0.8f, 1f, 0.1f);
+            Define(PoolBlue, "Concrete034", 1.6f, 0.85f, 1.3f, 0.8f, 1f, 0.15f, 1f);
+            Define(PoolPaint, "Concrete034", 1.6f, 0.85f, 1.3f, 0.8f, 1f, 0.12f, 1f);
             foreach (Color c in Buildings) Define(c, "Plaster001", 2f, 1f, 0.8f, 0.8f, 1f, 0.15f, 0f, 0.5f);
             foreach (Color c in Houses) Define(c, "Plaster001", 2f, 1f, 0.8f, 0.8f, 1f, 0.12f, 0f, 0.4f);
         }
