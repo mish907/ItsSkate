@@ -97,6 +97,33 @@ after 0.8, at the user's request.
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.20.apk"
   ```
 
+## After 0.20: quarter pipe airs fixed, 90° and 180° quarters (2026-12-08)
+
+The user said "the air on quarter is not working correctly" and asked for 90 and 180 degree quarters. Not released
+yet: no version bump. `Editor/QuarterAirTests.cs` (Flick City → Test Quarter Airs; `-batchmode -nographics`) rolls the
+player into each ramp piece on a floor 400 m up, at a few speeds and angles, and logged what was wrong first:
+
+| Was | Why | Now (`Skater.cs`) |
+|---|---|---|
+| The park's quarter pipe (72°, with a deck) never launched: the rider rolled over the lip, across the deck and off its back | `SampleGround`'s front ray landed on the deck while the averaged, smoothed ground normal was still under the 63° vert test, so the board followed it onto the deck | `AtLip`: going up a ramp, four probes up to `lipLook` (0.35 m) ahead look for the surface turning > 30° away (a deck, a spine's far side) or ending; if the face just below that is steeper than `VertFace` (normal y 0.45), launch there with that face's normal |
+| The big quarter launched from past the coping and came down onto the deck's edge ("Landed crooked") | the same: the launch came late | launches in front of the coping |
+| Too slow to clear a vert face: fell off it and bailed | the "too slow on a steep wall" rule | slower than `lipStallSpeed` (1.5 m/s) at the lip: stops there and rolls back in; the fall-off rule only applies going across a wall (`|forward.y| < 0.7`) |
+| Stick grabs and late flips didn't work for most of a quarter air | `RailNear` counted the coping as a rail about to be ground (the direction filter is skipped when moving straight up) | `RailNear` needs ≥ 1.5 m/s along the line (as `TryStartGrind` does) and is off while rising in a vert air; holding a grab is never meaning to grind |
+| Carving up at an angle came down sideways | the automatic turn was always 180° | the turn is from the way you went up the face to the mirror of it (180° straight up, less at an angle); steering the other way goes the long way round |
+| The spine sent you back down the side you came up | every vert air came back | `SpineBeyond`: a face going down the other way just past the top: carry on over at `spineCarry` (0.9 m/s), the board pitching over to the far face |
+
+New pieces (`ParkKit`, on the end of `PieceKind`: `QuarterCorner`, `QuarterRound`): the quarter pipe's own profile
+(2 m radius, 72°, 1.5 m deck) swept round a centre, facing the middle, by `Shapes.QuarterArcMesh` (90° from 1.2 m out,
+180° from 2.2 m out), a `RingMesh` deck and copings of 15° grind lines. `GrindStep` now carries a grind onto a line
+that starts where the last ended (within 5 cm, < 35° turn): `NextRail`. A vert air on a curved ramp follows the
+coping round (`CopingCurve`: the face's normal ±0.5 m along it, degrees per metre; `AirStep` turns the velocity and
+board by it). The 90° piece only has about 5 m of coping: a steep carve along it can still fly off its end.
+
+Tests: QuarterAirTests ALL OK (21 runs: straight, 15°, grabs by key and by stick, turned 90°, too slow, the spine
+transfer, both new pieces at angles and grinding round their copings); ParkEditorTests ALL OK; LocTests ALL PASSED;
+FlickStickTests 99/99 and 24/24; BowlRideTests (World Parks) ALL OK with these changes. **Not checked yet**: on the phone, and the park editor's catalogue now has 5 rows of
+cards instead of 4 (each a fifth shorter).
+
 ## After 0.20: World Parks, real skateparks and pools (2026-12-08)
 
 The user asked for full skateparks from around the world, pools included, after MACBA ("real spots, precise, not a big

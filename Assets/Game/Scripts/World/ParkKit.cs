@@ -7,7 +7,7 @@ namespace FlickCity
     public enum PieceKind
     {
         Kicker, BigKicker, QuarterPipe, BigQuarter, Spine, Bank, Funbox, Ledge, TallLedge, Bench, ManualPad,
-        FlatRail, LongRail, StairsRail, StairsHubba, Wall,
+        FlatRail, LongRail, StairsRail, StairsHubba, Wall, QuarterCorner, QuarterRound,
     }
 
     /// <summary>
@@ -40,6 +40,8 @@ namespace FlickCity
             new Info { Name = "Stairs + rail", About = "bank up, four stair, handrail" },
             new Info { Name = "Stairs + hubba", About = "bank up, four stair, hubba" },
             new Info { Name = "Wall", About = "6 m, for wall rides" },
+            new Info { Name = "90° quarter", About = "1.4 m, turns a corner" },
+            new Info { Name = "180° quarter", About = "1.4 m, a round end" },
         };
 
         static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
@@ -71,6 +73,8 @@ namespace FlickCity
                 case PieceKind.StairsRail: Stairs(t, false); break;
                 case PieceKind.StairsHubba: Stairs(t, true); break;
                 case PieceKind.Wall: Shapes.Box(t, "Wall", new Vector3(0f, 1.2f, 0f), new Vector3(0.3f, 2.4f, 6f), Palette.Concrete); break;
+                case PieceKind.QuarterCorner: ArcQuarter(t, 90f, 1.2f); break;
+                case PieceKind.QuarterRound: ArcQuarter(t, 180f, 2.2f); break;
             }
             var piece = go.AddComponent<ParkPiece>();
             piece.Kind = kind;
@@ -125,6 +129,42 @@ namespace FlickCity
             Shapes.QuarterPipeSize(radius, angle, out float topZ, out _);
             Curve(t, new Vector3(0f, 0f, -(topZ + deck) * 0.5f), 0f, width, radius, angle, deck, true);
         }
+
+        // The quarter pipe's own profile (so their ends meet it) bent round a centre through `turn` degrees, facing
+        // the middle, with a curved deck behind and a coping of short grind lines that the grind carries on along. It
+        // faces -Z like the other ramps (ridden toward +Z it's the middle of the curve you meet), and sits on its own
+        // middle so it turns round that.
+        static void ArcQuarter(Transform t, float turn, float baseRadius)
+        {
+            const float radius = 2.0f, angle = 72f, deck = 1.5f;
+            Shapes.QuarterPipeSize(radius, angle, out float topZ, out float topY);
+            float from = -turn * 0.5f, to = turn * 0.5f;
+            float rc = baseRadius + topZ, ro = rc + deck;
+            int arcSegs = Mathf.CeilToInt(turn / 5f);
+            // the plan's extent: the arc's ends and its middle, inner and outer
+            float minZ = Mathf.Min(baseRadius, baseRadius * Mathf.Cos(to * Mathf.Deg2Rad));
+            Vector3 pos = new Vector3(0f, 0f, -(minZ + ro) * 0.5f);
+
+            string key = "arc " + turn + " " + baseRadius;
+            if (!meshes.TryGetValue(key, out Mesh ramp) || ramp == null)
+                meshes[key] = ramp = Shapes.QuarterArcMesh(baseRadius, radius, angle, from, to, Mathf.Max(6, Mathf.CeilToInt(angle / 5f)), arcSegs);
+            Shapes.MeshObject(t, "Ramp", ramp, Palette.Ramp, pos, Quaternion.identity);
+            key = "arcdeck " + turn + " " + baseRadius;
+            if (!meshes.TryGetValue(key, out Mesh top) || top == null)
+                meshes[key] = top = Shapes.RingMesh(rc, ro, topY, from, to, arcSegs);
+            Shapes.MeshObject(t, "Deck", top, Palette.RampDeck, pos + Vector3.up * topY, Quaternion.identity);
+
+            int copings = Mathf.CeilToInt(turn / 15f);
+            for (int i = 0; i < copings; i++)
+            {
+                float d0 = Mathf.Lerp(from, to, i / (float)copings), d1 = Mathf.Lerp(from, to, (i + 1) / (float)copings);
+                Vector3 a = pos + Out(d0) * rc + Vector3.up * topY, b = pos + Out(d1) * rc + Vector3.up * topY;
+                Shapes.Bar(t, "Coping", a, b, 0.07f, Palette.Metal, false);
+                GrindRail.Add(t, a + Vector3.up * 0.03f, b + Vector3.up * 0.03f, "Ledge");
+            }
+        }
+
+        static Vector3 Out(float deg) => new Vector3(Mathf.Sin(deg * Mathf.Deg2Rad), 0f, Mathf.Cos(deg * Mathf.Deg2Rad));
 
         static void Spine(Transform t)
         {

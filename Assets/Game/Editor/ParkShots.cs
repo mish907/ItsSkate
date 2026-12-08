@@ -19,7 +19,7 @@ namespace FlickCity.EditorTools
         const int W = 1280, H = 720;
 
         // how many grind lines each piece should have
-        static readonly int[] Rails = { 0, 0, 1, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 0 };
+        static readonly int[] Rails = { 0, 0, 1, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 0, 6, 12 };
 
         [MenuItem("Flick City/Render Park Pieces", priority = 32)]
         public static void RunFromMenu() => Debug.Log(Run(out _));

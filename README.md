@@ -68,10 +68,11 @@ so rename it if you like (see `ProjectSetup.cs`).
   Menu → Challenges → Spot goals lists them by spot (with **Skate here**), the
   spot's banner says how many you've done, and they're saved on the phone.
 - **Park editor** (Menu → Park editor): build your own spot anywhere on the map
-  and skate it. 16 pieces at real sizes: kicker, big kicker, quarter pipe, big
+  and skate it. 18 pieces at real sizes: kicker, big kicker, quarter pipe, big
   quarter, spine, bank, funbox, ledge, tall ledge, bench, manual pad, flat
-  rail, long rail, stairs with a handrail, stairs with a hubba, and a wall for
-  wall rides. Rails, ledges and copings are grindable. A free camera looks down
+  rail, long rail, stairs with a handrail, stairs with a hubba, a wall for
+  wall rides, and the quarter pipe bent round a 90° corner or a 180° round
+  end. Rails, ledges and copings are grindable (round a curved coping too). A free camera looks down
   on a gold cursor where new pieces go; pick a piece and drag it, turn it,
   raise or sink it, copy it, delete it, and UNDO any of it. **SNAP** keeps
   pieces on a 25 cm grid and 15° turns. Pieces sit on whatever is under them,
@@ -259,8 +260,11 @@ so rename it if you like (see `ProjectSetup.cs`).
   under them; it punches as each trick joins), a banner with the spot's name
   when you arrive, and the score and speed small in the top-left corner. A
   banked combo rises in gold, a lost one is struck through in red.
-- **Quarter pipes**: ride straight up and you launch, turn around on the way,
-  and land back down the ramp.
+- **Quarter pipes**: ride straight up and you launch at the lip, turn around on
+  the way, and land back down the ramp; carve up at an angle and you come down
+  at the same angle the other way, round a curved ramp following its coping.
+  Too slow to clear the coping, you stall there and roll back in. Over a spine
+  you carry on down the other side.
 - **Ragdoll bails** with a slam score.
 - **Real people**: by default you skate as one of four real people (photo
   textured skin, hair and clothes, normal-mapped): jacket and cargos, black tee

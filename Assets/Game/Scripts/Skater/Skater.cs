@@ -66,6 +66,10 @@ namespace FlickCity
         public float spinWindup = 0.5f;      // share of a spin you take off with if already steering hard
         public float spinDeadzone = 0.55f;   // steering less than this in the air (or carving into a pop) doesn't spin you
         public float lineUpRate = 140f;      // not spinning, the rider turns the board in line with the way they're going, deg/s
+        public float lipStallSpeed = 1.5f;   // slower than this at a quarter's coping, the board stops there and rolls back in
+        public float lipLook = 0.35f;        // how far ahead of the board's middle the lip is looked for, m
+        public float spineCarry = 0.9f;      // over a spine's top, how fast the rider carries on toward its far side, m/s
+        const float VertFace = 0.45f;       // a face steeper than this (its normal's y below it, about 63°) launches vert airs
 
         [Header("Grinds and bails")]
         public float wallBailSpeed = 7f;
@@ -164,6 +168,8 @@ namespace FlickCity
 
         // air
         Vector3 airUp = Vector3.up, airForward = Vector3.forward, takeoffNormal = Vector3.up;
+        Vector3 vertAlong = Vector3.right;   // along the coping, in a vert air
+        float vertCurve;                     // the coping's curve, deg per metre along it (0 straight)
         float airTime, airSpin, spinVel, autoSpinLeft, autoSpinRate, autoSpinDir, landGrace;
         float landIn = 9f;              // about how long until the wheels come down
         bool vertLaunch, takeoffFakie, poppedThisAir;
@@ -510,6 +516,19 @@ namespace FlickCity
 
         void GroundStep(float dt)
         {
+            // Going up a steep face to its lip: the wheels can't follow the edge round onto a deck (or over a spine),
+            // so the board leaves here, still in front of the coping, for a vert air. Too slow to get above it, the
+            // wheels stop at the coping and roll back in.
+            if (AtLip(out Vector3 lipNormal))
+            {
+                if (Mathf.Abs(speed) >= lipStallSpeed)
+                {
+                    groundNormal = lipNormal;   // launch off the face's top, not the board's average of it
+                    EnterAir(false, true);
+                    return;
+                }
+                speed = 0f;
+            }
             if (!SampleGround(groundNormal, forward, 0.45f, out Vector3 gp, out Vector3 n))
             {
                 EnterAir(false, true);   // rolled off an edge or a ramp's lip
@@ -582,8 +601,8 @@ namespace FlickCity
             float loss = (rollFriction + drag * speed * speed + Mathf.Abs(lean) * Mathf.Min(sp, 6f) * 0.05f) * dt;
             speed = Mathf.Clamp(Mathf.MoveTowards(speed, 0f, loss), -25f, 25f);
 
-            // too slow on a steep wall: you fall off it
-            if (groundNormal.y < 0.3f && Mathf.Abs(speed) < 2.5f)
+            // too slow going across a steep wall: you fall off it (going up or down it, you roll back down instead)
+            if (groundNormal.y < 0.3f && Mathf.Abs(speed) < 2.5f && Mathf.Abs(forward.y) < 0.7f)
             {
                 EnterAir(false, false);
                 return;
@@ -606,6 +625,30 @@ namespace FlickCity
                 }
             }
             else safeTimer = 0f;
+        }
+
+        // Riding up a ramp toward its lip: a little way ahead the surface turns sharply away (a deck, a spine's far side)
+        // or ends. Looked for in steps up the face, so the face's own normal just below the lip comes back too: only a
+        // lip at the top of a face steep enough for a vert air (the same test as EnterAir's) counts.
+        bool AtLip(out Vector3 lipNormal)
+        {
+            lipNormal = groundNormal;
+            if (groundNormal.y >= 0.8f) return false;
+            Vector3 travel = speed >= 0f ? forward : -forward;
+            if (travel.y < 0.3f) return false;
+            Vector3 last = groundNormal;
+            for (int i = 1; i <= 4; i++)
+            {
+                Vector3 from = body.position + groundNormal * 0.5f + travel * (lipLook * i / 4f);
+                bool hit = GroundRay(from, -groundNormal, 0.8f, out RaycastHit h);
+                if (!hit || Vector3.Angle(h.normal, last) > 30f)
+                {
+                    lipNormal = last;
+                    return last.y < VertFace;
+                }
+                last = h.normal;
+            }
+            return false;
         }
 
         void StartPowerslide(float steer)
@@ -853,7 +896,8 @@ namespace FlickCity
             };
 
             Vector3 v = body.linearVelocity;
-            vertLaunch = allowVert && groundNormal.y < 0.45f && v.y > 1f;
+            vertCurve = 0f;
+            vertLaunch = allowVert && groundNormal.y < VertFace && v.y > 1f;
             if (vertLaunch)
             {
                 // Off a quarter pipe: go straight up, turn around on the way, come back down the ramp.
@@ -861,13 +905,67 @@ namespace FlickCity
                 Vector3 along = Vector3.Cross(Vector3.up, nh);                              // along the coping
                 float tang = Vector3.Dot(v, along);
                 float rise = new Vector2(v.y, Vector3.Dot(v, -nh)).magnitude;
-                v = Vector3.up * (rise * 0.97f) + along * tang + nh * 0.25f;
+                // Over a spine (the far side falls away from you just past the top), carry on over and come down it
+                // facing the same way, the board pitching over the top. Anything else, come back down the same ramp.
+                if (SpineBeyond(nh, out Vector3 farNormal))
+                {
+                    v = Vector3.up * (rise * 0.95f) + along * tang - nh * spineCarry;
+                    takeoffNormal = farNormal;
+                }
+                else
+                {
+                    // The board turns round in the air from the way it went up the face to the way it'll come down
+                    // it: straight up and down, a 180; carving up at an angle, less (it comes down at the same angle
+                    // the other side of straight down). Steering the other way takes it the long way round.
+                    Vector3 n = groundNormal;
+                    Vector3 upFace = Vector3.ProjectOnPlane(Vector3.up, n).normalized;
+                    Vector3 vin = Vector3.ProjectOnPlane(body.linearVelocity, n);
+                    float vUp = Vector3.Dot(vin, upFace);
+                    Vector3 vout = vin - upFace * (2f * vUp);
+                    float steer = controls.Current.Steer.x;
+                    float turn;
+                    if (Mathf.Abs(tang) < 0.3f || vin.sqrMagnitude < 0.01f)
+                        turn = 180f * (Mathf.Abs(steer) > 0.2f ? Mathf.Sign(steer) : (tang >= 0f ? 1f : -1f));
+                    else
+                    {
+                        turn = Vector3.SignedAngle(vin, vout, n);
+                        if (Mathf.Abs(steer) > 0.2f && Mathf.Sign(steer) != Mathf.Sign(turn)) turn -= Mathf.Sign(turn) * 360f;
+                    }
+                    v = Vector3.up * (rise * 0.97f) + along * tang + nh * 0.25f;
+                    vertAlong = along;
+                    vertCurve = CopingCurve(along);
+                    autoSpinLeft = Mathf.Abs(turn);
+                    autoSpinDir = Mathf.Sign(turn);
+                    autoSpinRate = autoSpinLeft / Mathf.Max(0.3f, 2f * v.y / vertGravity * 0.7f);
+                }
                 body.linearVelocity = v;
-                float steer = controls.Current.Steer.x;
-                autoSpinLeft = 180f;
-                autoSpinDir = Mathf.Abs(steer) > 0.2f ? Mathf.Sign(steer) : (tang >= 0f ? 1f : -1f);
-                autoSpinRate = 180f / Mathf.Max(0.3f, 2f * v.y / vertGravity * 0.7f);
             }
+        }
+
+        // How fast a curved ramp (a bowl's corner, a round end) turns along its coping, degrees per metre (signed, as a
+        // yaw going along `along`): from the face's normal half a metre either side. 0 on a straight one, or at an end.
+        float CopingCurve(Vector3 along)
+        {
+            Vector3 n = groundNormal;
+            Vector3 down = -Vector3.ProjectOnPlane(Vector3.up, n).normalized * 0.3f;
+            if (!GroundRay(body.position + n * 0.5f + down - along * 0.5f, -n, 1f, out RaycastHit a)) return 0f;
+            if (!GroundRay(body.position + n * 0.5f + down + along * 0.5f, -n, 1f, out RaycastHit b)) return 0f;
+            Vector3 ha = Flat(a.normal), hb = Flat(b.normal);
+            if (ha.sqrMagnitude < 0.25f || hb.sqrMagnitude < 0.25f) return 0f;
+            float turn = Vector3.SignedAngle(ha, hb, Vector3.up);
+            return Mathf.Abs(turn) < 2f || Mathf.Abs(turn) > 45f ? 0f : turn;
+        }
+
+        // Just past the top, a steep face going down the other way: a spine's far side (nh points back where we came from).
+        bool SpineBeyond(Vector3 nh, out Vector3 farNormal)
+        {
+            farNormal = Vector3.up;
+            Vector3 from = body.position + Vector3.up * 0.8f - nh * 0.7f;
+            if (!GroundRay(from, Vector3.down, 3f, out RaycastHit h)) return false;
+            Vector3 fh = new Vector3(h.normal.x, 0f, h.normal.z);
+            if (fh.magnitude < 0.2f || Vector3.Dot(fh.normalized, -nh) < 0.7f) return false;
+            farNormal = h.normal;
+            return true;
         }
 
         void AirStep(float dt)
@@ -879,6 +977,17 @@ namespace FlickCity
             ControlFrame f = controls.Current;
 
             Vector3 v = body.linearVelocity + Vector3.down * ((vertLaunch ? vertGravity : airGravity) * dt);
+            if (vertLaunch && vertCurve != 0f)
+            {
+                // A vert air on a curved ramp follows the coping round, so carving along it you come back down onto it
+                // (the way a bowl rider steers an air round a corner).
+                Quaternion q = Quaternion.AngleAxis(vertCurve * Vector3.Dot(v, vertAlong) * dt, Vector3.up);
+                v = q * v;
+                vertAlong = q * vertAlong;
+                takeoffNormal = q * takeoffNormal;
+                airUp = q * airUp;
+                airForward = q * airForward;
+            }
             body.linearVelocity = v;
 
             // Spins: steering hard winds the body round; let go and it settles. The automatic
@@ -1140,7 +1249,8 @@ namespace FlickCity
                 }
             }
             if (best == null) return false;
-            if (!RideIntent)
+            // holding a grab (the stick held out, as it is to grind) isn't meaning to grind
+            if (!RideIntent || grabbing)
             {
                 // Not meaning to grind it: a ledge or a curb you just land on, but a rail the board has come down onto
                 // you hang up on.
@@ -1156,6 +1266,8 @@ namespace FlickCity
         // is for grinding it now.
         bool RailNear(Vector3 v)
         {
+            if (vertLaunch && v.y > 0f) return false;   // still going up past the coping: it's for grabs and flips
+
             Vector3 p = body.position;
             foreach (GrindRail r in GrindRail.All)
             {
@@ -1169,6 +1281,9 @@ namespace FlickCity
                 Vector3 flat = new Vector3(off.x, 0f, off.z);
                 flat -= dir * Vector3.Dot(flat, dir);
                 if (flat.magnitude > grindReach + 0.3f || off.y < -0.6f || off.y > 1.2f) continue;
+                // not going along it (straight up past a quarter's coping, say): it can't be ground, so it's no reason
+                // to keep the stick from grabs and late flips
+                if (Mathf.Abs(Vector3.Dot(v, dir)) < 1.5f) continue;
                 Vector3 vh = new Vector3(v.x, 0f, v.z), dh = new Vector3(dir.x, 0f, dir.z);
                 if (vh.sqrMagnitude > 0.5f && dh.sqrMagnitude > 0.01f && Vector3.Angle(vh, dh * Mathf.Sign(Vector3.Dot(v, dir))) > 60f) continue;
                 return true;
@@ -1293,7 +1408,30 @@ namespace FlickCity
             Vector3 th = new Vector3(railDir.x, 0f, railDir.z);
             if (th.sqrMagnitude > 0.01f) TravelDirection = th.normalized;
 
-            if (railS < -0.05f || railS > len + 0.05f) ExitGrind(0.8f);
+            if ((railS < -0.05f || railS > len + 0.05f) && !NextRail(railS > len)) ExitGrind(0.8f);
+        }
+
+        // Off the end of a grind line onto another that carries on from it (a curved coping is several short ones).
+        bool NextRail(bool pastB)
+        {
+            Vector3 end = pastB ? rail.B : rail.A;
+            foreach (GrindRail r in GrindRail.All)
+            {
+                if (r == rail || r.Kind != rail.Kind) continue;
+                Vector3 ab = r.B - r.A;
+                float len = ab.magnitude;
+                if (len < 0.3f) continue;
+                bool fromA = (r.A - end).sqrMagnitude < 0.0025f;
+                if (!fromA && (r.B - end).sqrMagnitude >= 0.0025f) continue;
+                Vector3 dir = fromA ? ab / len : -ab / len;
+                if (Vector3.Angle(dir, railDir) > 35f) continue;
+                float over = pastB ? railS - (rail.B - rail.A).magnitude : -railS;
+                rail = r;
+                railDir = dir;
+                railS = fromA ? over : len - over;
+                return true;
+            }
+            return false;
         }
 
         void ExitGrind(float hop)

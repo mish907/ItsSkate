@@ -263,6 +263,83 @@ namespace FlickCity
         }
 
         /// <summary>
+        /// A quarter pipe bent round a centre: <see cref="QuarterPipeMesh"/>'s profile swept round the origin from one
+        /// angle to another (degrees, 0 = +Z, clockwise from above, like a yaw, as <see cref="RingMesh"/>), its bottom
+        /// edge <paramref name="baseRadius"/> from the centre and rising away from it, so the ramp faces the middle (a
+        /// bowl's corner, or a round end). Its coping is at baseRadius + topZ, at topY. The ends are closed; the back
+        /// is left open for a deck to cover.
+        /// </summary>
+        public static Mesh QuarterArcMesh(float baseRadius, float radius, float angle, float fromDeg, float toDeg,
+            int segments, int arcSegments)
+        {
+            float maxA = angle * Mathf.Deg2Rad;
+            var verts = new List<Vector3>();
+            var norms = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var tris = new List<int>();
+            Vector3 Out(float deg) => new Vector3(Mathf.Sin(deg * Mathf.Deg2Rad), 0f, Mathf.Cos(deg * Mathf.Deg2Rad));
+            // a triangle wound so it faces the way it should (Unity's front faces wind clockwise)
+            void Tri(int a, int b, int c, Vector3 facing)
+            {
+                bool ok = Vector3.Dot(Vector3.Cross(verts[b] - verts[a], verts[c] - verts[a]), facing) >= 0f;
+                tris.Add(a);
+                tris.Add(ok ? b : c);
+                tris.Add(ok ? c : b);
+            }
+
+            // the riding surface, with smooth normals: rows round the arc, columns up the profile
+            int cols = segments + 1;
+            for (int j = 0; j <= arcSegments; j++)
+            {
+                float deg = Mathf.Lerp(fromDeg, toDeg, j / (float)arcSegments);
+                Vector3 o = Out(deg);
+                for (int i = 0; i <= segments; i++)
+                {
+                    float a = maxA * i / segments;
+                    float rho = baseRadius + radius * Mathf.Sin(a), y = radius * (1f - Mathf.Cos(a));
+                    verts.Add(o * rho + Vector3.up * y);
+                    norms.Add((Vector3.up * Mathf.Cos(a) - o * Mathf.Sin(a)).normalized);
+                    uvs.Add(new Vector2(rho * (deg - fromDeg) * Mathf.Deg2Rad, a * radius));
+                }
+            }
+            for (int j = 0; j < arcSegments; j++)
+                for (int i = 0; i < segments; i++)
+                {
+                    int p00 = j * cols + i, p01 = p00 + 1, p10 = p00 + cols, p11 = p10 + 1;
+                    Vector3 n = norms[p00] + norms[p11];
+                    Tri(p00, p01, p11, n);
+                    Tri(p00, p11, p10, n);
+                }
+
+            // the two ends: a fan from the bottom-back corner over the profile
+            float topZ = radius * Mathf.Sin(maxA);
+            for (int e = 0; e < 2; e++)
+            {
+                float deg = e == 0 ? fromDeg : toDeg;
+                Vector3 o = Out(deg);
+                Vector3 n = Vector3.Cross(Vector3.up, o) * (e == 0 ? -1f : 1f);   // away from the piece
+                if (toDeg < fromDeg) n = -n;
+                int start = verts.Count;
+                verts.Add(o * (baseRadius + topZ)); norms.Add(n); uvs.Add(new Vector2(baseRadius + topZ, 0f));
+                for (int i = 0; i <= segments; i++)
+                {
+                    float a = maxA * i / segments;
+                    float rho = baseRadius + radius * Mathf.Sin(a), y = radius * (1f - Mathf.Cos(a));
+                    verts.Add(o * rho + Vector3.up * y); norms.Add(n); uvs.Add(new Vector2(rho, y));
+                }
+                for (int i = 0; i < segments; i++) Tri(start, start + 1 + i, start + 2 + i, n);
+            }
+
+            var mesh = new Mesh { name = "QuarterArc" };
+            mesh.SetVertices(verts);
+            mesh.SetNormals(norms);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        /// <summary>
         /// Collects lots of small decorative pieces (window frames, signs, car parts, rooftop boxes) and merges them
         /// into one mesh per material, so a block's details are a handful of objects instead of thousands.
         /// Positions are in the space of the transform passed to <see cref="Flush"/>. Nothing here is solid.
