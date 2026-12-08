@@ -91,6 +91,32 @@ after 0.8, at the user's request.
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.19.apk"
   ```
 
+## After 0.19: MACBA Barcelona, a real place at real size (2026-12-08)
+
+The user asked for real spots, precisely, on a small map, "based on Google Earth", and left the place to Claude. Google
+Earth's 3D data can't legally go into a game, so the layout is **OpenStreetMap** (ODbL: credited in the menu and the
+README). Researched picks: MACBA was the most praised street spot in every list (with Sofia's NDK, EMB, Pulaski), and
+its forecourt is compact, so it came first.
+
+| What | Where | How |
+|---|---|---|
+| The data | `Tools/osm/macba.osm` (the OSM API's `map?bbox=2.1648,41.3818,2.1690,41.3848`, 1.4 MB) | Downloaded 2026-12-08. Overpass was over capacity; the main API's `/api/0.6/map` worked |
+| The converter | `Tools/osm2map.py` (Python 3, standard library only) | `python -I Tools/osm2map.py Tools/osm/macba.osm Assets/Game/Scripts/World/Real/MacbaData.cs [preview.json]`. Origin: the middle of MACBA's forecourt; x east, z north, metres. Building parts stand in for their outline when they cover 85% of it, else the outline stays and only taller parts go on top. Height: OSM's height, else storeys × 3.3 + 1.2; no storeys: 1 for kiosks, toilets, sheds and anything under 60 m², else 5. The fenced MACBA extension site counts as square |
+| The data file | `World/Real/MacbaData.cs` (generated, don't edit) | 158 buildings, the museum footprint and its tower, 19 squares, 25 streets, 30 trees |
+| Meshes | `World/Real/Footprints.cs` | Ear-clipping triangulation, prisms (walls, roof, underside), flat areas, street strips, polygon facades with the photo-window UVs of `Shapes.FacadeMesh` |
+| The map | `World/Real/Macba.cs`, map 2 in `Game.MapNames` / `BuildMap` | Buildings from the data (plaster colours with photo windows; old stone ones plain), the museum white (tower 19.5 m). The forecourt in its own frame (yaw 53.2°, i.e. the front runs 36.8° north of east) on OSM's outline of it: the long ledge 52 m, 0.6 m high at the south-west end to 1.0 m at the north-east end (heights read off Wikimedia Commons photos with people in them, so close, not measured), the big three (3 × 0.2 m, 0.9 m treads) off the south-west end, the glass front with white fins. Spots: long ledge, big three, Plaça dels Àngels. Goals: grind 6 m of the ledge, kickflip off it, manual 8 m along the forecourt, ollie the big three. The challenges' stretch runs 40 m along the square, 20 m out from the ledge |
+| Pictures | `Editor/SpotShots.cs` with `FLICK_SHOTS_MAP=macba` | Each spot plus views from the air, of the square, the big three, the ledge and the challenges' stretch |
+
+Checked: it compiles; the pictures were looked at (the front, the ledge, the big three and the square look like the
+photos; the challenges' stretch is clear); Test Languages passes (742 texts). **Not checked yet**: riding it in play
+mode or on the phone (grinding the sloped ledge, the goals ticking, the lessons on this map's stretch), and the frame
+rate with 158 buildings with mesh colliders. Not modelled: the 5-stair some guides mention (where it is couldn't be
+confirmed), the banners, the sculpture (no artworks, as in World Spots), bike racks, benches. The ground is flat; the
+real square falls a little toward the north-east, which is why the ledge gets taller there.
+
+To make another real place: download its OSM extract, copy `osm2map.py`'s ORIGIN/STONE/MUSEUM settings for it (the
+special building and the frame are MACBA's today), and write its builder like `Macba.cs`.
+
 ## Version 0.19: Learn to skate (2026-12-07)
 
 Asked for: "add option to teach the new player how to play: first to show him, then the player must do that, for

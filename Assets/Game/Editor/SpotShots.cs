@@ -13,7 +13,8 @@ namespace FlickCity.EditorTools
     /// Menu: Flick City → Render World Spots. Command line (editor closed):
     ///   Unity.exe -batchmode -projectPath . -executeMethod FlickCity.EditorTools.SpotShots.RunBatch
     /// Writes to the folder in FLICK_SHOTS_OUT (else Temp/SpotShots); FLICK_SHOTS_ONLY limits it to spots whose names
-    /// contain any of its comma-separated words ("Paris,Rio").
+    /// contain any of its comma-separated words ("Paris,Rio"). FLICK_SHOTS_MAP = macba renders the MACBA Barcelona
+    /// map instead: each spot from above and from its start, plus views from the air and of the challenges' stretch.
     /// </summary>
     public static class SpotShots
     {
@@ -37,7 +38,8 @@ namespace FlickCity.EditorTools
             string[] words = string.IsNullOrEmpty(only) ? new string[0] : only.Split(',');
 
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            City city = WorldSpots.Build();
+            bool macba = System.Environment.GetEnvironmentVariable("FLICK_SHOTS_MAP") == "macba";
+            City city = macba ? Macba.Build() : WorldSpots.Build();
 
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
@@ -63,6 +65,24 @@ namespace FlickCity.EditorTools
             Shoot(cam, rt, tex, null);
 
             var sb = new StringBuilder("[Flick City] Spot shots in " + dir + "\n");
+            if (macba)
+            {
+                void View(string name, Vector3 from, Vector3 at)
+                {
+                    cam.transform.position = from;
+                    cam.transform.LookAt(at);
+                    Shoot(cam, rt, tex, Path.Combine(dir, "macba " + name + ".png"));
+                    sb.AppendLine("macba " + name);
+                }
+                View("air south", new Vector3(10f, 120f, -170f), new Vector3(0f, 0f, -5f));
+                View("air top", new Vector3(0f, 260f, -1f), Vector3.zero);
+                View("square", new Vector3(30f, 8f, -45f), new Vector3(-5f, 2f, 0f));
+                View("big three", new Vector3(-23.6f, 2f, -25.2f), new Vector3(-20.2f, 0.3f, -15.9f));
+                View("ledge low", new Vector3(18f, 1.6f, -8f), new Vector3(-10f, 0.8f, -14f));
+                City.Spot bt = city.Battle;
+                Vector3 bf = Quaternion.Euler(0f, bt.Yaw, 0f) * Vector3.forward;
+                View("battle", bt.Position + Vector3.up * 2.2f - bf * 4f, bt.Position + bf * 40f);
+            }
             for (int i = 0; i < city.Spots.Count; i++)
             {
                 City.Spot s = city.Spots[i];
@@ -70,7 +90,7 @@ namespace FlickCity.EditorTools
                     continue;
                 // the block the spot is on
                 int col = Mathf.RoundToInt((s.Position.x + 90f) / 60f), row = Mathf.RoundToInt((s.Position.z + 90f) / 60f);
-                var c = new Vector3(-90f + 60f * col, 0f, -90f + 60f * row);
+                var c = macba ? new Vector3(s.Position.x, 0f, s.Position.z) : new Vector3(-90f + 60f * col, 0f, -90f + 60f * row);
                 string file = i.ToString("00") + " " + Safe(s.Name);
 
                 cam.transform.position = c + new Vector3(-30f, 36f, -40f);

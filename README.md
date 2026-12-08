@@ -21,7 +21,9 @@ generated in code, and the name), except the four real people, who are
 **Microsoft Rocketbox** avatars (MIT licence, see
 `Assets/Game/Resources/Skaters/ROCKETBOX_LICENSE.txt`), and the photo surfaces,
 which are **ambientCG** materials (CC0, public domain, see
-`Assets/Game/Resources/Surfaces/AMBIENTCG.txt`). No content from EA's
+`Assets/Game/Resources/Surfaces/AMBIENTCG.txt`). The MACBA Barcelona map's streets and buildings are
+**OpenStreetMap** data, © OpenStreetMap contributors, under the Open Database License (ODbL,
+https://www.openstreetmap.org/copyright); the game credits it in the menu while that map is on. No content from EA's
 *Skate* games or any other game is used. The real-world spots are built from
 memory of their layout, without their artworks. "Flick City" is a working title,
 so rename it if you like (see `ProjectSetup.cs`).
@@ -122,6 +124,14 @@ so rename it if you like (see `ProjectSetup.cs`).
     handrails, the river wall, the old customs house; the far bank's towers
     across the water) and the **Lujiazui** ring footbridge high over the
     crossroads among the towers, with stairs down from it.
+- **MACBA Barcelona** (Menu → Map): a third map, one real place at its real size: the Museu d'Art Contemporani
+  and the Plaça dels Àngels in Barcelona's Raval, with about 250 × 280 m of the real streets around them. Every
+  street, square, tree and building outline and height comes from **OpenStreetMap**, so the Convent dels Àngels,
+  the CCCB, Carrer de Montalegre and the rest stand where they really are. The skate spot is built on OpenStreetMap's
+  outline of the museum's forecourt: the **long ledge** along its front (52 m, rising from 0.6 m at the south-west
+  end to 1 m at the north-east end, as the square falls away), the **big three** off the south-west end, the glass
+  front with its white fins and the curved white tower. Heights were read off photos of the plaza, so they are
+  close, not measured. The square is the one skaters know, before the 2025 extension works fenced off its east side.
 - **Open city**: a 4 × 4 grid of blocks with streets, curbs and benches
   everywhere. Plus a **skatepark** (vert ramp, quarter pipes, funbox, rails,
   kickers), a **plaza** (7-stair set, handrails, hubba ledge, drop ledges), a

@@ -439,7 +439,8 @@ namespace FlickCity
             var head = new Rect(panel.x + dx, safe.y + u * 0.9f, panel.width, u * 2.2f);
             Ui.Text(head, "FLICK CITY", title, new Color(1f, 1f, 1f, slide));
             Ui.Fill(new Rect(panel.x + dx, head.yMax + u * 0.05f, u * 2.6f, u * 0.13f), Ui.Accent);
-            string sub = page == Page.Main ? MapName(game.Map)
+            // a map made from OpenStreetMap's data credits it (its licence, the ODbL, asks for that)
+            string sub = page == Page.Main ? MapName(game.Map) + (game.Map == 2 ? "  ·  © OPENSTREETMAP" : "")
                 : page == Page.SpotGoals ? Short(goalSpot) : Loc.T(PageNames[(int)page]);
             Ui.Text(new Rect(panel.x + dx + u * 2.9f, head.yMax - u * 0.25f, panel.width, u * 0.7f), sub, small, Ui.Accent);
 
