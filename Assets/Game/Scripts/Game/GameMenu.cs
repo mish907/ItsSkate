@@ -252,6 +252,8 @@ namespace FlickCity
                             Build();
                         });
                     }
+                    // where you are: a round map under the top right buttons (MiniMap)
+                    Add(Loc.T("MINI MAP"), Loc.T(MiniMap.Shown ? "ON" : "OFF"), d => { MiniMap.Shown = !MiniMap.Shown; Build(); });
                     // a frame-rate readout under the speed, for playtesting (FrameRate)
                     Add(Loc.T("SHOW FPS"), Loc.T(FrameRate.Shown ? "ON" : "OFF"), d => { FrameRate.Shown = !FrameRate.Shown; Build(); });
                     // in the language's own words; the English word stays beside it, in case the letters don't show

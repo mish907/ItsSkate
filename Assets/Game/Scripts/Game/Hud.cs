@@ -12,7 +12,7 @@ namespace FlickCity
     /// </summary>
     public class Hud : MonoBehaviour
     {
-        public enum Button { None, Reset, Camera, Spot, Help, Graphics, Customize, Menu, Switch, MarkSet, MarkGo, LessonA, LessonB }
+        public enum Button { None, Reset, Camera, Spot, Help, Graphics, Customize, Menu, Switch, MarkSet, MarkGo, LessonA, LessonB, Record }
 
         public bool HelpVisible { get; set; }
         /// <summary>The customise screen is up: it draws itself and the HUD stays out of the way.</summary>
@@ -23,9 +23,12 @@ namespace FlickCity
         Skater skater;
         ScoreKeeper score;
         SkateControls controls;
-        readonly Rect[] rects = new Rect[13];
+        readonly Rect[] rects = new Rect[14];
         /// <summary>A session marker is down (Game): the BACK button shows.</summary>
         public bool HasMarker { get; set; }
+        /// <summary>The video recorder (the REC button) and the mini map (under the buttons), from Game.</summary>
+        public VideoRecorder Recorder { get; set; }
+        public MiniMap Map { get; set; }
         /// <summary>
         /// Learn to skate is on (<see cref="Tutorial"/>): no session marker buttons or spot banner. LessonButtons says
         /// which of its buttons show, top left under the score: 0 none, 1 TRY IT (while the coach shows the move),
@@ -36,6 +39,7 @@ namespace FlickCity
         /// <summary>Where the buttons along the top right start (GUI x), so the lesson panel can keep clear of them.</summary>
         public float TopButtonsX { get { Layout(); return topButtonsX; } }
         float topButtonsX;
+        Rect miniMapRect;
         string flashBig = "", flashSmall = "";
         Color flashColor = Color.white;
         float flashTimer;
@@ -112,6 +116,9 @@ namespace FlickCity
             Place(Button.Menu, ref x, y, u * 2.6f, h, gap);
             Place(Button.Reset, ref x, y, u * 2.5f, h, gap);
             Place(Button.Camera, ref x, y, u * 2.1f, h, gap);
+            // REC: record a video (wider while recording, for the time)
+            bool recording = Recorder != null && Recorder.Current != VideoRecorder.State.Idle;
+            Place(Button.Record, ref x, y, u * (recording ? 3.4f : 2.1f), h, gap);
             // the session marker: drop one where you are, and go back to it (only once there is one)
             if (Lessons) rects[(int)Button.MarkSet] = rects[(int)Button.MarkGo] = Rect.zero;
             else
@@ -121,6 +128,9 @@ namespace FlickCity
                 else rects[(int)Button.MarkGo] = Rect.zero;
             }
             topButtonsX = x + gap;
+            // the mini map, right under the buttons (clear of the trick board's nose below it)
+            float ms = u * 4.4f;
+            miniMapRect = new Rect(safe.xMax - gap * 1.6f - ms, y + h + gap * 1.6f, ms, ms);
             // the lesson's buttons, top left under the score and speed
             float lw = u * 4.2f, lx = safe.x + u * 0.6f, ly = safe.y + u * 2.9f;
             rects[(int)Button.LessonA] = Lessons && LessonButtons > 0 ? new Rect(lx, ly, lw, h) : Rect.zero;
@@ -215,6 +225,8 @@ namespace FlickCity
                 DrawCorner(safe, u);
                 if (!Lessons) DrawBanner(safe, u);
                 DrawTrickLine(safe, u);
+                if (Map != null) Map.Draw(miniMapRect);
+                DrawPopCharge(safe, u);
             }
 
             // big messages (bails, slams, settings)
@@ -233,6 +245,7 @@ namespace FlickCity
             DrawButton(Button.Camera, Loc.T("CAM"));
             DrawButton(Button.Reset, Loc.T("RESET"));
             DrawButton(Button.Menu, Loc.T("MENU"));
+            DrawRecord();
             if (!Lessons)
             {
                 DrawButton(Button.MarkSet, Loc.T("MARK"));
@@ -322,6 +335,44 @@ namespace FlickCity
             }
         }
 
+        // REC: a red dot and the time while recording, SAVING while the video is put in the gallery.
+        void DrawRecord()
+        {
+            Rect r = rects[(int)Button.Record];
+            VideoRecorder.State st = Recorder != null ? Recorder.Current : VideoRecorder.State.Idle;
+            if (st == VideoRecorder.State.Idle)
+            {
+                DrawButton(Button.Record, Loc.T("REC"));
+                return;
+            }
+            bool recording = st == VideoRecorder.State.Recording;
+            Ui.Pill(r, recording ? new Color(0.75f, 0.08f, 0.08f, 0.85f) : new Color(0.04f, 0.05f, 0.07f, 0.6f));
+            string text;
+            if (recording)
+            {
+                int secs = Mathf.FloorToInt(Recorder.Seconds);
+                text = Loc.T("REC") + " " + (secs / 60) + ":" + (secs % 60).ToString("00");
+                // a blinking white dot at the left end
+                float d = Unit * 0.3f;
+                if (Mathf.Repeat(Time.unscaledTime, 1f) < 0.6f) Ui.Fill(new Rect(r.x + Unit * 0.35f, r.center.y - d * 0.5f, d, d), Color.white);
+            }
+            else text = st == VideoRecorder.State.Saving ? Loc.T("SAVING") : Loc.T("REC") + "...";
+            Rect tr = recording ? new Rect(r.x + Unit * 0.5f, r.y, r.width - Unit * 0.5f, r.height) : r;
+            Ui.Text(tr, text, button, Color.white, Ui.Fit(text, button, tr.width - Unit * 0.4f));
+        }
+
+        // Holding the tail down charges the pop: a small meter above the trick line fills while it does.
+        void DrawPopCharge(Rect safe, float u)
+        {
+            float charge = skater != null ? skater.PopCharge : 0f;
+            if (charge <= 0f) return;
+            float w = u * 3.6f, hgt = Mathf.Max(3f, u * 0.16f);
+            Rect bar = new Rect(safe.center.x - w * 0.5f, safe.yMax - u * 4.9f, w, hgt);
+            Ui.Fill(new Rect(bar.x - 2f, bar.y - 2f, bar.width + 4f, bar.height + 4f), new Color(0f, 0f, 0f, 0.45f));
+            Ui.Fill(new Rect(bar.x, bar.y, bar.width * charge, bar.height), charge >= 1f ? Color.white : Ui.Accent);
+            Ui.Text(new Rect(bar.x, bar.y - u * 0.75f, bar.width, u * 0.65f), Loc.T("POP"), label, new Color(1f, 1f, 1f, 0.8f), 0.8f);
+        }
+
         // A dark pill, or gold with dark text while what it switches on is on.
         void DrawButton(Button b, string text, bool on = false)
         {
@@ -358,6 +409,8 @@ namespace FlickCity
                 "down to brake. Brake fast = <b>powerslide</b>. A quick tap also pushes. Hold push through a ramp's curve to " +
                 "<b>pump</b> it for speed.",
                 "<b>Right side</b>: trick stick. Thumb down, <b>pull back, then flick</b>. A snappy flick pops higher.",
+                "<b>Higher</b>: hold the pull-back a moment before you flick (the POP meter fills): up to about twice as high.",
+                "<b>Faster</b>: keep holding push: after a second the pushes get stronger, up to about 32 km/h.",
                 "Hold it halfway back / up on the ground = manual / nose manual (or land with it held). Flick from " +
                 "there for a trick out of it.",
                 "<b>SWITCH</b> (right, above the stick): turn round and ride with the other foot forward. Rolling " +
@@ -412,7 +465,9 @@ namespace FlickCity
                 "<b>Body flips</b>: with big air, push (forward) = Frontflip, brake (back) = Backflip. Hold for a double.",
                 "Steer to spin. Catch the board before you land, and land straight: a bit off is sketchy, too far off and you bail.",
                 "",
-                "Land tricks in a row for a combo. Roll away to bank it. Bail and it's gone. MARK drops a spot to come BACK to.");
+                "Land tricks in a row for a combo. Roll away to bank it. Bail and it's gone. MARK drops a spot to come BACK to.",
+                "",
+                "<b>REC</b> (top right): record a video with sound to the phone's gallery (Movies / Flick City). Press it again to stop. The round map under it shows where you are (Settings → Mini map).");
             DrawColumns(cols, x0, top, colW, gap, hgt);
 
             Ui.Text(new Rect(safe.x, safe.yMax - u * 1.1f, safe.width, u), Loc.T("TAP OR PRESS ANY KEY TO SKATE"), button, Color.white);
@@ -485,8 +540,10 @@ namespace FlickCity
                     ? "<b>Left side</b>: tap to push, or hold it up to keep pushing; hold it down to brake (fast = " +
                       "<b>powerslide</b>). Hold push through a ramp's curve to <b>pump</b>."
                     : null,
+                "<b>Faster</b>: keep holding push: after a second the pushes get stronger, up to about 32 km/h.",
                 "<b>The board</b> (bottom right, nose up): tricks are drawn on it from where your foot would go. " +
                 "Put your thumb on the <b>tail</b> and swipe: the bigger and snappier, the higher the pop.",
+                "<b>Higher</b>: rest your thumb on the tail a moment before you swipe (the POP meter fills): up to about twice as high.",
                 "<b>Manual</b>: tap the tail, then hold it. <b>Nose manual</b>: tap the nose, then hold it. Or land " +
                 "with your thumb on the tail / nose. Swipe from there for a trick out of it.",
                 "<b>SWITCH</b> (beside the board's nose): ride with the other foot forward.",
@@ -531,7 +588,8 @@ namespace FlickCity
                     ? "<b>Body flips</b>: with big air, tip the phone back (Backflip) or forward (Frontflip). Hold it for a double."
                     : "<b>Body flips</b>: with big air, hold the left side down (Backflip) or up (Frontflip). Hold it for a double.",
                 "<b>Trick Mode</b>: time slows while your thumb is on the board (Settings).",
-                "Catch the board and land straight, or you bail. MARK drops a spot to come BACK to.");
+                "Catch the board and land straight, or you bail. MARK drops a spot to come BACK to.",
+                "<b>REC</b> (top right): record a video with sound to the phone's gallery (Movies / Flick City). Press it again to stop. The round map under it shows where you are (Settings → Mini map).");
             return cols;
         }
     }

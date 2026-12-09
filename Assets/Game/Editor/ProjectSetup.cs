@@ -22,14 +22,15 @@ namespace FlickCity.EditorTools
         public const string ProductName = "Flick City";
         public const string AppId = "com.misha.flickcity";
         /// <summary>The version players see (and the APK is named after); raise VersionCode with it so phones install it over the last one.</summary>
-        public const string Version = "0.21";
-        public const int VersionCode = 21;
+        public const string Version = "0.22";
+        public const int VersionCode = 22;
         const string ResourcesDir = "Assets/Game/Resources";
         const string BaseMatPath = ResourcesDir + "/FlickCity_Base.mat";
         const string SkyMatPath = ResourcesDir + "/FlickCity_Sky.mat";
         const string CharacterMatPath = ResourcesDir + "/FlickCity_Character.mat";
         const string HumanMatPath = ResourcesDir + "/FlickCity_Human.mat";
         const string FoliageMatPath = ResourcesDir + "/FlickCity_Foliage.mat";
+        const string MiniMapMatPath = ResourcesDir + "/FlickCity_MiniMap.mat";
         const string SettingsDir = "Assets/Game/Settings";
         const string PipelinePath = SettingsDir + "/FlickCity_URP.asset";
         const string HighRendererPath = SettingsDir + "/FlickCity_URP_High.asset";
@@ -101,6 +102,10 @@ namespace FlickCity.EditorTools
             Shader foliage = Shader.Find("FlickCity/Foliage");
             if (foliage != null && AssetDatabase.LoadAssetAtPath<Material>(FoliageMatPath) == null)
                 AssetDatabase.CreateAsset(new Material(foliage) { name = "FlickCity_Foliage" }, FoliageMatPath);
+            // the HUD's mini map (MiniMap.cs)
+            Shader miniMap = Shader.Find("FlickCity/MiniMap");
+            if (miniMap != null && AssetDatabase.LoadAssetAtPath<Material>(MiniMapMatPath) == null)
+                AssetDatabase.CreateAsset(new Material(miniMap) { name = "FlickCity_MiniMap" }, MiniMapMatPath);
             // the cloudy sky (Sky.cs sets its colours, sun and clouds at runtime)
             Shader skyShader = Shader.Find("FlickCity/Sky");
             var skyMat = AssetDatabase.LoadAssetAtPath<Material>(SkyMatPath);

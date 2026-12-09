@@ -29,6 +29,8 @@ namespace FlickCity
         Tutorial tutorial;
         GoalTracker goals;
         ParkEditor parkEditor;
+        VideoRecorder recorder;
+        MiniMap miniMap;
         bool skaterFromMenu, helpFromMenu;
         ReflectionProbe reflections;
         SkaterLook look;
@@ -108,6 +110,14 @@ namespace FlickCity
             parkEditor.Init(this);
             parkEditor.SetMap(map);
             controls.parkEditor = parkEditor;
+            // REC records a video of the game; the mini map shows where you are
+            recorder = gameObject.AddComponent<VideoRecorder>();
+            recorder.Init(hud);
+            hud.Recorder = recorder;
+            miniMap = gameObject.AddComponent<MiniMap>();
+            miniMap.Init(skater);
+            hud.Map = miniMap;
+            miniMap.Capture(city);
             RespawnAtSpot();
             OpenGameMenu();
         }
@@ -154,6 +164,7 @@ namespace FlickCity
             Time.timeScale = Mathf.MoveTowards(Time.timeScale, pace, Time.unscaledDeltaTime * (pace < Time.timeScale ? 6f : 3f));
             if (f.MarkSet) SetMarker();
             if (f.MarkGo) GoToMarker();
+            if (f.Record) recorder.Toggle();
             if (f.Menu)
             {
                 OpenGameMenu();
@@ -208,6 +219,7 @@ namespace FlickCity
             PlayerPrefs.SetInt("map", map);
             goals.SetMap(city, map);
             parkEditor.SetMap(map);
+            miniMap.Capture(city);
             SetSpot(0);
             if (reflections != null) reflections.RenderProbe();
             Resources.UnloadUnusedAssets();
@@ -305,6 +317,7 @@ namespace FlickCity
         public void CloseParkEditor(bool skate, Vector3 at, float yaw)
         {
             skateCam.editing = false;
+            miniMap.Capture(city);   // with the park's pieces as they are now
             if (!skate)
             {
                 OpenGameMenu();

@@ -8,11 +8,11 @@ Phone: ______________________  Android version: ______  Date: __________
 
 ## Before you start
 
-- Install the newest APK, `Builds/Skate v0.21.apk` (59.9 MB, built 2026-12-08; also on the GitHub release v0.21).
+- Install the newest APK, `Builds/Skate v0.22.apk` (60.0 MB, built 2026-12-09; not on GitHub yet).
   Copy it to the phone and open it, or plug in with USB debugging on:
 
   ```powershell
-  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
+  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.22.apk"
   ```
 
 - Turn on Android's screen recorder (in quick settings) when something looks wrong. A 10-second clip shows more than
@@ -230,6 +230,20 @@ Menu → Learn to skate. Not in 0.18.
 - [ ] The grab lesson's kicker and the grind lesson's rail: easy enough to reach and hit
 - [ ] After the last lesson, a tap takes you back to skating; the menu then says DONE
 - [ ] Lessons that felt too hard or too easy: ______________________
+
+## 15. Higher ollies, faster pushing, video, mini map (version 0.22 and later)
+
+- [ ] Resting a thumb on the board's tail (or holding the stick back) fills the POP meter over the trick line
+- [ ] A full POP meter ollies clearly higher (about knee height, 1 m); a quick ollie is the same as before
+- [ ] Holding the tail to charge doesn't start a manual or a trick by itself
+- [ ] Holding push up: after a second the skater pushes quicker and gets past 23 km/h, to about 32 km/h
+- [ ] REC: Android asks to record; after yes the button turns red with a running time
+- [ ] REC again: SAVING, then "Video saved"; the video is in the gallery under Movies / Flick City, with the game's sound in step
+- [ ] Saying no to Android's question: "Not recording", and nothing else happens
+- [ ] Going home while recording stops and saves it (nothing outside the game in the video)
+- [ ] The mini map: the arrow points the way you're going, the map turns with the camera, spots show as dots
+- [ ] The mini map on each map (Flick City, World Spots, MACBA, World Parks) shows the streets and ramps you're near
+- [ ] The mini map doesn't cover the trick board or slow the game (Show FPS)
 
 ## Already known (no need to report)
 

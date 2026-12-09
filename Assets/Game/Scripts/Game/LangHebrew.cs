@@ -808,6 +808,20 @@ namespace FlickCity
             "{0} wins!", "ניצחון ל{0}!",
             "{0}'s go", "התור של {0}",
             "{0}: drag it to move it", "{0}: גרירה מזיזה אותו",
+            "REC", "הקלטה",
+            "SAVING", "שומר",
+            "POP", "קפיצה",
+            "MINI MAP", "מפה קטנה",
+            "Recording works on the phone", "ההקלטה עובדת בטלפון",
+            "Couldn't record", "ההקלטה נכשלה",
+            "Video saved", "הסרטון נשמר",
+            "in Movies / Flick City", "בתיקייה Movies / Flick City",
+            "Not recording", "ללא הקלטה",
+            "Too short to save", "קצר מדי לשמירה",
+            "<b>Higher</b>: hold the pull-back a moment before you flick (the POP meter fills): up to about twice as high.", "<b>גבוה יותר</b>: להחזיק את המשיכה לאחור רגע לפני ההצלפה (מד הקפיצה מתמלא): עד בערך פי שניים גובה.",
+            "<b>Higher</b>: rest your thumb on the tail a moment before you swipe (the POP meter fills): up to about twice as high.", "<b>גבוה יותר</b>: להשאיר את האגודל על הזנב רגע לפני ההחלקה (מד הקפיצה מתמלא): עד בערך פי שניים גובה.",
+            "<b>Faster</b>: keep holding push: after a second the pushes get stronger, up to about 32 km/h.", "<b>מהר יותר</b>: להמשיך להחזיק דחיפה: אחרי שנייה הדחיפות מתחזקות, עד בערך 32 קמ\"ש.",
+            "<b>REC</b> (top right): record a video with sound to the phone's gallery (Movies / Flick City). Press it again to stop. The round map under it shows where you are (Settings → Mini map).", "<b>הקלטה</b> (למעלה מימין): הקלטת סרטון עם קול לגלריה של הטלפון (Movies / Flick City). ללחוץ שוב כדי לעצור. המפה העגולה מתחתיו מראה איפה נמצאים (הגדרות ← מפה קטנה).",
         };
     }
 }

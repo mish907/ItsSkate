@@ -39,8 +39,14 @@ namespace FlickCity
         // 23 km/h, and the trucks can't turn tighter than about 2 m, or harder than the wheels grip.
         [Header("Rolling")]
         public float pushBoost = 1.9f;       // what a push from a standstill gives, m/s (less the faster you go)
-        public float maxPushSpeed = 6.5f;    // pushing doesn't get you faster than this (hills do)
+        public float maxPushSpeed = 6.5f;    // pushing doesn't get you faster than this (hills do), unless you keep holding push
         public float pushInterval = 0.7f;
+        // Holding push (the left thumb up, W): after sprintDelay the pushes come quicker and harder, and over sprintBuild
+        // more seconds they carry you on up to sprintPushSpeed. Let go and it's back to ordinary pushing.
+        public float sprintPushSpeed = 9f;   // about 32 km/h
+        public float sprintDelay = 1f;
+        public float sprintBuild = 3f;
+        public float sprintInterval = 0.5f;
         public float rollFriction = 0.18f;
         public float drag = 0.0035f;
         public float brakeDecel = 3f;
@@ -61,6 +67,12 @@ namespace FlickCity
         public float vertGravity = 9.81f;
         public float popSpeed = 3.3f;        // a snappy ollie: the wheels go about 0.55 m up, 0.67 s in the air
         public float weakPop = 0.8f;         // a lazy flick pops this much of a snappy one
+        // Charging the pop: holding the tail down (the stick pulled back, a thumb resting on the board's tail; up or the
+        // nose for a nollie) before the flick. A quick ollie's own pull-back doesn't charge; held chargeTime longer
+        // than chargeStart it's fully charged and takes off chargeBoost faster: the wheels about 1 m up, not 0.55 m.
+        public float chargeBoost = 0.35f;
+        public float chargeStart = 0.15f;
+        public float chargeTime = 0.85f;
         public float spinSpeed = 330f;       // held through a flat ollie's air that's about a 180; longer airs, more
         public float spinAccel = 1500f;      // spins wind up instead of starting at full speed
         public float spinWindup = 0.5f;      // share of a spin you take off with if already steering hard
@@ -160,6 +172,8 @@ namespace FlickCity
         Vector3 lastGroundNormal = Vector3.up;
         bool pumping;
         bool pushQueued, switchStance;
+        float pushHeldTime;              // how long push has been held (sprinting)
+        float windupHeld, windupGone = 9f;   // how long the tail has been held down for the pop, and since it was let go
         bool manual, noseManual;
         bool landedHolding;   // came down with the stick held back or up: straight into a manual, however far it's held
         float manualTime;
@@ -325,7 +339,7 @@ namespace FlickCity
             body.rotation = rot;
             body.linearVelocity = Vector3.zero;
 
-            speed = lean = spinVel = pushLeft = 0f;
+            speed = lean = spinVel = pushLeft = pushHeldTime = windupHeld = 0f;
             pushClock = 9f;
             manual = grabbing = trickActive = powersliding = landedHolding = false;
             grabPlain = 0;
@@ -376,6 +390,12 @@ namespace FlickCity
             if (f.PushPressed) pushQueued = true;
             if (f.Switch) ToggleSwitch();
             UpdateRideIntent(f, dt);
+            pushHeldTime = f.PushHeld ? pushHeldTime + dt : 0f;
+            // The pop charges while the tail is held down on the ground, on the real clock (Trick Mode slows the game
+            // while a thumb is on the board). It keeps a moment after the thumb leaves the tail: the flick is on its way.
+            float rdt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            if (State == SkaterState.Ground && IsWindup(f)) { windupHeld += rdt; windupGone = 0f; }
+            else if ((windupGone += rdt) > 0.4f) windupHeld = 0f;
 
             stick.HeldPull = manual;
             stick.ReleaseOllie = !f.Board;
@@ -562,14 +582,16 @@ namespace FlickCity
             pushTimer -= dt;
             bool wantPush = pushQueued || f.PushHeld;
             pushQueued = false;
-            if (wantPush && !manual && !powersliding && pushTimer <= 0f && sp < maxPushSpeed && groundNormal.y > 0.8f)
+            // held a while, pushing goes on past the usual top speed (Sprint)
+            float sprint = Sprint, pushCap = Mathf.Lerp(maxPushSpeed, sprintPushSpeed, sprint);
+            if (wantPush && !manual && !powersliding && pushTimer <= 0f && sp < pushCap && groundNormal.y > 0.8f)
             {
-                pushLeft = dirSign * pushBoost * (1f - 0.5f * sp / maxPushSpeed);
+                pushLeft = dirSign * pushBoost * (1f - 0.5f * sp / pushCap);
                 // as long as it takes the board to roll the leg's stroke, speeding up as it goes
                 pushContact = Mathf.Clamp(SkaterRig.PushStroke * 0.95f / (sp + 0.5f * Mathf.Abs(pushLeft)), 0.09f, 0.32f);
                 pushRate = pushLeft / pushContact;
                 pushClock = 0f;
-                pushTimer = Mathf.Max(pushInterval, SkaterRig.PushReach + pushContact + 0.1f);
+                pushTimer = Mathf.Max(Mathf.Lerp(pushInterval, sprintInterval, sprint), SkaterRig.PushReach + pushContact + 0.1f);
                 rig.Push(pushContact);
             }
             // Pumping: through a ramp's curve the rider crouches and stands up against it, which gains speed going up
@@ -785,6 +807,15 @@ namespace FlickCity
 
         float PopHeight(TrickDef def, float power) => popSpeed * def.Pop * Mathf.Lerp(weakPop, 1f, power);
 
+        /// <summary>The tail held down ready to pop (the stick pulled right back, or up for a nollie), not in a manual.</summary>
+        bool IsWindup(ControlFrame f) => f.FlickActive && f.Flick.magnitude > 0.6f && Mathf.Abs(f.Flick.y) > 0.5f && !manual;
+
+        /// <summary>How charged the next pop is, 0 (a quick ollie) .. 1 (the tail held about a second): the HUD's meter.</summary>
+        public float PopCharge => State == SkaterState.Ground ? Mathf.Clamp01((windupHeld - chargeStart) / chargeTime) : 0f;
+
+        /// <summary>How far holding push has gone past ordinary pushing, 0 .. 1 (sprintPushSpeed).</summary>
+        public float Sprint => Mathf.Clamp01((pushHeldTime - sprintDelay) / sprintBuild);
+
         void PopFromGround(TrickDef def, TrickId id, bool nollie, float power)
         {
             EndManual();
@@ -793,7 +824,10 @@ namespace FlickCity
             if (pushClock >= SkaterRig.PushReach) speed += pushLeft;
             pushLeft = 0f;
             takeoffFakie = speed < -0.3f;
-            body.linearVelocity = forward * speed + groundNormal * PopHeight(def, power);
+            // the tail held down a while first pops higher
+            float charge = PopCharge;
+            windupHeld = 0f;
+            body.linearVelocity = forward * speed + groundNormal * (PopHeight(def, power) * (1f + chargeBoost * charge));
             EnterAir(true, true);
             Disarm();
             // steering hard as you pop: you take off with some spin wound up (a gentle carve doesn't)
@@ -1818,8 +1852,9 @@ namespace FlickCity
             {
                 case SkaterState.Ground:
                 {
-                    bool windup = f.FlickActive && f.Flick.magnitude > 0.6f && Mathf.Abs(f.Flick.y) > 0.5f && !manual;
-                    rs.Crouch = windup ? 0.92f : manual ? 0.2f : powersliding ? 0.55f : pumping ? 0.5f : f.Crouch ? 0.5f
+                    bool windup = IsWindup(f);
+                    // charging the pop sinks lower
+                    rs.Crouch = windup ? Mathf.Lerp(0.88f, 1f, PopCharge) : manual ? 0.2f : powersliding ? 0.55f : pumping ? 0.5f : f.Crouch ? 0.5f
                         : f.Brake ? 0.3f : 0.16f + Mathf.Clamp01(Mathf.Abs(speed) / 8f) * 0.22f;
                     rs.Windup = windup;
                     rs.WindupNollie = windup && f.Flick.y > 0f;

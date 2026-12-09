@@ -98,6 +98,56 @@ after 0.8, at the user's request.
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
 
+## Version 0.22: higher ollies, faster pushing, video recording, mini map (2026-12-09)
+
+The user asked for four things: jump higher by holding the right control longer, ride faster by holding the left one
+up, an option to record video, and a mini map. Version raised to 0.22 (`ProjectSetup.cs`); `Builds/Skate v0.22.apk`
+built 2026-12-09 (60.0 MB, 6.2 minutes). Not committed or released yet.
+
+- **Charged pop** (`Skater.cs`): `windupHeld` counts real time (unscaled, so Trick Mode doesn't stretch it) while the
+  tail is held down on the ground (`IsWindup`: the stick pulled back past 0.6, or a thumb resting on the board's
+  tail; up / the nose for a nollie; not in a manual). It survives 0.4 s after the thumb leaves the tail (the flick is
+  on its way). `PopCharge` = 0 until `chargeStart` (0.15 s, a quick ollie's own pull-back), full after `chargeTime`
+  (0.85 s) more. `PopFromGround` multiplies the pop speed by `1 + chargeBoost * charge` (0.35: about 1 m instead of
+  0.55 m) and uses the charge up. The rider crouches deeper as it charges; the HUD shows a **POP** meter over the
+  trick line (`Hud.DrawPopCharge`). Grind and wall pops aren't charged.
+- **Sprint pushing** (`Skater.cs`): `pushHeldTime` counts while push is held. `Sprint` goes 0 → 1 from `sprintDelay`
+  (1 s) over `sprintBuild` (3 s); the push cap goes from `maxPushSpeed` (6.5 m/s, 23 km/h) to `sprintPushSpeed`
+  (9 m/s, 32 km/h) and the push interval from 0.7 to `sprintInterval` (0.5 s). The rival and the coach push to 4.7 /
+  5.4 m/s, under the old cap, so they're unchanged.
+- **Video recording**: `VideoRecorder.cs` (C#) and an Android plugin in `Assets/Game/Plugins/Android` (Java, compiled
+  by Unity's Gradle build). **REC** in the top right row (`Hud.Button.Record`, `ControlFrame.Record`) starts it:
+  `ScreenRecorder.start` opens `ProjectionActivity` (invisible) for Android's "start recording?" dialog; on yes it
+  starts `RecorderService`, a foreground service of type mediaProjection (required since Android 10/14), which makes
+  a `RecorderSession`: a VirtualDisplay into an H.264 encoder's surface (the screen's shape, at most 1920 × 1080,
+  fallback 720p), and an AAC encoder fed with the game's own sound (`AudioTap` on the audio listener copies the mix
+  in `OnAudioFilterRead`; `VideoRecorder` sends it each frame through `writeAudio`), both into a `MediaMuxer` MP4.
+  The muxer starts once both tracks are known (video alone after 1.5 s without sound), then waits for a key frame.
+  Sound time is kept with the picture (a stall or a dropped chunk skips its clock ahead). REC again (it shows
+  REC m:ss in red) stops: the encoders finish, the file goes into the gallery via MediaStore under
+  **Movies/Flick City** (Android 10+; before that the app's own Movies folder, scanned). Leaving the game while
+  recording stops it (`OnApplicationPause`). Messages: Video saved / Not recording (said no) / Too short to save /
+  Couldn't record. On PC, REC says it's a phone feature. `Editor/RecorderManifest.cs` (an
+  `IPostGenerateGradleAndroidProject`) adds the activity, the service and the FOREGROUND_SERVICE(_MEDIA_PROJECTION)
+  permissions to Unity's generated manifest; no custom manifest. The built-in **Android JNI** module had to be
+  turned on in `Packages/manifest.json` (it was off, and `AndroidJavaClass` lives there).
+- **Mini map** (`MiniMap.cs`, `Shaders/FlickMiniMap.shader`, material `Resources/FlickCity_MiniMap.mat` made by
+  `ProjectSetup` so the shader ships): a round, heading-up map under the top-right buttons, 4.4 HUD units across, 60 m
+  to the rim. The picture is taken once per map (and when the park editor closes) by an orthographic camera over
+  the map's bounds (renderers under 700 m across, and the spots, plus 30 m) into a 1024 or 2048 render texture, with
+  fog off; the shader turns it to the camera's heading, darkens the rim and draws the skater's gold arrow; the
+  spots are gold dots and N marks north (IMGUI). Settings → **Mini map** (PlayerPrefs `minimap`, on by default).
+  `Editor/MiniMapShots.cs` (Flick City → Render Mini Maps; `FLICK_SHOTS_MAP` 0-3, one map a run) saves the picture
+  and the round view as PNGs: both Flick City (about 880 m across) and World Spots (565 m) get 2048 px.
+- Help, README and PLAYTEST (section 15) say how; 14 new texts in Russian and Hebrew.
+
+Tests: LocTests ALL PASSED; QuarterAirTests ALL OK; the APK builds, its manifest has the activity, service and
+permissions, and its dex has the four recorder classes (no minify). The mini map renders right in the editor (Flick
+City and World Spots looked at). **Not checked yet**: all of it on a phone. In particular the recorder (the
+permission dialog, a recording with sound in step, the gallery entry, Android 14's single-app choice), how high a
+full charge feels and whether 32 km/h is the right sprint, and whether the mini map clears the trick board on a
+short phone (its bottom is at about 0.32 of the screen height, the board's top at 0.35 at the largest board).
+
 ## Version 0.21: quarter pipe airs fixed, 90° and 180° quarters (2026-12-08)
 
 The user said "the air on quarter is not working correctly" and asked for 90 and 180 degree quarters. Released

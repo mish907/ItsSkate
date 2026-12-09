@@ -826,6 +826,20 @@ namespace FlickCity
             "{0} wins!", "{0} побеждает!",
             "{0}'s go", "Очередь: {0}",
             "{0}: drag it to move it", "{0}: тяни, чтобы двигать",
+            "REC", "ЗАПИСЬ",
+            "SAVING", "СОХРАНЯЮ",
+            "POP", "ПРЫЖОК",
+            "MINI MAP", "МИНИКАРТА",
+            "Recording works on the phone", "Запись работает на телефоне",
+            "Couldn't record", "Не удалось записать",
+            "Video saved", "Видео сохранено",
+            "in Movies / Flick City", "в Movies / Flick City",
+            "Not recording", "Без записи",
+            "Too short to save", "Слишком коротко, не сохранено",
+            "<b>Higher</b>: hold the pull-back a moment before you flick (the POP meter fills): up to about twice as high.", "<b>Выше</b>: подержи стик оттянутым перед взмахом (заполняется шкала ПРЫЖОК): примерно до двух раз выше.",
+            "<b>Higher</b>: rest your thumb on the tail a moment before you swipe (the POP meter fills): up to about twice as high.", "<b>Выше</b>: подержи палец на хвосте перед свайпом (заполняется шкала ПРЫЖОК): примерно до двух раз выше.",
+            "<b>Faster</b>: keep holding push: after a second the pushes get stronger, up to about 32 km/h.", "<b>Быстрее</b>: продолжай держать толчок: через секунду толчки становятся сильнее, примерно до 32 км/ч.",
+            "<b>REC</b> (top right): record a video with sound to the phone's gallery (Movies / Flick City). Press it again to stop. The round map under it shows where you are (Settings → Mini map).", "<b>ЗАПИСЬ</b> (вверху справа): видео со звуком в галерею телефона (Movies / Flick City). Нажми ещё раз, чтобы остановить. Круглая карта под ней показывает, где ты (Настройки → Миникарта).",
         };
     }
 }

@@ -161,6 +161,25 @@ so rename it if you like (see `ProjectSetup.cs`).
   there's time to draw it.
 - **Session markers**: **MARK** drops a spot where you're rolling, **BACK**
   takes you straight back to it (keys 1 and 2).
+- **Higher ollies**: hold the tail down a moment before you flick (a thumb
+  resting on the board's tail, or the stick held pulled back; the nose for a
+  nollie). A **POP** meter fills over the trick line; held about a second it's
+  full and the board pops about 1 m instead of 0.55 m. A quick ollie is as
+  before.
+- **Faster pushing**: keep holding push (the left thumb up, `W`). After a second
+  the pushes come quicker and harder, carrying you on past the usual 23 km/h up
+  to about 32 km/h over the next three seconds. Let go and it's ordinary
+  pushing again.
+- **Video recording**: **REC** (top right) records the game, with its sound, on
+  the phone. Android asks each time whether the game may record the screen;
+  press REC again (it shows the time) to stop, and the video goes into the
+  gallery under **Movies / Flick City**. Leaving the game stops it, so only the
+  game is recorded. On a PC it only says it's a phone feature.
+- **Mini map**: a round map under the top right buttons, turned so where the
+  camera looks is up: you're the gold arrow in the middle, the map's spots are
+  gold dots, N marks north. It's a picture of the whole map from above, taken
+  when the map loads (and when the park editor closes). Settings → Mini map
+  turns it off.
 - **Trick stick**: ollie, kickflip, heelflip, double, triple and quad flips,
   shove-its and 360 shove-its, varial flips, hardflip, inward heelflip,
   impossible, 360 flip, laser flip, 360 hardflip, 360 inward heelflip, and
@@ -211,8 +230,9 @@ so rename it if you like (see `ProjectSetup.cs`).
   back or up, however far; flick from there for a trick out of it), and
   **powerslides** (brake at speed).
 - **Physics**, at real-life scale: real gravity, an ollie gets the wheels
-  about half a metre up (0.6–0.7 s in the air), pushing tops out about
-  23 km/h (hills take you faster), and flip tricks turn over in a third of a
+  about half a metre up (0.6–0.7 s in the air; about 1 m with the tail held
+  first), pushing tops out about 23 km/h (held push about 32 km/h; hills take
+  you faster), and flip tricks turn over in a third of a
   second or so. Carving builds up: at full lean the trucks turn the board
   round a circle of about 2 m, wider the faster you go, as far as the wheels
   can grip; at walking pace the rider pivots it round instead. Pump a ramp's
@@ -404,7 +424,7 @@ board is narrow.
 | Quick flick out and back in the air | Late trick (see below) |
 | Hold the stick another way while grinding | Change grind (see below) |
 | **Switch** button (right edge, just above the trick stick) | Ride with the other foot forward; gold while you are |
-| Top-right buttons | **Menu** (challenges, maps, spots, skater, settings, help), **Reset**, **Cam** (low or high camera). In a challenge, Reset puts you back at the start if you haven't done anything yet |
+| Top-right buttons | **Menu** (challenges, maps, spots, skater, settings, help), **Reset**, **Cam** (low or high camera), **REC** (record a video; again to stop and save). In a challenge, Reset puts you back at the start if you haven't done anything yet |
 | In the menu | Tap what you want. Settings: tap to switch. |
 | In the Skater screen | Tap the arrows (or the value) to change something, drag the right side to turn the skater, **Random**, **Done** |
 

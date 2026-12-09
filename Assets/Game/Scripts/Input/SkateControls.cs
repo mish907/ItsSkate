@@ -20,6 +20,7 @@ namespace FlickCity
         public int GrabKey;            // 0 none, else a GrabBook grab (keys: 1 indy, 2 melon, 3 tail grab, 4 nose grab)
         public int ManualKey;          // 0 none, 1 manual, 2 nose manual
         public bool Switch;            // turn round to ride switch (or back)
+        public bool Record;            // REC: start or stop recording a video
         public bool MarkSet, MarkGo;   // session marker: drop it here / go back to it
         public bool Reset, CameraToggle, NextSpot, Help, GraphicsToggle, Customize, Menu, AnyPress;
         public bool LessonA, LessonB;  // Learn to skate's buttons (TRY IT, or WATCH AGAIN; SKIP)
@@ -266,7 +267,7 @@ namespace FlickCity
                 f = new ControlFrame
                 {
                     DirectTrick = -1, Reset = f.Reset, CameraToggle = f.CameraToggle, Help = f.Help, GraphicsToggle = f.GraphicsToggle,
-                    Customize = f.Customize, Menu = f.Menu, AnyPress = f.AnyPress,
+                    Customize = f.Customize, Menu = f.Menu, AnyPress = f.AnyPress, Record = f.Record,
                 };
             }
             Current = f;
@@ -312,6 +313,7 @@ namespace FlickCity
                 case Hud.Button.MarkGo: f.MarkGo = true; break;
                 case Hud.Button.LessonA: f.LessonA = true; break;
                 case Hud.Button.LessonB: f.LessonB = true; break;
+                case Hud.Button.Record: f.Record = true; break;
             }
         }
 
