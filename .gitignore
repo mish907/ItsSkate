@@ -31,3 +31,7 @@
 # OS
 .DS_Store
 Thumbs.db
+
+# Freesound recordings (CC0) as downloaded and decoded; only the trimmed clips in Resources/Sounds are kept
+Tools/sounds/raw/
+Tools/sounds/wav/

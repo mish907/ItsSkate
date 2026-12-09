@@ -98,11 +98,48 @@ after 0.8, at the user's request.
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
 
+## Version 0.23: real skateboard sounds (2026-12-09)
+
+The user asked for more realistic sound, chose real recordings over better synthesis, and said everything sounded
+off. Version raised to 0.23 (`ProjectSetup.cs`); `Builds/Skate v0.23.apk` built 2026-12-09 (60.9 MB).
+
+- **The recordings**: 20 CC0 (public domain) recordings from Freesound, listed with links in `Tools/sounds/CREDITS.md`.
+  No ready-made free skate pack exists (the good ones are paid), so they were picked one by one. Back Pocket Sound
+  (`bspiller5`) gave the rolling, the concrete grind and the ledge slides; Sheyvan gave the pops and seven landing
+  impacts. With the user's OK, the previews (HQ OGG, 6.4 MB, no login) were downloaded to `Tools/sounds/raw`, which
+  git ignores.
+- **The pipeline** (`Tools/sounds/README.md`): `SoundDecode.RunBatch` (editor) decodes the OGGs to WAV with Unity,
+  because Python here has no OGG decoder. `Tools/sounds/cut.py` (numpy only) then cuts the 26 clips in
+  `Assets/Game/Resources/Sounds` (3 MB of 16-bit mono WAV). It resamples by FFT to 44.1 kHz and high-passes at 45 Hz.
+  - **Loops** are levelled (a 0.15-0.3 s envelope divided out, so they don't pulse), spliced from 2-3 sections with
+    60 ms equal-power crossfades and closed with a 150 ms one.
+  - **One-shots** are trimmed, faded and peak-normalised.
+  - The sections were chosen by measurement: loudness envelopes, the steadiest windows, and where the knocks are.
+    Nobody listened, so they need a listen on the phone. The loops measured 1.8-3.5 dB of 20 ms level spread, and
+    each loop's wrap-around step was smaller than a normal sample step.
+  - `SoundImport.cs` (an AssetPostprocessor) imports the folder as mono, DecompressOnLoad and ADPCM. ADPCM keeps the
+    loops sample-exact.
+- **SkateAudio**:
+  - **Rolling** is two loops. `roll_slow` (smooth skatepark concrete) fades into `roll_fast` (a fast city street,
+    with sidewalk joints about every 0.42 s) by equal power from 2.5 to 8.5 m/s. Volume follows `(speed/7)^0.7`,
+    pitch rises by about 25%, and the rolling cuts quickly in the air.
+  - **Takes**: one-shots load `name_1`, `name_2` and so on, and play a random take, never the same twice in a row,
+    with ±4-5% pitch.
+    - 5 pops.
+    - 7 landings: harder landings are louder and up to 7% deeper.
+    - 7 metal **clanks**, which play when a grind or slide starts on a rail. Ledges use a landing pitched up.
+    - 1 bail.
+  - **Shot sources**: one-shots take turns on 4 AudioSources, so a new take's pitch doesn't bend one still ringing.
+  - **Loop starts**: loops start at a random point, so the rival's sounds don't line up with yours.
+  - **Fallback**: anything missing is made in code as before. That includes the push and the flick, which have no
+    recording; the pushing recording's strokes are buried under the wheels.
+- README's "everything is our own" line now credits the Freesound recordings.
+
 ## Version 0.22: higher ollies, faster pushing, video recording, mini map (2026-12-09)
 
 The user asked for four things: jump higher by holding the right control longer, ride faster by holding the left one
 up, an option to record video, and a mini map. Version raised to 0.22 (`ProjectSetup.cs`); `Builds/Skate v0.22.apk`
-built 2026-12-09 (60.0 MB, 6.2 minutes). Not committed or released yet.
+built 2026-12-09 (60.0 MB, 6.2 minutes). Committed as `b8c9901` and released as `v0.22` on GitHub.
 
 - **Charged pop** (`Skater.cs`): `windupHeld` counts real time (unscaled, so Trick Mode doesn't stretch it) while the
   tail is held down on the ground (`IsWindup`: the stick pulled back past 0.6, or a thumb resting on the board's
@@ -1084,7 +1121,7 @@ customisable skater and make it more lifelike (not import a scanned model).
 | Skater | `Skater/Skater.cs` | Late tricks, trick upgrades, grind selection with FS/BS and near side, per-grind/surface friction, powerslides, grip-limited carving with lean build-up, spin wind-up, sketchy landings |
 | Rig | `Skater/SkaterRig.cs` | Procedural deck mesh (concave, kicks, ply edge), trucks that steer, spinning wheels, a pose per grind/slide/grab, powerslide and wobble |
 | Score | `Skater/ScoreKeeper.cs` | `Add` returns a part index, `ReplacePart` (upgrades), `MergePart` (combo names, still counts as 2), `HoldSeconds` |
-| Sound | `Skater/SkateAudio.cs` | Separate loops for metal grind, concrete grind, board slide, powerslide; a flick sound |
+| Sound | `Skater/SkateAudio.cs` | Separate loops for metal grind, concrete grind, board slide, powerslide; a flick sound. Since 0.23: real CC0 recordings from `Resources/Sounds` (see the Version 0.23 section) |
 | Ragdoll | `Skater/Ragdoll.cs` | Copies the board's nested truck/wheel meshes |
 | Graphics | `World/Palette.cs`, `Shaders/FlickWorld.shader`, `Game/PostFX.cs`, `Shaders/FlickPost.shader`, `Game/Game.cs` | Surface kinds with procedural detail textures drawn triplanar in world space; HDR + ACES tone mapping, bloom, grading, vignette, dither; realtime reflection probe; tuned sun/ambient/fog; High/Low graphics toggle |
 | City | `World/CityBuilder.cs` | Crosswalks, granite plinths on buildings, leafier trees |

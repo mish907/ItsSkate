@@ -8,11 +8,11 @@ Phone: ______________________  Android version: ______  Date: __________
 
 ## Before you start
 
-- Install the newest APK, `Builds/Skate v0.22.apk` (60.0 MB, built 2026-12-09; not on GitHub yet).
+- Install the newest APK, `Builds/Skate v0.23.apk` (60.9 MB, built 2026-12-09; not on GitHub yet).
   Copy it to the phone and open it, or plug in with USB debugging on:
 
   ```powershell
-  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.22.apk"
+  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.23.apk"
   ```
 
 - Turn on Android's screen recorder (in quick settings) when something looks wrong. A 10-second clip shows more than
@@ -244,6 +244,18 @@ Menu → Learn to skate. Not in 0.18.
 - [ ] The mini map: the arrow points the way you're going, the map turns with the camera, spots show as dots
 - [ ] The mini map on each map (Flick City, World Spots, MACBA, World Parks) shows the streets and ramps you're near
 - [ ] The mini map doesn't cover the trick board or slow the game (Show FPS)
+
+## 16. Real skate sounds (version 0.23 and later)
+
+- [ ] Rolling sounds like wheels on concrete: soft and smooth when slow, rougher and louder when fast, with no clicks or pulsing as it loops
+- [ ] Each ollie's pop sounds a little different; none sounds like it's in a room
+- [ ] Landings thump, and big drops land louder and deeper than flat ollies
+- [ ] Landing a grind on a rail clanks, then grinds with a metal scrape; a ledge or curb scrapes like concrete
+- [ ] Board slides sound smoother than grinds
+- [ ] Powerslides scrape and the rolling drops out while sliding
+- [ ] Bails sound like a crash with the board clattering
+- [ ] The rival in a challenge sounds the same, quieter with distance
+- [ ] Note any sound that's too loud, too quiet, or cuts off
 
 ## Already known (no need to report)
 

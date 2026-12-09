@@ -16,12 +16,14 @@ game of S.K.A.T.E., 1-Up, score attack) and tick off **spot goals**. New to it?
 **Learn to skate** shows you each of the basics, then has you do it. A menu
 opens the game and pauses it.
 
-Everything is our own (the code, the cities, the code-built skater, the sounds
-generated in code, and the name), except the four real people, who are
+Everything is our own (the code, the cities, the code-built skater and the name),
+except the four real people, who are
 **Microsoft Rocketbox** avatars (MIT licence, see
-`Assets/Game/Resources/Skaters/ROCKETBOX_LICENSE.txt`), and the photo surfaces,
+`Assets/Game/Resources/Skaters/ROCKETBOX_LICENSE.txt`), the photo surfaces,
 which are **ambientCG** materials (CC0, public domain, see
-`Assets/Game/Resources/Surfaces/AMBIENTCG.txt`). The MACBA Barcelona map's streets and buildings, and the
+`Assets/Game/Resources/Surfaces/AMBIENTCG.txt`), and the skate sounds, which are
+cut from real skateboard recordings on **Freesound** (CC0, public domain, see
+`Tools/sounds/CREDITS.md`; the push and the flick are still made in code). The MACBA Barcelona map's streets and buildings, and the
 World Parks map's park outlines, are **OpenStreetMap** data, © OpenStreetMap contributors, under the Open Database License (ODbL,
 https://www.openstreetmap.org/copyright); the game credits it in the menu while those maps are on. No content from EA's
 *Skate* games or any other game is used. The real-world spots are built from
