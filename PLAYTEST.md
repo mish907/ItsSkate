@@ -8,11 +8,11 @@ Phone: ______________________  Android version: ______  Date: __________
 
 ## Before you start
 
-- Install the newest APK, `Builds/Skate v0.23.apk` (60.9 MB, built 2026-12-09; not on GitHub yet).
+- Install the newest APK, `Builds/Skate v0.24.apk` (61.0 MB, built 2026-12-09; also on GitHub as release v0.24).
   Copy it to the phone and open it, or plug in with USB debugging on:
 
   ```powershell
-  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.23.apk"
+  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.24.apk"
   ```
 
 - Turn on Android's screen recorder (in quick settings) when something looks wrong. A 10-second clip shows more than
@@ -254,6 +254,8 @@ Menu → Learn to skate. Not in 0.18.
 - [ ] Board slides sound smoother than grinds
 - [ ] Powerslides scrape and the rolling drops out while sliding
 - [ ] Bails sound like a crash with the board clattering
+- [ ] Each push makes a short sneaker scrape on the ground, different each time (0.24)
+- [ ] A flick makes a quick scratch of the shoe on the griptape, not louder than the pop (0.24)
 - [ ] The rival in a challenge sounds the same, quieter with distance
 - [ ] Note any sound that's too loud, too quiet, or cuts off
 

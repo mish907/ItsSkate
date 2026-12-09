@@ -23,7 +23,7 @@ except the four real people, who are
 which are **ambientCG** materials (CC0, public domain, see
 `Assets/Game/Resources/Surfaces/AMBIENTCG.txt`), and the skate sounds, which are
 cut from real skateboard recordings on **Freesound** (CC0, public domain, see
-`Tools/sounds/CREDITS.md`; the push and the flick are still made in code). The MACBA Barcelona map's streets and buildings, and the
+`Tools/sounds/CREDITS.md`). The MACBA Barcelona map's streets and buildings, and the
 World Parks map's park outlines, are **OpenStreetMap** data, © OpenStreetMap contributors, under the Open Database License (ODbL,
 https://www.openstreetmap.org/copyright); the game credits it in the menu while those maps are on. No content from EA's
 *Skate* games or any other game is used. The real-world spots are built from

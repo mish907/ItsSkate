@@ -101,7 +101,8 @@ after 0.8, at the user's request.
 ## Version 0.23: real skateboard sounds (2026-12-09)
 
 The user asked for more realistic sound, chose real recordings over better synthesis, and said everything sounded
-off. Version raised to 0.23 (`ProjectSetup.cs`); `Builds/Skate v0.23.apk` built 2026-12-09 (60.9 MB).
+off. Version raised to 0.23 (`ProjectSetup.cs`); `Builds/Skate v0.23.apk` built 2026-12-09 (60.9 MB). Committed as
+`919560c` and released as `v0.23` on GitHub.
 
 - **The recordings**: 20 CC0 (public domain) recordings from Freesound, listed with links in `Tools/sounds/CREDITS.md`.
   No ready-made free skate pack exists (the good ones are paid), so they were picked one by one. Back Pocket Sound
@@ -134,6 +135,20 @@ off. Version raised to 0.23 (`ProjectSetup.cs`); `Builds/Skate v0.23.apk` built 
   - **Fallback**: anything missing is made in code as before. That includes the push and the flick, which have no
     recording; the pushing recording's strokes are buried under the wheels.
 - README's "everything is our own" line now credits the Freesound recordings.
+- **Version 0.24: the push and the flick** (`Builds/Skate v0.24.apk`, 61.0 MB, released as `v0.24`). The user asked for recordings of these too, and okayed
+  the download. There is no CC0 recording of a skate push or a griptape flick as such, so:
+  - **The push**: `push_1`-`push_7` are a sneaker scraping concrete (LPA134, 329514: separate scrapes, clean
+    silence between). `push_8` is a real push stroke from a skateboard on a road (765875). That recording's
+    strokes sit only 12-15 dB above the wheels, except the one at 14.62 s (20 dB), which is kept and gated:
+    `cut.py`'s `gate` holds 60 ms, then decays with a 70 ms time constant.
+  - **The flick**: `flick_1`-`flick_7` are back-and-forth strokes of sandpaper on wood (542509), the closest
+    thing to a shoe on griptape.
+  - Strokes were found from their onsets: the first 5 ms frame within 20 dB of the peak, ending where the level
+    stays 30 dB under it.
+  - A pavement scuff (488079) was cut and dropped: too quiet and thuddy, more a footstep than a push. A street
+    ride (540777) and hands on sandpaper (839126) were downloaded but not used.
+  - `SkateAudio`: push volume 0.35 (was 0.45) and flick 0.28 (was 0.35), since the recordings are denser than the
+    sounds made in code were.
 
 ## Version 0.22: higher ollies, faster pushing, video recording, mini map (2026-12-09)
 

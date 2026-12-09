@@ -122,8 +122,17 @@ def loop(name, sections, dbfs=-20.0, lev=0.3):
     write(name, rms_norm(close_loop(splice(parts)), dbfs))
 
 
-def shot(name, i, a, b, fout=0.08, dbfs=-1.0):
-    write(name, peak_norm(fades(piece(i, a, b, pad=0.01), fout=fout), dbfs))
+def gate(x, hold=0.06, tau=0.07):
+    """Keep the hit, then let the rest die away fast: for a hit recorded over other noise (wheels on a road)."""
+    t = np.arange(len(x)) / RATE
+    return x * np.where(t < hold, 1.0, np.exp(-(t - hold) / tau))
+
+
+def shot(name, i, a, b, fout=0.08, dbfs=-1.0, gated=False):
+    x = piece(i, a, b, pad=0.01)
+    if gated:
+        x = gate(x)
+    write(name, peak_norm(fades(x, fout=fout), dbfs))
 
 
 if __name__ == '__main__':
@@ -145,3 +154,13 @@ if __name__ == '__main__':
     for k, t in enumerate([0.37, 0.92, 2.14, 2.80, 4.53, 5.58, 6.24]):
         shot('clank_%d' % (k + 1), 243766, t - 0.012, t + 0.45, fout=0.2)
     shot('bail_1', 669937, 0.40, 2.70, fout=0.6)
+    # the push: a sneaker scraping concrete (onset to where it has died 30 dB, plus a short tail) and a real push
+    # stroke from a skateboard on a road
+    for k, (a, b) in enumerate([(0.500, 0.575), (1.825, 1.925), (2.540, 2.635), (3.190, 3.300), (4.540, 4.860),
+                                (5.230, 5.410), (5.930, 6.095)]):
+        shot('push_%d' % (k + 1), 329514, a - 0.01, b + 0.08, fout=0.07)
+    shot('push_8', 765875, 14.615, 14.95, fout=0.1, gated=True)
+    # the flick: the shoe swiping the griptape, here strokes of sandpaper on wood
+    for k, (a, b) in enumerate([(0.860, 1.050), (1.400, 1.580), (2.710, 2.880), (2.880, 3.065), (3.845, 4.035),
+                                (4.250, 4.445), (5.320, 5.550)]):
+        shot('flick_%d' % (k + 1), 542509, a - 0.005, b + 0.02, fout=0.08)

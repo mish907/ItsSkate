@@ -2,8 +2,7 @@
 
 The skate sounds in `Assets/Game/Resources/Sounds` are cut from these recordings on
 [Freesound](https://freesound.org). Every one is released under **Creative Commons 0** (CC0, public domain), so
-no credit is required; they're listed here so it's clear where each sound comes from. The push and the flick
-are still made in code (`SkateAudio.cs`).
+no credit is required; they're listed here so it's clear where each sound comes from.
 
 | Game clip | Freesound recording | By |
 |---|---|---|
@@ -19,3 +18,6 @@ are still made in code (`SkateAudio.cs`).
 | `land_1` to `land_7` | [Impact - Skateboard 1 (1) to (7)](https://freesound.org/s/568428/) (568428 to 568434) | Sheyvan |
 | `clank_1` to `clank_7` | [Skateboard hitting metal rail](https://freesound.org/s/243766/) | Bruno_Garcez |
 | `bail_1` | [Skateboard crash](https://freesound.org/s/669937/) | FOSSarts |
+| `push_1` to `push_7` | [Shoes scrapes on concrete](https://freesound.org/s/329514/) | LPA134 |
+| `push_8` | [Skating](https://freesound.org/s/765875/) (a skateboard being pushed down a road) | MattyCauldron |
+| `flick_1` to `flick_7` | [OWI Sand Paper](https://freesound.org/s/542509/) (sandpaper on wood, for a shoe on griptape) | matthewHoldenSound |

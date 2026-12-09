@@ -7,8 +7,8 @@ namespace FlickCity
     /// Tools/sounds/CREDITS.md) in Resources/Sounds: wheels rolling (a slow skatepark layer and a fast street layer,
     /// blended by speed), pops, landings, metal rail clanks, grinds (metal and concrete), board slides,
     /// powerslides and bails. One-shots come in several takes, picked at random with a little pitch change so
-    /// repeats don't sound copied. Anything missing from the folder (and the push and the flick, which have no
-    /// recording yet) is made in code instead.
+    /// repeats don't sound copied. The push is a sneaker scraping concrete; the flick, the shoe on the griptape, is
+    /// sandpaper on wood. Anything missing from the folder is made in code instead.
     /// </summary>
     public class SkateAudio : MonoBehaviour
     {
@@ -141,14 +141,14 @@ namespace FlickCity
         }
 
         public void Pop() => Play(pops, 0.85f, Random.Range(0.95f, 1.05f));
-        public void Push() => Play(pushes, 0.45f, Random.Range(0.92f, 1.08f));
+        public void Push() => Play(pushes, 0.35f, Random.Range(0.92f, 1.08f));
 
         // harder landings are louder and a touch deeper
         public void Land(float impact) =>
             Play(lands, Mathf.Clamp01(0.4f + impact / 7f), Random.Range(0.96f, 1.04f) * Mathf.Lerp(1.04f, 0.93f, Mathf.Clamp01(impact / 8f)));
 
         public void Bail() => Play(bails, 1f, Random.Range(0.96f, 1.04f));
-        public void Flick() => Play(flicks, 0.35f, Random.Range(0.9f, 1.1f));
+        public void Flick() => Play(flicks, 0.28f, Random.Range(0.95f, 1.12f));
         public void Powerslide(bool on) => sliding = on;
 
         /// <param name="kind">The GrindRail kind: "Rail" is metal, ledges and curbs are concrete.</param>
