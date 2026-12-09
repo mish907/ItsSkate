@@ -26,6 +26,10 @@ How the recorded skate sounds in `Assets/Game/Resources/Sounds` are made. Where 
    The sections were chosen by measuring each recording: its loudness envelope, the steadiest stretches, and
    where the knocks are. The times are in `cut.py`.
 
-`SoundImport.cs` sets the import settings: mono, decompress on load, ADPCM. `SkateAudio.cs` plays the clips.
+   - **Ambience** (`amb_*`): long loops of a street, a plaza and a beach, each from the steadiest stretches of
+     its recording, levelled as a whole (so waves and passing cars stay), joined with long crossfades.
+     `python cut.py amb` cuts only these.
+
+`Ambience.cs` plays the ambience for the map. `SoundImport.cs` sets the import settings: mono, decompress on load, ADPCM. `SkateAudio.cs` plays the clips.
 A clip named `name_1`, `name_2` and so on is one sound with several takes. Any clip that's missing is made
 in code instead.

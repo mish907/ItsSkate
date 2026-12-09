@@ -21,9 +21,9 @@ except the four real people, who are
 **Microsoft Rocketbox** avatars (MIT licence, see
 `Assets/Game/Resources/Skaters/ROCKETBOX_LICENSE.txt`), the photo surfaces,
 which are **ambientCG** materials (CC0, public domain, see
-`Assets/Game/Resources/Surfaces/AMBIENTCG.txt`), and the skate sounds, which are
-cut from real skateboard recordings on **Freesound** (CC0, public domain, see
-`Tools/sounds/CREDITS.md`). The MACBA Barcelona map's streets and buildings, and the
+`Assets/Game/Resources/Surfaces/AMBIENTCG.txt`), and the skate sounds and each map's background sound, which are
+cut from real recordings on **Freesound** (CC0, public domain, see
+`Tools/sounds/CREDITS.md`). The MACBA Barcelona and World Streets maps' streets and buildings, and the
 World Parks map's park outlines, are **OpenStreetMap** data, © OpenStreetMap contributors, under the Open Database License (ODbL,
 https://www.openstreetmap.org/copyright); the game credits it in the menu while those maps are on. No content from EA's
 *Skate* games or any other game is used. The real-world spots are built from
@@ -144,6 +144,20 @@ so rename it if you like (see `ProjectSetup.cs`).
   their depths come from what the parks and skaters publish, so the shapes are close; the curves inside are made by
   the game from the coping line (pool coping and a band of tile where the real ones have them), and every coping is
   one long grind round the bowl.
+- **World Streets** (Menu → Map): six famous street spots, each at real size among its own real streets and
+  buildings, north up, side by side: the **Place de la République** (Paris: the monument's stone rim round its ring
+  of water, the seven steps down from the trees at the south-east end, the open square), **Dizengoff Square** (Tel
+  Aviv: Agam's Fire and Water fountain and its round rim), **Sankaku Koen**, Triangle Park (Osaka's Amerikamura: the
+  low stage four steps up all round, the trees in round planters, the police box) and **Freedom Plaza**, "Pulaski"
+  (Washington DC: the raised plaza with L'Enfant's plan inlaid in it, its ledges, the fountain block, the planters),
+  the **Southbank Undercroft** (London: the covered space under the Queen Elizabeth Hall, its pillars, banks up to
+  the walls, blocks and the raised level at the back, open to the river walk) and the **Brooklyn Banks** (New York:
+  the red brick big banks under the bridge ramp, and the stair set with its handrail between two banks inside the
+  loop ramp, with the bridge's decks and columns overhead).
+  Streets, squares, lawns, water, trees and every building come from **OpenStreetMap** (`Tools/osm2streets.py`); the
+  obstacles stand on OpenStreetMap's outlines of them, and their heights were read off photos, so they are close, not
+  measured. The Undercroft and the Brooklyn Banks are under a building and a bridge, out of sight of aerial photos:
+  OpenStreetMap gives their outlines, and where the banks, steps and blocks stand inside them was read off photos.
 - **Open city**: a 4 × 4 grid of blocks with streets, curbs and benches
   everywhere. Plus a **skatepark** (vert ramp, quarter pipes, funbox, rails,
   kickers), a **plaza** (7-stair set, handrails, hubba ledge, drop ledges), a
@@ -172,6 +186,9 @@ so rename it if you like (see `ProjectSetup.cs`).
   the pushes come quicker and harder, carrying you on past the usual 23 km/h up
   to about 32 km/h over the next three seconds. Let go and it's ordinary
   pushing again.
+- **Ambient sound**: under the skate sounds, each map has the sound of its place: city traffic in Flick City and
+  World Spots, a busy pedestrian street on MACBA and World Streets, waves and a beach crowd in World Parks (long loops
+  cut from CC0 recordings; crossfades when you change map; Settings → Sound mutes it).
 - **Video recording**: **REC** (top right) records the game, with its sound, on
   the phone. Android asks each time whether the game may record the screen;
   press REC again (it shows the time) to stop, and the video goes into the

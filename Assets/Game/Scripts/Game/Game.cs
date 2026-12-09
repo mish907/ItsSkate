@@ -15,7 +15,7 @@ namespace FlickCity
     {
         public static Game Instance { get; private set; }
 
-        public static readonly string[] MapNames = { "Flick City", "World Spots", "MACBA Barcelona", "World Parks" };
+        public static readonly string[] MapNames = { "Flick City", "World Spots", "MACBA Barcelona", "World Parks", "World Streets" };
 
         City city;
         int map;
@@ -75,6 +75,8 @@ namespace FlickCity
             SetupLighting();
             map = Mathf.Clamp(PlayerPrefs.GetInt("map", 0), 0, MapNames.Length - 1);
             city = BuildMap(map);
+            ambience = gameObject.AddComponent<Ambience>();
+            ambience.SetMap(map);
             spot = Mathf.Clamp(PlayerPrefs.GetInt("spot", 0), 0, city.Spots.Count - 1);
             SetupReflections();
 
@@ -201,7 +203,7 @@ namespace FlickCity
 
         // ------------------------------------------------------------------ maps
 
-        static City BuildMap(int m) => m == 3 ? WorldParks.Build() : m == 2 ? Macba.Build() : m == 1 ? WorldSpots.Build() : CityBuilder.Build();
+        static City BuildMap(int m) => m == 4 ? WorldStreets.Build() : m == 3 ? WorldParks.Build() : m == 2 ? Macba.Build() : m == 1 ? WorldSpots.Build() : CityBuilder.Build();
 
         public void LoadMap(int m)
         {
@@ -217,6 +219,7 @@ namespace FlickCity
             hasMarker = false;   // it was on the other map
             hud.HasMarker = false;
             PlayerPrefs.SetInt("map", map);
+            ambience.SetMap(map);
             goals.SetMap(city, map);
             parkEditor.SetMap(map);
             miniMap.Capture(city);
@@ -241,6 +244,7 @@ namespace FlickCity
         public bool HighGraphics => highGraphics;
         public bool LowCamera => skateCam.lowMode;
         public bool SoundOn => AudioListener.volume > 0.5f;
+        Ambience ambience;
         public City CurrentCity => city;
         public Challenges Challenges => challenges;
         public Tutorial Tutorial => tutorial;

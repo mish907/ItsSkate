@@ -21,3 +21,6 @@ no credit is required; they're listed here so it's clear where each sound comes 
 | `push_1` to `push_7` | [Shoes scrapes on concrete](https://freesound.org/s/329514/) | LPA134 |
 | `push_8` | [Skating](https://freesound.org/s/765875/) (a skateboard being pushed down a road) | MattyCauldron |
 | `flick_1` to `flick_7` | [OWI Sand Paper](https://freesound.org/s/542509/) (sandpaper on wood, for a shoe on griptape) | matthewHoldenSound |
+| `amb_street` | [Traffic medium city dry road xy 90 degrees recording](https://freesound.org/s/110310/) (from a third-floor balcony) | nickpursehouse |
+| `amb_plaza` | [Urban commercial pedestrian street ambience](https://freesound.org/s/716384/) (Liuzhou, China) | lastraindrop |
+| `amb_beach` | [Ipanema Beach Ambience in Rio De Janeiro](https://freesound.org/s/410432/) | felix.blume |

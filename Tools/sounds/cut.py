@@ -122,6 +122,13 @@ def loop(name, sections, dbfs=-20.0, lev=0.3):
     write(name, rms_norm(close_loop(splice(parts)), dbfs))
 
 
+def ambience(name, sections, dbfs=-22.0):
+    """A long background loop: each section brought to the same overall level (its swells, waves and passing cars
+    kept), joined with long crossfades, the end flowing into the start."""
+    parts = [rms_norm(piece(i, a, b), -20.0) for i, a, b in sections]
+    write(name, rms_norm(close_loop(splice(parts, xf=1.5), xf=2.0), dbfs))
+
+
 def gate(x, hold=0.06, tau=0.07):
     """Keep the hit, then let the rest die away fast: for a hit recorded over other noise (wheels on a road)."""
     t = np.arange(len(x)) / RATE
@@ -136,7 +143,14 @@ def shot(name, i, a, b, fout=0.08, dbfs=-1.0, gated=False):
 
 
 if __name__ == '__main__':
+    import sys
     os.makedirs(OUT, exist_ok=True)
+    # ---- ambience (the steadiest stretches, measured: no horns or shouts standing out) ----
+    ambience('amb_street', [(110310, 109.0, 124.0), (110310, 266.0, 281.0), (110310, 2.0, 17.0), (110310, 30.0, 45.0)])
+    ambience('amb_plaza', [(716384, 69.0, 84.0), (716384, 1027.0, 1042.0), (716384, 631.0, 646.0), (716384, 200.0, 215.0)])
+    ambience('amb_beach', [(410432, 245.0, 265.0), (410432, 55.0, 75.0), (410432, 17.0, 37.0)])
+    if sys.argv[1:] == ['amb']:   # python cut.py amb: only the ambience
+        sys.exit()
     # ---- loops ----
     loop('roll_slow', [(478162, 1.0, 4.0), (478162, 18.6, 21.6)])            # smooth skatepark concrete, cruising
     loop('roll_fast', [(478165, 68.0, 71.0), (478165, 40.2, 43.2)])          # city street, fast

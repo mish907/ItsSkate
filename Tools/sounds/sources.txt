@@ -21,3 +21,6 @@ https://cdn.freesound.org/previews/669/669937_14631530-hq.ogg
 https://cdn.freesound.org/previews/765/765875_15688680-hq.ogg
 https://cdn.freesound.org/previews/329/329514_424694-hq.ogg
 https://cdn.freesound.org/previews/542/542509_11064542-hq.ogg
+https://cdn.freesound.org/previews/110/110310_1665834-hq.ogg
+https://cdn.freesound.org/previews/716/716384_12768873-hq.ogg
+https://cdn.freesound.org/previews/410/410432_1661766-hq.ogg

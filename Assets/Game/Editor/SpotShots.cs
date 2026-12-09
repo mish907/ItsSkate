@@ -39,8 +39,8 @@ namespace FlickCity.EditorTools
 
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             string mapName = System.Environment.GetEnvironmentVariable("FLICK_SHOTS_MAP");
-            bool macba = mapName == "macba", parks = mapName == "parks";
-            City city = macba ? Macba.Build() : parks ? WorldParks.Build() : WorldSpots.Build();
+            bool macba = mapName == "macba", parks = mapName == "parks", streets = mapName == "streets";
+            City city = macba ? Macba.Build() : parks ? WorldParks.Build() : streets ? WorldStreets.Build() : WorldSpots.Build();
 
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
@@ -103,6 +103,36 @@ namespace FlickCity.EditorTools
                 View("in prado", new Vector3(68f - 10f, 1.2f, -1f), new Vector3(68f - 22f, -1.5f, 4f));
                 View("in double", new Vector3(68f - 3f, 1.2f, -8f), new Vector3(68f + 8f, -1f, 2f));
             }
+            if (streets)
+            {
+                void View(string name, Vector3 from, Vector3 at)
+                {
+                    cam.transform.position = from;
+                    cam.transform.LookAt(at);
+                    Shoot(cam, rt, tex, Path.Combine(dir, "streets " + name + ".png"));
+                    sb.AppendLine("streets " + name);
+                }
+                Vector3 rep = new Vector3(-360f, 0f, 0f), diz = new Vector3(-125f, 0f, 0f), tri = new Vector3(30f, 0f, 0f), pul = new Vector3(230f, 0f, 0f);
+                View("air republique", rep + new Vector3(15f, 170f, -150f), rep + new Vector3(15f, 0f, 0f));
+                View("top republique", rep + new Vector3(10f, 230f, 0.1f), rep + new Vector3(10f, 0f, 0f));
+                View("rep monument", rep + new Vector3(-17f, 3f, -14f), rep + new Vector3(0.7f, 4f, 0.5f));
+                View("rep steps", rep + new Vector3(84f, 1.7f, -9f), rep + new Vector3(70f, 0.4f, -24f));
+                View("rep steps top", rep + new Vector3(61.6f, 3.2f, -18.4f), rep + new Vector3(70.3f, 0f, -8.8f));
+                View("top dizengoff", diz + new Vector3(0f, 95f, 0.1f), diz);
+                View("diz fountain", diz + new Vector3(-3f, 1.8f, -17f), diz + new Vector3(0f, 1.5f, 0f));
+                View("top triangle", tri + new Vector3(0f, 55f, 0.1f), tri);
+                View("tri stage", tri + new Vector3(-19f, 2.5f, -9f), tri + new Vector3(-2f, 0.6f, -1f));
+                View("top pulaski", pul + new Vector3(0f, 120f, -70f), pul + new Vector3(-10f, 0f, 0f));
+                View("pul ledge", pul + new Vector3(-12f, 1.4f, -20f), pul + new Vector3(4f, 0.4f, -14f));
+                Vector3 sbk = new Vector3(460f, 0f, 0f), bb = new Vector3(660f, 0f, 0f);
+                View("top southbank", sbk + new Vector3(0f, 150f, -0.1f), sbk);
+                View("sb under", sbk + new Vector3(-14f, 1.7f, 12f), sbk + new Vector3(8f, 0.8f, -8f));
+                View("sb platform", sbk + new Vector3(2f, 1.7f, -2f), sbk + new Vector3(16f, 0.5f, 4f));
+                View("top brooklyn", bb + new Vector3(0f, 170f, -0.1f), bb);
+                View("air brooklyn", bb + new Vector3(-60f, 60f, -90f), bb + new Vector3(15f, 0f, -5f));
+                View("bb big banks", bb + new Vector3(30f, 1.7f, -34f), bb + new Vector3(52f, 1.2f, -20f));
+                View("bb stairs", bb + new Vector3(-11f, 1.6f, 15f), bb + new Vector3(-11f, 1.5f, 30f));
+            }
             for (int i = 0; i < city.Spots.Count; i++)
             {
                 City.Spot s = city.Spots[i];
@@ -110,7 +140,7 @@ namespace FlickCity.EditorTools
                     continue;
                 // the block the spot is on
                 int col = Mathf.RoundToInt((s.Position.x + 90f) / 60f), row = Mathf.RoundToInt((s.Position.z + 90f) / 60f);
-                var c = macba || parks ? new Vector3(s.Position.x, 0f, s.Position.z) : new Vector3(-90f + 60f * col, 0f, -90f + 60f * row);
+                var c = macba || parks || streets ? new Vector3(s.Position.x, 0f, s.Position.z) : new Vector3(-90f + 60f * col, 0f, -90f + 60f * row);
                 string file = i.ToString("00") + " " + Safe(s.Name);
 
                 cam.transform.position = c + new Vector3(-30f, 36f, -40f);

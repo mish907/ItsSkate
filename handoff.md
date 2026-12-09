@@ -41,7 +41,9 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.21 is built**: `Builds/Skate v0.21.apk` (59.9 MB, built 2026-12-08 in 4.4 minutes;
+- **The APK of version 0.25 is built**: `Builds/Skate v0.25.apk` (65.1 MB, built 2026-12-09 in 2.7 minutes; World
+  Streets and ambient sound; tag `v0.25`, and on the GitHub release v0.25). Versions 0.22 to 0.24 are on their GitHub releases (see their sections).
+  The APK of version 0.21: `Builds/Skate v0.21.apk` (59.9 MB, built 2026-12-08 in 4.4 minutes;
   World Parks and the quarter pipe fixes; tag `v0.21`, and on the GitHub release v0.21). `Builds/Skate v0.20.apk` (59.9 MB, built 2026-12-08 in 4.7 minutes; MACBA
   Barcelona; tag `v0.20`, and on the GitHub release v0.20). `Builds/Skate v0.19.apk` (59.9 MB, built 2026-12-08 in 9.7 minutes;
   Learn to skate; tag `v0.19`, and on the GitHub release v0.19). `Builds/Skate v0.18.apk` (59.8 MB, built
@@ -97,6 +99,51 @@ after 0.8, at the user's request.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
+
+## Version 0.25: ambient sound (2026-12-09)
+
+The user asked to add "the ambient city sounds too from our previous conversation" and release. No earlier talk of
+ambience was found (not in the transcripts here, the repo or the 0.23/0.24 notes), so it was made the way the skate
+sounds were: CC0 recordings from Freesound, through `Tools/sounds`.
+
+| What | Where | How |
+|---|---|---|
+| The loops | `Resources/Sounds/amb_street`, `amb_plaza`, `amb_beach` (`Tools/sounds/cut.py`, `ambience()`; `python cut.py amb` cuts only these) | Street: traffic from a third-floor balcony (Freesound 110310); plaza: a busy pedestrian street in Liuzhou (716384); beach: Ipanema (410432). Each is 53-55 s from the recording's steadiest 15-20 s stretches (measured: 0.25 s loudness, no event more than a few dB over the median), each stretch brought to the same overall level (waves and passing cars kept), joined with 1.5 s crossfades, closed with 2 s. -22 dBFS RMS |
+| Import | `Editor/SoundImport.cs` (version 2) | `amb_*` are Compressed In Memory (ADPCM), not decoded on load (about 4.7 MB each decoded) |
+| Playing | `Game/Ambience.cs`, `Game.cs` (start and `LoadMap`) | 2D loop at 0.32, priority 200 (below the skate sounds), from a random point; changing map crossfades over 1.5 s. Flick City and World Spots: street; MACBA and World Streets: plaza; World Parks: beach. The sound switch mutes it with the rest |
+
+**Not checked yet**: how loud it sits under the skate sounds on the phone's speaker.
+
+## Version 0.25: World Streets, real street spots (2026-12-09)
+
+The user asked for real street spots "also from israel, japan, paris, etc", built like MACBA (real size, as precise
+as the data allows). A fifth map, `Game.MapNames[4]`. Version raised to 0.25 (`ProjectSetup.cs`);
+`Builds/Skate v0.25.apk` built 2026-12-09 in 2.7 minutes (65.1 MB, with the ambient sound). Released as 0.25.
+
+| What | Where | How |
+|---|---|---|
+| The places | `World/Real/WorldStreets.cs`, map 4 in `Game.MapNames` / `BuildMap` | Place de la République (frame origin 48.86750 N, 2.36382 E, the monument), Dizengoff Square (32.07800 N, 34.77420 E, the fountain), Sankaku Koen / Triangle Park (34.67208 N, 135.49796 E), Freedom Plaza (38.89585 N, 77.03067 W, the raised platform). Each in its own walled block (x east, z north, metres) at `RepubliqueAt` / `DizengoffAt` / `TriangleAt` / `PulaskiAt`, west to east, touching |
+| The data | `Tools/osm2streets.py` → `World/Real/StreetsData.cs` (generated; extracts in `Tools/osm/*.osm`) | One `RealPlace` per place: buildings (kind, height, min height, outline clipped to the block), squares, lawns, water, street centre lines and widths (clipped to the block in C#), trees, and named OSM shapes the builder stands obstacles on (`PLACES` in the script lists the way ids). Drops anything underground or indoors; building parts replace their building when they cover it. Run `python -I Tools/osm2streets.py Assets/Game/Scripts/World/Real/StreetsData.cs` |
+| République | `Republique`, `Monument`, `StepsAlong` | The monument fitted to OSM's ring of water: a 0.34 m stone rim you can grind (56 chained rails), the base, drum, pedestal and a simple Marianne. The terrace at the south-east end is OSM's steps outline: full seven steps (1.05 m) along the north-east side, dying away at both ends where the square slopes up to it (read off Panoramax street photos). The steps' start is in a lane the trees leave clear, 30% along them; benches keep out of it |
+| Dizengoff | `Dizengoff` | Pool rim 0.45 m round OSM's fountain outline (17.5 m across), the Fire and Water column and rings in the middle, a bench inside each lawn |
+| Triangle Park | `Triangle` | OSM's park outline raised 0.6 m in four 15 cm steps all round, grindable edges, trees in round planters (positions eyeballed off aerials, so approximate), the clock post; the koban is the brick building in the south-east corner |
+| Freedom Plaza | `Pulaski` | OSM's platform raised 0.6 m with grind lines on every edge, the city plan inlay (OSM paths inside its `Plan` area, drawn 1 m wide), lawns in the plan, the fountain block 0.9 m, Pulaski's plinth and a blocky horse and rider, planters 0.45 m along both sides, the flagpoles |
+| Southbank | `Southbank`, `GroundWalls` (frame origin 51.50666 N, 0.11657 W, the Undercroft, OSM way 246278864) | The Queen Elizabeth Hall (the building over the Undercroft) starts at the 3.6 m ceiling, walled in round the skate space at ground level. Inside OSM's outline: the north-west side open to the river walk, walls with paint panels elsewhere, 1.3 m banks along the three back walls, the raised level (0.9 m) at the east end with a bank and three steps, square pillars on the hall's 7.5 m grid with strip lights, five painted blocks. The Thames beyond a wall 12 m out from the Queen's Walk (OSM way 4338129; the river's own polygon isn't in the extract). Layout read off Commons photos (2011-2026): approximate |
+| Brooklyn Banks | `Brooklyn` (frame origin 40.71147 N, 74.00295 W, the centre of OSM relation 15902634) | The big banks: 2.2 m of brick up to a wall along the north-east side of the strip under the ramp (way 890862757). Inside the loop (the eastern lobe of way 410301163): an upper level 1.6 m up, OSM's steps there as a 6 m stair set with a centre handrail and a bank either side, two benches. Open again since 2023 (stairs) and June 2025 (big banks); the flat ground's bricks were taken up in 2020 and the little banks are gone. Layout read off Commons photos (2009-2023): approximate |
+| Raised roads | `Decks`, `Decks` in `StreetsData` (bridges with layer >= 1, from the converter) | A deck at 2 + 3.5 x layer metres, the mean where decks meet, down to the ground (8%) where one meets a street; drawn only above 1.5 m and only to look at. Steel columns every 16 m where the deck is over 4.5 m, solid, on the ground or a bank but not on the flat skate areas (`keepClear`) |
+| Pictures | `Editor/SpotShots.cs` with `FLICK_SHOTS_MAP=streets` | Each spot, each place from above, and views of the monument, the steps, the fountain, the stage, the ledge, the Undercroft, its platform, the big banks and the Brooklyn stairs |
+
+Spots: République monument, seven steps, the square (the challenges' battle start); Dizengoff fountain and square;
+Triangle Park and its stage; the Pulaski ledges and L'Enfant's plan. Goals (all translated, LocTests ALL PASSED): grind 8 m
+round the monument's rim, ollie down the seven steps, a 4,000 point combo on the square; grind 6 m of Dizengoff's rim,
+carve round it at 18 km/h; ollie off the stage, grind round a tree planter; grind 6 m of the Pulaski ledge, manual 10
+m across the plan, kickflip off the plaza; grind a block under the Southbank, ollie off its platform, a 3,000 point
+combo in the Undercroft; air a metre off the big banks, bomb them at 22 km/h, ollie down the Brooklyn Banks stairs, grind
+their handrail. The user added Southbank and the Brooklyn Banks after seeing the first four (findskatespots.com was
+suggested as a source, but its terms forbid scraping and reuse, so only open data and Commons photos were used).
+
+**Not checked yet**: riding it (no ride test was run for this map), whether every goal can be done, the frame rate on
+the phone (about 200 buildings and the Brooklyn decks), and the version number (still 0.24's).
 
 ## Version 0.23: real skateboard sounds (2026-12-09)
 
