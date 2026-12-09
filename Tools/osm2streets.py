@@ -48,6 +48,23 @@ PLACES = [
     dict(cls='Brooklyn', osm='brooklyn.osm', origin=(40.7114732, -74.0029473), half=(100.0, 90.0),
          floor=3.5, ground=1.5, levels=8, stone_all=False, paved_parks=False,
          shapes={'Loop': '410301163', 'Strip': '890862757'}),
+    # The Kulturforum, Berlin: the Piazzetta, the granite plaza sloping up from Matthäikirchplatz to the museums' foyer.
+    # It is mapped as building parts (the slope, the terrace beside it, the flat forecourt at its top) over the car park
+    # under it; the map's builder makes them a slope and two levels instead.
+    dict(cls='Kulturforum', osm='kulturforum.osm', origin=('way', '305204106'), half=(105.0, 90.0),
+         floor=3.6, ground=1.5, levels=5, stone_all=False, paved_parks=False, drop=['305204106', '143367746', '26444282', '305204162', '305204112', '1334597070', '1335072491'],
+         shapes={'Piazzetta': '305204106', 'Edge': '305204162', 'Forecourt': '305204112'}),
+    # "Stalin", Letná, Prague: the granite plaza where Stalin's monument stood (1955-1962), the Metronome on its plinth.
+    # The plaza is a multipolygon: Plaza is its outline, Plaza_1, Plaza_2 ... the planters and benches cut out of it.
+    dict(cls='Letna', osm='letna.osm', origin=('r', '12273886'), half=(110.0, 75.0),
+         floor=3.2, ground=1.2, levels=4, stone_all=False, paved_parks=False,
+         drop=['455283557', '903723917', '905787066'],   # the plinth (built in granite) and two old metal stubs on it
+         shapes={'Plaza': 'r12273886', 'Metronome': '455283559'}),
+    # Plaza de la República, Mexico City, round the Monumento a la Revolución. The monument's outline is dropped (it
+    # would be one solid block); the builder raises its four piers and arches, and the mapped dome parts stay on top.
+    dict(cls='Revolucion', osm='revolucion.osm', origin=('way', '158032450'), half=(140.0, 85.0),
+         floor=3.4, ground=1.5, levels=4, stone_all=False, paved_parks=False, drop=['158032450'],
+         shapes={'Monument': '158032450', 'Plaza': 'r7841259'}),
 ]
 
 SMALL = {'toilets', 'kiosk', 'shed', 'hut', 'garage', 'garages', 'roof', 'service', 'cabin', 'container'}
@@ -63,8 +80,14 @@ def load(path, origin):
     ways = {}
     for w in root.iter('way'):
         ways[w.get('id')] = ({t.get('k'): t.get('v') for t in w.iter('tag')}, [nd.get('ref') for nd in w.iter('nd')])
-    if origin[0] == 'way':
-        pts = [raw[r] for r in ways[origin[1]][1] if r in raw]
+    if origin[0] in ('way', 'r'):
+        if origin[0] == 'way':
+            refs = ways[origin[1]][1]
+        else:
+            rel = next(r for r in root.iter('relation') if r.get('id') == origin[1])
+            refs = [n for m in rel.iter('member') if m.get('type') == 'way' and m.get('role') == 'outer'
+                    and m.get('ref') in ways for n in ways[m.get('ref')][1]]
+        pts = [raw[r] for r in refs if r in raw]
         lat0 = (min(p[0] for p in pts) + max(p[0] for p in pts)) / 2
         lon0 = (min(p[1] for p in pts) + max(p[1] for p in pts)) / 2
     else:
@@ -208,8 +231,9 @@ def convert(pl):
         return 0.0
 
     outlines, parts = [], []
+    drop = set(pl.get('drop', []))
     for wid, (tags, pts) in ways.items():
-        if len(pts) < 4 or pts[0] != pts[-1] or below_ground(tags):
+        if len(pts) < 4 or pts[0] != pts[-1] or below_ground(tags) or wid in drop:
             continue
         if tags.get('building:part') and tags['building:part'] not in ('roof', 'verticalpassage'):
             parts.append((wid, tags, ring(pts)))
@@ -314,6 +338,13 @@ def convert(pl):
 
     shapes = {}
     for name, wid in pl['shapes'].items():
+        if wid.startswith('r'):
+            # a multipolygon: its outline, then its holes as name_1, name_2, ...
+            members = next(m for rid, t, m in rels if rid == wid[1:])
+            shapes[name] = max(join(members, ways), key=lambda q: abs(area(q)))
+            for k, q in enumerate(join(members, ways, 'inner')):
+                shapes[f'{name}_{k + 1}'] = q
+            continue
         tags, pts = ways[wid]
         shapes[name] = ring(pts) if pts[0] == pts[-1] else list(pts)
 

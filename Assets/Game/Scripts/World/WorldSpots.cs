@@ -74,6 +74,7 @@ namespace FlickCity
             FarBank(root);
             FlushDetail(root);
 
+            GrindRail.TrimBuried(root);
             StaticBatchingUtility.Combine(root.gameObject);
             return city;
         }

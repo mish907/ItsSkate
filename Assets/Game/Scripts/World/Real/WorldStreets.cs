@@ -7,7 +7,9 @@ namespace FlickCity
     /// <summary>
     /// The fifth map: famous street spots from around the world, each at real size among its own real streets, north up,
     /// side by side in walled blocks from west to east: the Place de la République in Paris, Dizengoff Square in Tel
-    /// Aviv, Sankaku Koen (Triangle Park) in Osaka's Amerikamura, and Freedom Plaza ("Pulaski") in Washington DC.
+    /// Aviv, Sankaku Koen (Triangle Park) in Osaka's Amerikamura, Freedom Plaza ("Pulaski") in Washington DC, the
+    /// Southbank Undercroft in London and the Brooklyn Banks in New York; behind them, a second row: the Kulturforum's
+    /// Piazzetta in Berlin, "Stalin" (Letná) in Prague and the Plaza de la República in Mexico City.
     /// The streets, squares, lawns, water, trees and every building's outline and height come from OpenStreetMap
     /// (<see cref="StreetsData"/>, made by Tools/osm2streets.py); so do the outlines the obstacles stand on (the
     /// monument's ring of water, the steps' outline, the fountain, the park, the raised plaza). Heights the map doesn't
@@ -16,7 +18,7 @@ namespace FlickCity
     /// </summary>
     public static class WorldStreets
     {
-        enum Look { Paris, TelAviv, Osaka, Washington, London, NewYork }
+        enum Look { Paris, TelAviv, Osaka, Washington, London, NewYork, Berlin, Prague, Mexico }
 
         // where each place's own frame sits on the map; the blocks touch, west to east
         static readonly Vector3 RepubliqueAt = new Vector3(-360f, 0f, 0f);
@@ -25,6 +27,10 @@ namespace FlickCity
         static readonly Vector3 PulaskiAt = new Vector3(230f, 0f, 0f);
         static readonly Vector3 SouthbankAt = new Vector3(460f, 0f, 0f);
         static readonly Vector3 BrooklynAt = new Vector3(660f, 0f, 0f);
+        // the second row, to the north
+        static readonly Vector3 KulturforumAt = new Vector3(-250f, 0f, 205f);
+        static readonly Vector3 LetnaAt = new Vector3(-20f, 0f, 205f);
+        static readonly Vector3 RevolucionAt = new Vector3(255f, 0f, 205f);
 
         static Transform root;
         /// <summary>Flat skate areas of the place being built, kept clear of bridge columns (they may stand on banks).</summary>
@@ -43,8 +49,12 @@ namespace FlickCity
             Place("Freedom Plaza", StreetsData.Pulaski, PulaskiAt, Look.Washington, city, Pulaski);
             Place("Southbank", StreetsData.Southbank, SouthbankAt, Look.London, city, Southbank);
             Place("Brooklyn Banks", StreetsData.Brooklyn, BrooklynAt, Look.NewYork, city, Brooklyn);
+            Place("Kulturforum", StreetsData.Kulturforum, KulturforumAt, Look.Berlin, city, Kulturforum);
+            Place("Letná", StreetsData.Letna, LetnaAt, Look.Prague, city, Letna);
+            Place("Plaza de la República", StreetsData.Revolucion, RevolucionAt, Look.Mexico, city, Revolucion);
 
             FlushDetail(root);
+            GrindRail.TrimBuried(root);
             StaticBatchingUtility.Combine(root.gameObject);
             return city;
         }
@@ -69,7 +79,8 @@ namespace FlickCity
                     Detail.Add(Footprints.Strip(piece, s[0], 0.012f), m, Palette.Asphalt, 0.05f);
             }
             Color paving = look == Look.Paris ? Palette.LightGranite : look == Look.Osaka || look == Look.London ? Palette.ParkConcrete
-                : look == Look.NewYork ? Palette.BrickPaving : Palette.Marble;
+                : look == Look.NewYork ? Palette.BrickPaving : look == Look.Berlin || look == Look.Prague ? Palette.Granite
+                : look == Look.Mexico ? Palette.LightGranite : Palette.Marble;
             foreach (float[] p in d.Squares) Flat(m, p, 0.006f, paving, 0.12f);
             foreach (float[] p in d.Green) Flat(m, p, 0.01f, Palette.Grass, 0.05f);
             foreach (float[] p in d.Water) Flat(m, p, 0.014f, Palette.Water, 0.85f);
@@ -111,7 +122,11 @@ namespace FlickCity
             Color[] stone = { Palette.ParisStone, new Color(0.80f, 0.75f, 0.64f), new Color(0.88f, 0.83f, 0.72f) };
             Color[] federal = { Palette.ParisStone, Palette.JerusalemStone, new Color(0.76f, 0.74f, 0.69f) };
             Color[] concrete = { new Color(0.66f, 0.64f, 0.60f), new Color(0.58f, 0.57f, 0.54f), new Color(0.72f, 0.70f, 0.66f) };
+            Color[] mexico = { new Color(0.86f, 0.74f, 0.58f), new Color(0.80f, 0.62f, 0.52f), new Color(0.90f, 0.85f, 0.74f), new Color(0.72f, 0.70f, 0.66f) };
+            Color[] prague = { new Color(0.88f, 0.82f, 0.66f), new Color(0.84f, 0.78f, 0.70f), Palette.ParisStone };
             if (look == Look.London) kinds = new[] { Palette.FacadeKind.ConcreteGrid };
+            // the Monumento a la Revolución is mapped piece by piece (piers, the block over the arches, the dome): stone, no windows
+            List<Vector2> monument = look == Look.Mexico ? Footprints.Ring(d.Shapes["Monument"]) : null;
             // at Southbank the hall stands on the Undercroft: it starts at the ceiling, walled in round the skate space
             List<Vector2> under = look == Look.London ? Footprints.Ring(d.Shapes["Undercroft"]) : null;
             foreach (float[] b in d.Buildings)
@@ -122,7 +137,10 @@ namespace FlickCity
                 float h = b[1], y0 = b[2];
                 Color wall = look == Look.Paris ? Pick(stone) : look == Look.TelAviv ? Pick(white)
                     : look == Look.Washington ? Pick(federal) : look == Look.London ? Pick(concrete)
+                    : look == Look.Mexico ? Pick(mexico) : look == Look.Prague ? Pick(prague)
                     : old ? Palette.Brick : Pick(Palette.Buildings);
+                bool monumental = monument != null && Footprints.Inside(Footprints.Centre(p), monument);
+                if (monumental) wall = h > 63f ? Palette.Bronze : y0 > 51f ? new Color(0.33f, 0.36f, 0.33f) : new Color(0.62f, 0.57f, 0.50f);
                 if (under != null && y0 < 0.01f && Footprints.Inside(Footprints.Centre(under), p))
                 {
                     y0 = UnderY;
@@ -133,7 +151,7 @@ namespace FlickCity
                 var col = new GameObject("Building");
                 col.transform.SetParent(t, false);
                 col.AddComponent<MeshCollider>().sharedMesh = solid;
-                if (h - y0 < 6f) continue;
+                if (h - y0 < 6f || monumental) continue;
                 // photo windows above a plain ground floor, and a cornice along the top
                 Palette.FacadeKind kind = Pick(kinds);
                 float from = y0 > 0.01f ? y0 : 4.2f;
@@ -382,7 +400,9 @@ namespace FlickCity
         static void Pulaski(Transform t, RealPlace d, City city)
         {
             const float H = 0.6f;
-            List<Vector2> platform = Footprints.Ring(d.Shapes["Platform"]);
+            // OSM maps the platform's edge, a band a metre wide round three sides of it, not the platform itself:
+            // the platform is everything that band goes round
+            List<Vector2> platform = Hull(Footprints.Ring(d.Shapes["Platform"]));
             Shapes.MeshObject(t, "Platform", Footprints.Prism(platform, 0f, H), Palette.Granite, Vector3.zero, Quaternion.identity);
             Matrix4x4 m = Matrix4x4.Translate(t.localPosition);
             foreach (float[] line in d.Lines)
@@ -558,6 +578,303 @@ namespace FlickCity
                 new Vector3(4f, -0.3f, -8f), new Vector3(12f, 0.35f, 18f), 0.5f);
             Bounds(t, u.ToArray(), -1f, 4f, out a0, out a1);
             city.ComboGoal(t, spot, "Bank a 3,000 point combo in the Undercroft", a0, a1, 3000f);
+        }
+
+        // ------------------------------------------------------------------ Berlin: the Kulturforum's Piazzetta
+
+        // The Piazzetta is a granite plane over a car park, mapped as a roof falling toward 109 degrees (east-south-east):
+        // highest along the museums' foyer on its west side, lowest on the east, where a lower terrace (mapped as a 2 m
+        // part beside it) runs along Herbert-von-Karajan-Straße with steps down to the street. The map's heights count
+        // from the car park's floor; these are brought down to what stands above the street.
+        const float PiazzaLow = 2.3f, PiazzaHigh = 4.3f, TerraceY = 1.2f;
+
+        static void Kulturforum(Transform t, RealPlace d, City city)
+        {
+            List<Vector2> pz = Footprints.Ring(d.Shapes["Piazzetta"]);
+            List<Vector2> terrace = Footprints.Ring(d.Shapes["Edge"]);
+            Vector2 up = new Vector2(-Mathf.Sin(109.2f * Mathf.Deg2Rad), -Mathf.Cos(109.2f * Mathf.Deg2Rad));
+            float lo = float.MaxValue, hi = float.MinValue;
+            foreach (Vector2 q in pz) { lo = Mathf.Min(lo, Vector2.Dot(q, up)); hi = Mathf.Max(hi, Vector2.Dot(q, up)); }
+            float H(Vector2 q) => Mathf.Lerp(PiazzaLow, PiazzaHigh, (Vector2.Dot(q, up) - lo) / (hi - lo));
+            Shapes.MeshObject(t, "Piazzetta", Slope(pz, H, 0f), Palette.Granite, Vector3.zero, Quaternion.identity);
+            Shapes.MeshObject(t, "Terrace", Footprints.Prism(terrace, 0f, TerraceY), Palette.Granite, Vector3.zero, Quaternion.identity);
+            // the forecourt at the top, in front of the museums' doors, level with the top of the slope
+            List<Vector2> fore = Footprints.Ring(d.Shapes["Forecourt"]);
+            Shapes.MeshObject(t, "Forecourt", Footprints.Prism(fore, 0f, PiazzaHigh), Palette.Granite, Vector3.zero, Quaternion.identity);
+
+            // the east side of the Piazzetta: a bank down to the terrace, a granite edge along its top
+            Vector2 east = -up;
+            Vector2 bankA = Vector2.zero, bankB = Vector2.zero;
+            for (int i = 0; i < pz.Count; i++)
+            {
+                Vector2 a = pz[i], b = pz[(i + 1) % pz.Count], e = b - a, nOut = new Vector2(e.y, -e.x).normalized;
+                if (e.magnitude < 20f || Vector2.Dot(nOut, east) < 0.9f) continue;
+                const float run = 2.2f;
+                Vector2 o = nOut * run;
+                var quad = new List<Vector2> { a, a + o, b + o, b };
+                Shapes.MeshObject(t, "Bank", Slab(quad, new[] { H(a), TerraceY, TerraceY, H(b) }, 0f), Palette.Granite, Vector3.zero, Quaternion.identity);
+                Vector2 u = e.normalized, inn = -nOut * 0.06f;
+                GrindRail.Add(t, new Vector3(a.x + u.x * 0.5f + inn.x, H(a), a.y + u.y * 0.5f + inn.y),
+                    new Vector3(b.x - u.x * 0.5f + inn.x, H(b), b.y - u.y * 0.5f + inn.y), "Ledge");
+                bankA = a; bankB = b;
+            }
+
+            // steps from the terrace down to the street where the map has them, a handrail down the middle of one
+            Vector2[] steps = { new Vector2(31.4f, -17.5f), new Vector2(26.2f, -35.7f), new Vector2(35.4f, -5.2f), new Vector2(39.8f, 7.8f) };
+            Vector3 railTop = Vector3.zero, railFoot = Vector3.zero;
+            for (int k = 0; k < steps.Length; k++)
+            {
+                if (!NearestEdge(terrace, steps[k], out Vector2 at, out Vector2 nOut) || Vector2.Dot(nOut, east) < 0.5f) continue;
+                float yaw = Mathf.Atan2(-nOut.x, -nOut.y) * Mathf.Rad2Deg;
+                Stairs(t, new Vector3(at.x, TerraceY, at.y), yaw, 3.6f, 0.17f, 0.34f, 0f, Palette.Granite);
+                if (k != 0) continue;
+                Vector2 tip = at + nOut * (0.34f * 7f);
+                railTop = new Vector3(at.x - nOut.x * 0.6f, TerraceY + 0.85f, at.y - nOut.y * 0.6f);
+                railFoot = new Vector3(tip.x, 0.85f, tip.y);
+                Handrail(t, railTop, railFoot, 0.85f);
+            }
+
+            const string spot = "Kulturforum · Piazzetta";
+            Vector2 c = Footprints.Centre(pz);
+            city.AddSpot(spot, Spot(t, c + up * 12f), Mathf.Atan2(east.x, east.y) * Mathf.Rad2Deg);
+            Bounds(t, pz.ToArray(), PiazzaLow - 0.5f, PiazzaHigh + 2f, out Vector3 a0, out Vector3 a1);
+            city.SpeedGoal(t, spot, "Bomb the Piazzetta at 20 km/h", a0, a1, 20f / 3.6f);
+            Bounds(t, new[] { bankA - east * 5f, bankB - east * 5f, bankA, bankB }, PiazzaLow - 0.3f, PiazzaHigh, out a0, out a1);
+            Bounds(t, terrace.ToArray(), TerraceY - 0.3f, TerraceY + 0.4f, out Vector3 b0, out Vector3 b1);
+            city.TrickGoal(t, spot, "Ollie off the Piazzetta bank", null, a0, a1, b0, b1, 0.6f);
+            if (railTop != Vector3.zero)
+                city.GrindGoal(t, spot, "Grind the Kulturforum handrail", null, Vector3.Min(railTop, railFoot) - new Vector3(1.5f, 1.2f, 1.5f),
+                    Vector3.Max(railTop, railFoot) + new Vector3(1.5f, 1.5f, 1.5f), 1.2f);
+        }
+
+        /// <summary>The point of an outline's nearest edge to p, and that edge's outward normal (counter-clockwise outline).</summary>
+        static bool NearestEdge(List<Vector2> poly, Vector2 p, out Vector2 at, out Vector2 nOut)
+        {
+            float best = float.MaxValue;
+            at = p; nOut = Vector2.zero;
+            for (int i = 0; i < poly.Count; i++)
+            {
+                Vector2 a = poly[i], b = poly[(i + 1) % poly.Count], e = b - a;
+                if (e.magnitude < 4f) continue;
+                float s = Mathf.Clamp(Vector2.Dot(p - a, e) / e.sqrMagnitude, 2f / e.magnitude, 1f - 2f / e.magnitude);
+                Vector2 q = a + e * s;
+                if ((q - p).magnitude >= best) continue;
+                best = (q - p).magnitude;
+                at = q;
+                nOut = new Vector2(e.y, -e.x).normalized;
+            }
+            return best < 6f;
+        }
+
+        // ------------------------------------------------------------------ Prague: "Stalin", Letná
+
+        // The granite plaza on Letná hill where Stalin's monument stood (1955, blown up in 1962), over the river. The
+        // mapped plaza has holes: the low granite benches and planters set in it (benches long, planters square, two
+        // big planting beds), and along the south edge what is left of the plinth, the Metronome (1991) standing by it.
+        const float PlinthY = 1.0f;
+
+        static void Letna(Transform t, RealPlace d, City city)
+        {
+            List<Vector2> plaza = Footprints.Ring(d.Shapes["Plaza"]);
+            List<Vector2> metro = Footprints.Ring(d.Shapes["Metronome"]);
+            Vector2 mc = Footprints.Centre(metro);
+
+            // which hole is the plinth: the biggest one next to the Metronome
+            var holes = new List<List<Vector2>>();
+            for (int k = 1; d.Shapes.ContainsKey("Plaza_" + k); k++) holes.Add(Footprints.Ring(d.Shapes["Plaza_" + k]));
+            List<Vector2> plinth = null;
+            float bestD = 12f;
+            foreach (List<Vector2> h in holes)
+            {
+                if (Footprints.Inside(mc, h) || Mathf.Abs(Footprints.Area(h)) < 100f) continue;
+                float dist = EdgeDistance(mc, h);
+                if (dist < bestD) { bestD = dist; plinth = h; }
+            }
+
+            int benches = 0;
+            foreach (List<Vector2> h in holes)
+            {
+                if (h == plinth || Footprints.Inside(mc, h)) continue;
+                float area = Mathf.Abs(Footprints.Area(h)), perim = 0f;
+                for (int i = 0; i < h.Count; i++) perim += (h[(i + 1) % h.Count] - h[i]).magnitude;
+                if (area > 150f)
+                {
+                    // a planting bed in a low granite kerb, trees in it
+                    Shapes.MeshObject(t, "Bed", Footprints.Prism(h, 0f, 0.4f), Palette.LightGranite, Vector3.zero, Quaternion.identity);
+                    Detail.Add(Footprints.Flat(Inset(h, 0.35f), 0.41f), Matrix4x4.Translate(t.localPosition), Palette.Grass, 0.05f);
+                    EdgeRails(t, h, 0.4f);
+                    ScatterTrees(t, h, 0.4f, 70f, 12);
+                }
+                else if (perim * perim / area < 22f)
+                {
+                    // a square planter, a tree in it
+                    Shapes.MeshObject(t, "Planter", Footprints.Prism(h, 0f, 0.5f), Palette.LightGranite, Vector3.zero, Quaternion.identity);
+                    Detail.Add(Footprints.Flat(Inset(h, 0.3f), 0.51f), Matrix4x4.Translate(t.localPosition), Palette.Grass, 0.05f);
+                    EdgeRails(t, h, 0.5f);
+                    Vector2 c = Footprints.Centre(h);
+                    Tree(t, new Vector3(c.x, 0.5f, c.y), Range(0.9f, 1.1f));
+                }
+                else
+                {
+                    // a granite bench: the Stalin ledges
+                    Shapes.MeshObject(t, "Ledge", Footprints.Prism(h, 0f, 0.45f), Palette.LightGranite, Vector3.zero, Quaternion.identity);
+                    EdgeRails(t, h, 0.45f);
+                    benches++;
+                }
+            }
+
+            Vector3 p0 = Vector3.zero, p1 = Vector3.zero;
+            if (plinth != null)
+            {
+                Shapes.MeshObject(t, "Plinth", Footprints.Prism(plinth, 0f, PlinthY), Palette.Granite, Vector3.zero, Quaternion.identity);
+                EdgeRails(t, plinth, PlinthY);
+                Bounds(t, plinth.ToArray(), PlinthY - 0.3f, PlinthY + 0.6f, out p0, out p1);
+                // steps up onto it from the plaza, in the middle of its longest north-facing side
+                float bestLen = 0f;
+                Vector2 sa = Vector2.zero, sn = Vector2.zero;
+                for (int i = 0; i < plinth.Count; i++)
+                {
+                    Vector2 a = plinth[i], b = plinth[(i + 1) % plinth.Count], e = b - a, nOut = new Vector2(e.y, -e.x).normalized;
+                    if (nOut.y < 0.5f || e.magnitude <= bestLen) continue;
+                    bestLen = e.magnitude; sa = (a + b) * 0.5f; sn = nOut;
+                }
+                if (bestLen > 6f)
+                    Stairs(t, new Vector3(sa.x, PlinthY, sa.y), Mathf.Atan2(-sn.x, -sn.y) * Mathf.Rad2Deg, 4f, 0.2f, 0.36f, 0f, Palette.Granite);
+            }
+
+            // the Metronome: a dark stone base, the 23 m arm leaning over, its weight two-thirds up
+            Shapes.MeshObject(t, "Metronome base", Footprints.Prism(metro, 0f, 1.8f), new Color(0.30f, 0.30f, 0.30f), Vector3.zero, Quaternion.identity);
+            Vector3 pivot = new Vector3(mc.x, 2.2f, mc.y);
+            Vector3 tip = pivot + Quaternion.Euler(0f, 0f, 14f) * Vector3.up * 21f;
+            Shapes.Bar(t, "Metronome", pivot, tip, 0.45f, Palette.DarkMetal);
+            Vector3 w = Vector3.Lerp(pivot, tip, 0.62f);
+            Shapes.Box(t, "Metronome weight", w, new Vector3(1.4f, 2.4f, 1.4f), Palette.DarkMetal, 0f, false);
+
+            // the park round it: trees on its lawns
+            foreach (float[] g in d.Green)
+            {
+                List<Vector2> lawn = Footprints.Ring(g);
+                if (Mathf.Abs(Footprints.Area(lawn)) > 120f && !Footprints.Inside(Footprints.Centre(lawn), plaza))
+                    ScatterTrees(t, lawn, 0f, 110f, 25);
+            }
+
+            const string spot = "Letná · Stalin";
+            Vector2 start = new Vector2(12f, 0f);
+            Vector2 look = mc - start;
+            city.AddSpot(spot, Spot(t, start), Mathf.Atan2(look.x, look.y) * Mathf.Rad2Deg);
+            Bounds(t, plaza.ToArray(), 0.2f, 1.4f, out Vector3 a0, out Vector3 a1);
+            city.GrindGoal(t, spot, "Grind a Stalin ledge", null, a0, a1, 2f);
+            if (plinth != null)
+            {
+                Bounds(t, plaza.ToArray(), -0.3f, 0.35f, out Vector3 b0, out Vector3 b1);
+                city.TrickGoal(t, spot, "Ollie off the Metronome's plinth", null, p0, p1, b0, b1, 0.6f);
+            }
+            Bounds(t, plaza.ToArray(), -1f, 3f, out a0, out a1);
+            city.ComboGoal(t, spot, "Land a 2,500 point combo at Stalin", a0, a1, 2500f);
+        }
+
+        /// <summary>Trees inside an outline, about one per <paramref name="per"/> square metres, at most max.</summary>
+        static void ScatterTrees(Transform t, List<Vector2> p, float y, float per, int max)
+        {
+            int n = Mathf.Min(max, Mathf.FloorToInt(Mathf.Abs(Footprints.Area(p)) / per));
+            Vector2 lo = p[0], hi = p[0];
+            foreach (Vector2 q in p) { lo = Vector2.Min(lo, q); hi = Vector2.Max(hi, q); }
+            for (int i = 0, tries = 0; i < n && tries < n * 12; tries++)
+            {
+                var q = new Vector2(Range(lo.x, hi.x), Range(lo.y, hi.y));
+                if (!Footprints.Inside(q, p) || EdgeDistance(q, p) < 1.5f) continue;
+                Tree(t, new Vector3(q.x, y, q.y), Range(0.85f, 1.25f));
+                i++;
+            }
+        }
+
+        // ------------------------------------------------------------------ Mexico City: Plaza de la República
+
+        // The plaza round the Monumento a la Revolución: the monument itself comes from the map piece by piece (its
+        // four piers, the block over the arches, the dome; see Buildings), standing on a low granite base with ledges
+        // round it. The plaza's holes are its gardens, raised in granite kerbs, and the rows of tree planters along it.
+        const float MonumentBase = 0.45f;
+
+        static void Revolucion(Transform t, RealPlace d, City city)
+        {
+            List<Vector2> plaza = Footprints.Ring(d.Shapes["Plaza"]);
+            List<Vector2> mon = Footprints.Ring(d.Shapes["Monument"]);
+            Vector2 mc = Footprints.Centre(mon);
+            List<Vector2> paved = ClipPoly(ClipPoly(ClipPoly(ClipPoly(plaza, Vector2.right, -d.HalfX), Vector2.left, -d.HalfX), Vector2.up, -d.HalfZ), Vector2.down, -d.HalfZ);
+            Matrix4x4 m = Matrix4x4.Translate(t.localPosition);
+            if (paved.Count >= 3) Detail.Add(Footprints.Flat(paved, 0.006f), m, Palette.LightGranite, 0.12f);
+
+            for (int k = 1; d.Shapes.ContainsKey("Plaza_" + k); k++)
+            {
+                List<Vector2> h = Footprints.Ring(d.Shapes["Plaza_" + k]);
+                float area = Mathf.Abs(Footprints.Area(h));
+                Vector2 c = Footprints.Centre(h);
+                if (area < 12f || Footprints.Inside(mc, h) || Mathf.Abs(c.x) > d.HalfX - 2f || Mathf.Abs(c.y) > d.HalfZ - 2f) continue;
+                float y = area > 150f ? 0.45f : 0.5f;
+                Shapes.MeshObject(t, area > 150f ? "Garden" : "Planter", Footprints.Prism(h, 0f, y), Palette.LightGranite, Vector3.zero, Quaternion.identity);
+                Detail.Add(Footprints.Flat(Inset(h, 0.3f), y + 0.01f), m, Palette.Grass, 0.05f);
+                EdgeRails(t, h, y);
+            }
+
+            // the monument's base
+            List<Vector2> pad = Inset(mon, -2.5f);
+            Shapes.MeshObject(t, "Monument base", Footprints.Prism(pad, 0f, MonumentBase), Palette.Granite, Vector3.zero, Quaternion.identity);
+            EdgeRails(t, pad, MonumentBase);
+
+            const string spot = "Monumento a la Revolución";
+            Vector2 start = mc + new Vector2(38f, -5f);
+            city.AddSpot(spot, Spot(t, start), -90f);
+            Bounds(t, pad.ToArray(), 0.2f, 1.4f, out Vector3 a0, out Vector3 a1);
+            city.GrindGoal(t, spot, "Grind the Monumento's base", null, a0 - new Vector3(1f, 0f, 1f), a1 + new Vector3(1f, 0f, 1f), 2f);
+            city.SpeedGoal(t, spot, "Push under the Monumento at 20 km/h", new Vector3(mc.x - 9f, 0f, mc.y - 9f), new Vector3(mc.x + 9f, 4f, mc.y + 9f), 20f / 3.6f);
+            Bounds(t, paved.ToArray(), -1f, 3f, out a0, out a1);
+            city.ComboGoal(t, spot, "Land a 3,000 point combo on the Plaza de la República", a0, a1, 3000f);
+        }
+
+        /// <summary>The convex hull of some points, counter-clockwise.</summary>
+        static List<Vector2> Hull(List<Vector2> pts)
+        {
+            var p = new List<Vector2>(pts);
+            p.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
+            var h = new List<Vector2>();
+            for (int pass = 0; pass < 2; pass++)
+            {
+                int floor = h.Count;
+                foreach (Vector2 q in p)
+                {
+                    while (h.Count >= floor + 2 && Cross(h[h.Count - 2], h[h.Count - 1], q) <= 0f) h.RemoveAt(h.Count - 1);
+                    h.Add(q);
+                }
+                h.RemoveAt(h.Count - 1);
+                p.Reverse();
+            }
+            return h;
+        }
+
+        static float Cross(Vector2 o, Vector2 a, Vector2 b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+
+        /// <summary>A solid over any simple outline (counter-clockwise), its top at height(x, z), its sides down to bottom.</summary>
+        static Mesh Slope(List<Vector2> p, System.Func<Vector2, float> height, float bottom)
+        {
+            var v = new List<Vector3>();
+            var tris = new List<int>();
+            foreach (Vector2 q in p) v.Add(new Vector3(q.x, height(q), q.y));
+            List<int> top = Footprints.Triangulate(p);
+            for (int i = 0; i + 2 < top.Count; i += 3) { tris.Add(top[i]); tris.Add(top[i + 2]); tris.Add(top[i + 1]); }
+            for (int i = 0; i < p.Count; i++)
+            {
+                int j = (i + 1) % p.Count, s = v.Count;
+                v.Add(new Vector3(p[i].x, height(p[i]), p[i].y)); v.Add(new Vector3(p[j].x, height(p[j]), p[j].y));
+                v.Add(new Vector3(p[j].x, bottom, p[j].y)); v.Add(new Vector3(p[i].x, bottom, p[i].y));
+                tris.Add(s); tris.Add(s + 1); tris.Add(s + 2);
+                tris.Add(s); tris.Add(s + 2); tris.Add(s + 3);
+            }
+            var m = new Mesh { name = "Slope" };
+            m.SetVertices(v);
+            m.SetTriangles(tris, 0);
+            m.RecalculateNormals();
+            m.RecalculateBounds();
+            return m;
         }
 
         /// <summary>Walls round the ground floor of a building that stands over the Undercroft, except where the skate space is.</summary>
@@ -852,10 +1169,10 @@ namespace FlickCity
             }
         }
 
-        /// <summary>An outline (counter-clockwise) moved in by d along its corners' normals.</summary>
+        /// <summary>An outline (counter-clockwise) moved in by d along its corners' normals (out, for a negative d).</summary>
         static List<Vector2> Inset(List<Vector2> p, float d)
         {
-            if (d <= 0f) return new List<Vector2>(p);
+            if (d == 0f) return new List<Vector2>(p);
             var o = new List<Vector2>();
             int n = p.Count;
             for (int i = 0; i < n; i++)

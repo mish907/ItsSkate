@@ -48,6 +48,7 @@ namespace FlickCity
 
             Goals(root, f, city);
             FlushDetail(root);
+            GrindRail.TrimBuried(root);
             StaticBatchingUtility.Combine(root.gameObject);
             return city;
         }

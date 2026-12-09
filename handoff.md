@@ -41,8 +41,9 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.25 is built**: `Builds/Skate v0.25.apk` (65.1 MB, built 2026-12-09 in 2.7 minutes; World
-  Streets and ambient sound; tag `v0.25`, and on the GitHub release v0.25). Versions 0.22 to 0.24 are on their GitHub releases (see their sections).
+- **The APK of version 0.26 is built**: `Builds/Skate v0.26.apk` (65.2 MB, built 2026-12-09 in 3.5 minutes; World
+  Streets' second row and the map fixes; tag `v0.26`, and on the GitHub release v0.26). `Builds/Skate v0.25.apk` (65.1 MB;
+  World Streets and ambient sound; tag `v0.25`, release v0.25). Versions 0.22 to 0.24 are on their GitHub releases (see their sections).
   The APK of version 0.21: `Builds/Skate v0.21.apk` (59.9 MB, built 2026-12-08 in 4.4 minutes;
   World Parks and the quarter pipe fixes; tag `v0.21`, and on the GitHub release v0.21). `Builds/Skate v0.20.apk` (59.9 MB, built 2026-12-08 in 4.7 minutes; MACBA
   Barcelona; tag `v0.20`, and on the GitHub release v0.20). `Builds/Skate v0.19.apk` (59.9 MB, built 2026-12-08 in 9.7 minutes;
@@ -99,6 +100,48 @@ after 0.8, at the user's request.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
+
+## Version 0.26: map checks and fixes (2026-12-09)
+
+The user said "some of the maps have bugs". They didn't say which, so a checker was written to look at every map:
+`Editor/MapChecks.cs` (Flick City menu → Check Maps, or `-executeMethod FlickCity.EditorTools.MapChecks.RunBatch`,
+with `FLICK_CHECK_MAP=<part of a map's name>` to check one; run each map in its own editor session, building several
+in one session trips over editor-only leftovers). For each map: every start point (ground under it, room to stand,
+nothing just ahead, no sudden drop), every goal (ground in its boxes, enough grind line, a big enough drop, a grind
+name some grind has, its spot exists, translated), the grind lines (nothing holding them up, something solid on top),
+meshes (empty, NaN, upside down, nothing on top). FAIL can't work; WARN is worth a look.
+
+| Found | Fix |
+|---|---|
+| **Freedom Plaza had no plaza.** The OSM way used as the platform is a 1 m band round three sides of it, so the game built a U-shaped ledge and the middle (the inlaid plan, the lawns, two goals) was at street level | The platform is the band's convex hull (`Hull`): 86 x 28.6 m at 0.6 m |
+| The Kulturforum handrail goal asked for a grind named "Rail", which no grind is | Any grind |
+| Flick City's School and Plaza starts were lined up with the stairs' centre handrail: rolling straight on went into its post | Moved beside it (x -2 and 3.8) |
+| Grind lines under things: kerbs under buildings, raised yards and the loading dock (Flick City, World Spots), planter ledges under the walls between World Streets places | `GrindRail.TrimBuried`, run at the end of every map's build, cuts a line where something solid sits on it and keeps what's in the open |
+
+Left as they are (on purpose): the bowl starts at Venice and Marseille stand at a drop-in edge; Triangle Park's and
+Pulaski's starts face the stage and the ledge they're for; the République and Dizengoff rims and Lujiazui's glass walls
+are open in the middle. The checks don't ride the map: whether a goal is easy enough, and how things feel, still needs
+playing.
+
+## Version 0.26: World Streets' second row (2026-12-09)
+
+Version raised to 0.26 (`ProjectSetup.cs`); `Builds/Skate v0.26.apk` built 2026-12-09 in 3.5 minutes (65.2 MB), with
+the map fixes below it. Released as 0.26.
+
+The user asked to "add more street spots from other cities". Three places in a second row north of the first six
+(`KulturforumAt` / `LetnaAt` / `RevolucionAt`, z = 205), each a new city and country. Praça Roosevelt (São Paulo) was
+looked at and left out: it is a 300 m long plaza on several levels and neither OSM nor the aerials say where its skate
+area is. Photos from Wikimedia Commons weren't used this time (its API answered 429, too many requests); the layouts are
+OSM's outlines and heights.
+
+| What | Where | How |
+|---|---|---|
+| The converter | `Tools/osm2streets.py` | New: `drop` (way ids left out of the buildings, for things the builder makes itself), a place's `origin` can be a relation (`('r', id)`), and a shape can be a relation (`'r<id>'`): its outline, and its holes as `Name_1`, `Name_2` ... |
+| Kulturforum, Berlin | `Kulturforum`, `Slope`, `NearestEdge` (frame origin 52.50902 N, 13.36708 E, the Piazzetta, way 305204106) | OSM maps the Piazzetta as a skillion roof (6 m, falling toward 109 degrees) over a car park, a 2 m terrace beside it and a 6 m forecourt at its top. Built as a granite slope from 4.3 m (west) to 2.3 m (east), the forecourt at 4.3 m, the terrace at 1.2 m with a 2.2 m bank down to it off the slope's east side (a grind line along its top) and OSM's four steps from the terrace to the street, a handrail on one. The car park, the foyer outline and two untagged parts on the plaza are dropped. The heights are OSM's brought down (they count from the car park's floor): approximate |
+| Letná, Prague | `Letna`, `ScatterTrees` (frame origin 50.09492 N, 14.41568 E, the plaza, relation 12273886) | The plaza's holes: long ones are granite benches (0.45 m, grind lines), square ones planters with a tree, two big ones planting beds in a 0.4 m kerb; the one next to the Metronome is the plinth (1 m, steps up its north side). The Metronome: a dark base and a 21 m arm leaning 14 degrees. The park has no trees mapped: they're scattered over its lawns |
+| Plaza de la República, Mexico City | `Revolucion` (frame origin 19.43617 N, 99.15462 W, the monument, way 158032450) | OSM maps the monument in parts: four piers to 41 m, the block over the arches from 27 m, the drum and the dome. Only the outline is dropped, so the arches are open; `Buildings` gives those parts stone and bronze and no windows. A 0.45 m granite base 2.5 m round it with grind lines. The plaza's holes are its gardens (raised 0.45 m) and the rows of tree planters (0.5 m) |
+| Goals | `LangHebrew.cs`, `LangRussian.cs` | Nine new goals, translated. LocTests pass |
+| Pictures | `Editor/SpotShots.cs` | Each from above, the slope, the bank, the steps, the plaza, the Metronome, under the monument |
 
 ## Version 0.25: ambient sound (2026-12-09)
 

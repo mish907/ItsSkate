@@ -132,6 +132,17 @@ namespace FlickCity.EditorTools
                 View("air brooklyn", bb + new Vector3(-60f, 60f, -90f), bb + new Vector3(15f, 0f, -5f));
                 View("bb big banks", bb + new Vector3(30f, 1.7f, -34f), bb + new Vector3(52f, 1.2f, -20f));
                 View("bb stairs", bb + new Vector3(-11f, 1.6f, 15f), bb + new Vector3(-11f, 1.5f, 30f));
+                Vector3 kf = new Vector3(-250f, 0f, 205f), le = new Vector3(-20f, 0f, 205f), rv = new Vector3(255f, 0f, 205f);
+                View("top kulturforum", kf + new Vector3(0f, 160f, -0.1f), kf);
+                View("kf slope", kf + new Vector3(30f, 4f, -30f), kf + new Vector3(-10f, 3f, 10f));
+                View("kf bank", kf + new Vector3(36f, 1.7f, -10f), kf + new Vector3(18f, 1.8f, -10f));
+                View("kf steps", kf + new Vector3(40f, 1.5f, -25f), kf + new Vector3(28f, 0.8f, -17f));
+                View("top letna", le + new Vector3(0f, 160f, -0.1f), le);
+                View("le plaza", le + new Vector3(-10f, 1.7f, 22f), le + new Vector3(15f, 3f, -15f));
+                View("le metronome", le + new Vector3(10f, 2f, -2f), le + new Vector3(18f, 6f, -22f));
+                View("top revolucion", rv + new Vector3(0f, 220f, -0.1f), rv);
+                View("air revolucion", rv + new Vector3(80f, 60f, -90f), rv);
+                View("rv under", rv + new Vector3(38f, 1.7f, -5f), rv + new Vector3(0f, 6f, 0f));
             }
             for (int i = 0; i < city.Spots.Count; i++)
             {

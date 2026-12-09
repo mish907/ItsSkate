@@ -144,8 +144,8 @@ so rename it if you like (see `ProjectSetup.cs`).
   their depths come from what the parks and skaters publish, so the shapes are close; the curves inside are made by
   the game from the coping line (pool coping and a band of tile where the real ones have them), and every coping is
   one long grind round the bowl.
-- **World Streets** (Menu → Map): six famous street spots, each at real size among its own real streets and
-  buildings, north up, side by side: the **Place de la République** (Paris: the monument's stone rim round its ring
+- **World Streets** (Menu → Map): nine famous street spots, each at real size among its own real streets and
+  buildings, north up, side by side in two rows: the **Place de la République** (Paris: the monument's stone rim round its ring
   of water, the seven steps down from the trees at the south-east end, the open square), **Dizengoff Square** (Tel
   Aviv: Agam's Fire and Water fountain and its round rim), **Sankaku Koen**, Triangle Park (Osaka's Amerikamura: the
   low stage four steps up all round, the trees in round planters, the police box) and **Freedom Plaza**, "Pulaski"
@@ -153,7 +153,12 @@ so rename it if you like (see `ProjectSetup.cs`).
   the **Southbank Undercroft** (London: the covered space under the Queen Elizabeth Hall, its pillars, banks up to
   the walls, blocks and the raised level at the back, open to the river walk) and the **Brooklyn Banks** (New York:
   the red brick big banks under the bridge ramp, and the stair set with its handrail between two banks inside the
-  loop ramp, with the bridge's decks and columns overhead).
+  loop ramp, with the bridge's decks and columns overhead); behind them the **Kulturforum** (Berlin: the Piazzetta,
+  the granite plaza sloping down from the museums' forecourt, a bank off its low side onto a terrace, steps with a
+  handrail down to the street), **"Stalin"** at Letná (Prague: the granite plaza where Stalin's monument stood, its
+  low granite benches and planters, the old plinth and the Metronome) and the **Plaza de la República** (Mexico City:
+  the Monumento a la Revolución, its piers, arches and dome as OpenStreetMap maps them, so you can ride under it, on a
+  granite base with ledges, and the plaza's raised gardens and planters).
   Streets, squares, lawns, water, trees and every building come from **OpenStreetMap** (`Tools/osm2streets.py`); the
   obstacles stand on OpenStreetMap's outlines of them, and their heights were read off photos, so they are close, not
   measured. The Undercroft and the Brooklyn Banks are under a building and a bridge, out of sight of aerial photos:

@@ -100,6 +100,7 @@ namespace FlickCity
             Hill(root, city);
             FlushDetail(root);
 
+            GrindRail.TrimBuried(root);
             StaticBatchingUtility.Combine(root.gameObject);
             return city;
         }
@@ -513,7 +514,7 @@ namespace FlickCity
             LightPole(b, new Vector3(-20f, CurbH, -21f));
             LightPole(b, new Vector3(20f, CurbH, -21f));
 
-            city.AddSpot("Plaza", b.TransformPoint(new Vector3(1f, top + 0.05f, 10f)), 180f);
+            city.AddSpot("Plaza", b.TransformPoint(new Vector3(3.8f, top + 0.05f, 10f)), 180f);   // between the rails, clear of both
             city.TrickGoal(b, "Plaza", "Kickflip down the 7-stair", TrickId.Kickflip, new Vector3(-5f, top - 0.3f, 3.2f), new Vector3(7.4f, top + 1.5f, 9f),
                 new Vector3(-6f, -0.5f, -9f), new Vector3(8f, 0.9f, 2f), 1f);
             city.GrindGoal(b, "Plaza", "Grind the hubba ledge", null, new Vector3(5.4f, 0f, 0f), new Vector3(7.6f, 3.2f, 5f), 1.5f);
@@ -543,7 +544,8 @@ namespace FlickCity
             LightPole(b, new Vector3(20f, CurbH, -21f));
 
             // far enough from the building that the low camera fits behind the rider
-            city.AddSpot("School", b.TransformPoint(new Vector3(0f, top + 0.05f, 5f)), 180f);
+            // to one side of the handrail, so rolling straight on goes down the stairs, not into its post
+            city.AddSpot("School", b.TransformPoint(new Vector3(-2f, top + 0.05f, 5f)), 180f);
             city.GapGoal(b, "School", "Ollie the planter gap", new Vector3(-16.7f, 0.6f, -16.7f), new Vector3(-13.3f, 2.2f, -13.3f),
                 new Vector3(-10.7f, 0.6f, -16.7f), new Vector3(-7.3f, 2.2f, -13.3f));
             city.TrickGoal(b, "School", "Kickflip the school stairs", TrickId.Kickflip, new Vector3(-4.2f, top - 0.3f, 1.5f), new Vector3(4.2f, top + 1.5f, 7f),

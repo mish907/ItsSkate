@@ -160,6 +160,7 @@ namespace FlickCity
 
             Goals(city, venice, bondi, prado);
             FlushDetail(root);
+            GrindRail.TrimBuried(root);
             StaticBatchingUtility.Combine(root.gameObject);
             return city;
         }
