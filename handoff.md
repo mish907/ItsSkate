@@ -41,7 +41,8 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.26 is built**: `Builds/Skate v0.26.apk` (65.2 MB, built 2026-12-09 in 3.5 minutes; World
+- **The APK of version 0.27 is built**: `Builds/Skate v0.27.apk` (65.9 MB, built 2026-12-10 in 10 minutes; music, sound volumes, the new map page, BACK and
+  Switch buttons; tag `v0.27`, and on the GitHub release v0.27). `Builds/Skate v0.26.apk` (65.2 MB, built 2026-12-09 in 3.5 minutes; World
   Streets' second row and the map fixes; tag `v0.26`, and on the GitHub release v0.26). `Builds/Skate v0.25.apk` (65.1 MB;
   World Streets and ambient sound; tag `v0.25`, release v0.25). Versions 0.22 to 0.24 are on their GitHub releases (see their sections).
   The APK of version 0.21: `Builds/Skate v0.21.apk` (59.9 MB, built 2026-12-08 in 4.4 minutes;
@@ -100,6 +101,41 @@ after 0.8, at the user's request.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
+
+## Version 0.27: music, sound volumes, a tidier menu (2026-12-10)
+
+The user asked for five things: music from a folder, YouTube Music or Spotify; a volume for each kind of sound; a
+tidier map and spot selection; a more visible BACK; a round Switch button with an icon.
+
+- **Music** (`MusicPlayer.cs`, main menu → Music). My music: the folders with songs (MP3, OGG, WAV) under Music,
+  Download(s), Audio, Podcasts and the app's own `persistentDataPath/Music`, three levels down, found on a worker
+  thread; streamed with `UnityWebRequestMultimedia` (`streamAudio`), in order or shuffled. This needed the built-in
+  modules **unitywebrequest** and **unitywebrequestaudio** in `Packages/manifest.json` (they were off). Android asks
+  for READ_MEDIA_AUDIO (13+) or READ_EXTERNAL_STORAGE; `RecorderManifest` adds both permissions and a `<queries>`
+  entry for Spotify and YouTube Music (Android 11's package visibility). There's no way to play Spotify or YouTube
+  Music inside the game without their SDKs and keys, so the menu launches the app (web player on Windows) and the
+  game plays alongside it (Mute Other Audio Sources is off); play / pause / next / previous are media key events
+  (`AudioManager.dispatchMediaKeyEvent` on Android, `keybd_event` on Windows).
+- **Volumes** (`Volumes.cs`, Settings → Sound): All sound (`AudioListener.volume`), Skateboard (`SkateAudio`
+  multiplies its loops and one-shots), City (`Ambience`), Music; 0-10 steps on a square curve, PlayerPrefs
+  `vol0`..`vol3`. The old on / off pref `sound` = 0 carries over as All sound 0.
+- **Map page** (`GameMenu`): Map and Spots are one full-screen page: map tabs on top, spot cards below grouped by
+  whichever side of "A · B" repeats on that map (cities on World Spots, parks and places elsewhere), groups kept whole
+  and flowed into 2-4 columns; arrows move to the nearest card that way.
+- **BACK** is a gold pill at the bottom left of every page (`AddBack`, drawn apart from the list); **Switch** is a
+  round button with a procedural icon (a board inside two turning arrows, `Hud.SwitchIcon`) and SWITCH under it.
+
+### Verification that was done
+
+- Language test: all new texts in Russian and Hebrew (`{0} spot` joins the one-form exemption: Hebrew says "one spot").
+- A Windows build with a temporary screenshot harness (since deleted): main menu, every map's page, Settings,
+  Sound, Music (off, My music, Spotify), the trick list, the HUD. With an OGG and a WAV in the app's Music folder,
+  the scan found them, the first played and Next went to the second.
+
+### Not verified yet
+
+- On a phone: the permission prompt, opening Spotify / YouTube Music, the media keys reaching them, MP3s (only OGG
+  and WAV were tried), and the Switch button's place beside the trick board (the PC build has no trick board).
 
 ## Version 0.26: map checks and fixes (2026-12-09)
 

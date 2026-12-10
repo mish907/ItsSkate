@@ -120,7 +120,8 @@ namespace FlickCity
             // Wheels: the smooth slow layer fades into the fast street layer (equal power, so the sum stays even),
             // and both rise a little in pitch with speed. In the air the wheels go quiet at once.
             float s = Mathf.Abs(speed);
-            float loud = grounded && !sliding ? Mathf.Pow(Mathf.Clamp01(s / 7f), 0.7f) * 0.6f : 0f;
+            float k = Volumes.Get(SoundKind.Board);   // Settings → Sound → Skateboard
+            float loud = grounded && !sliding ? Mathf.Pow(Mathf.Clamp01(s / 7f), 0.7f) * 0.6f * k : 0f;
             float fast = Mathf.Clamp01((s - 2.5f) / 6f);
             float fade = grounded ? 4f : 10f;
             rollSlow.volume = Mathf.MoveTowards(rollSlow.volume, loud * Mathf.Cos(fast * Mathf.PI * 0.5f), dt * fade);
@@ -128,14 +129,14 @@ namespace FlickCity
             rollSlow.pitch = Mathf.Lerp(0.88f, 1.12f, Mathf.Clamp01(s / 5f));
             rollFast.pitch = Mathf.Lerp(0.9f, 1.18f, Mathf.Clamp01((s - 3f) / 10f));
 
-            float gv = isGrinding ? 0.35f + Mathf.Clamp01(grindSpeed / 10f) * 0.4f : 0f;
+            float gv = isGrinding ? (0.35f + Mathf.Clamp01(grindSpeed / 10f) * 0.4f) * k : 0f;
             float gp = Mathf.Lerp(0.9f, 1.15f, Mathf.Clamp01(grindSpeed / 12f));
             foreach (AudioSource g in grindLoops)
             {
                 g.volume = Mathf.MoveTowards(g.volume, g == grind ? gv : 0f, dt * 8f);
                 g.pitch = gp;
             }
-            float pv = sliding && grounded ? 0.25f + Mathf.Clamp01(s / 6f) * 0.5f : 0f;
+            float pv = sliding && grounded ? (0.25f + Mathf.Clamp01(s / 6f) * 0.5f) * k : 0f;
             powerslide.volume = Mathf.MoveTowards(powerslide.volume, pv, dt * 10f);
             powerslide.pitch = Mathf.Lerp(0.9f, 1.12f, Mathf.Clamp01(s / 10f));
         }
@@ -179,7 +180,7 @@ namespace FlickCity
             AudioSource s = shots[nextShot];
             nextShot = (nextShot + 1) % shots.Length;
             s.pitch = pitch;
-            s.PlayOneShot(c, volume);
+            s.PlayOneShot(c, volume * Volumes.Get(SoundKind.Board));
         }
 
         // ---------- synthesis ----------

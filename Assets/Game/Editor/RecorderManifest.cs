@@ -7,8 +7,11 @@ namespace FlickCity.EditorTools
     /// <summary>
     /// Adds what the video recorder (Assets/Game/Plugins/Android) needs to the Android manifest of every build: the
     /// invisible activity that asks to capture the screen, the foreground service that records it, and the
-    /// foreground-service permissions Android 9 and 14 ask for. Done after Unity writes the Gradle project, so the
-    /// project keeps Unity's own generated manifest (no custom manifest to keep up to date).
+    /// foreground-service permissions Android 9 and 14 ask for. Also what the music player (MusicPlayer) needs: reading
+    /// the phone's songs (READ_MEDIA_AUDIO from Android 13, READ_EXTERNAL_STORAGE before), and seeing whether Spotify
+    /// and YouTube Music are installed to open them (Android 11's package visibility: a &lt;queries&gt; entry each).
+    /// Done after Unity writes the Gradle project, so the project keeps Unity's own generated manifest (no custom
+    /// manifest to keep up to date).
     /// </summary>
     public class RecorderManifest : IPostGenerateGradleAndroidProject
     {
@@ -29,6 +32,10 @@ namespace FlickCity.EditorTools
 
             Permission(doc, manifest, "android.permission.FOREGROUND_SERVICE");
             Permission(doc, manifest, "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION");
+            Permission(doc, manifest, "android.permission.READ_MEDIA_AUDIO");
+            Permission(doc, manifest, "android.permission.READ_EXTERNAL_STORAGE", "32");
+            Query(doc, manifest, "com.spotify.music");
+            Query(doc, manifest, "com.google.android.apps.youtube.music");
 
             if (!Has(app, "activity", Package + "ProjectionActivity"))
             {
@@ -67,12 +74,28 @@ namespace FlickCity.EditorTools
             return false;
         }
 
-        static void Permission(XmlDocument doc, XmlElement manifest, string name)
+        static void Permission(XmlDocument doc, XmlElement manifest, string name, string maxSdk = null)
         {
             if (Has(manifest, "uses-permission", name)) return;
             XmlElement p = doc.CreateElement("uses-permission");
             Set(doc, p, "name", name);
+            if (maxSdk != null) Set(doc, p, "maxSdkVersion", maxSdk);
             manifest.InsertBefore(p, manifest.FirstChild);
+        }
+
+        // <queries><package android:name="..."/></queries>, so the app can see that one is installed
+        static void Query(XmlDocument doc, XmlElement manifest, string package)
+        {
+            XmlNode queries = manifest.SelectSingleNode("queries");
+            if (queries == null)
+            {
+                queries = doc.CreateElement("queries");
+                manifest.AppendChild(queries);
+            }
+            if (Has(queries, "package", package)) return;
+            XmlElement p = doc.CreateElement("package");
+            Set(doc, p, "name", package);
+            queries.AppendChild(p);
         }
     }
 }

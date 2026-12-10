@@ -137,15 +137,16 @@ namespace FlickCity
             rects[(int)Button.LessonB] = Lessons && LessonButtons > 1 ? new Rect(lx, ly + h + gap, lw, h) : Rect.zero;
             // Switch sits by the trick stick, on the right edge just above where the thumb rests, so it's a short
             // reach mid-line. (A flick passing over it doesn't press it: buttons only take a touch that starts on them.)
+            // It's round, with the turn-round icon in it (SwitchIcon) and SWITCH small underneath.
             float r = controls != null ? controls.StickRadius : Screen.height * 0.1f;
-            float sw = u * 3.1f, sh = u * 1.45f;
+            float d = u * 2.2f;
             if (controls != null && controls.BoardMode)
             {
                 // with the trick board, beside its nose, out of the way of moves that start on its left edge
                 Rect b = controls.BoardGuiRect;
-                rects[(int)Button.Switch] = new Rect(b.x - b.width * 0.55f - sw, b.y, sw, sh);
+                rects[(int)Button.Switch] = new Rect(b.x - b.width * 0.55f - d, b.y, d, d);
             }
-            else rects[(int)Button.Switch] = new Rect(safe.xMax - gap * 1.6f - sw, safe.yMax - r * 2.45f - gap - sh, sw, sh);
+            else rects[(int)Button.Switch] = new Rect(safe.xMax - gap * 1.6f - d - u * 0.4f, safe.yMax - r * 2.45f - gap - d - u * 0.45f, d, d);
         }
 
         void Place(Button b, ref float right, float y, float w, float h, float gap)
@@ -241,7 +242,7 @@ namespace FlickCity
                         button, new Color(1f, 1f, 1f, a));
             }
 
-            DrawButton(Button.Switch, "SWITCH", skater != null && skater.IsSwitch);
+            DrawSwitch(skater != null && skater.IsSwitch);
             DrawButton(Button.Camera, Loc.T("CAM"));
             DrawButton(Button.Reset, Loc.T("RESET"));
             DrawButton(Button.Menu, Loc.T("MENU"));
@@ -380,6 +381,96 @@ namespace FlickCity
             Ui.Pill(r, on ? new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, 0.9f) : new Color(0.04f, 0.05f, 0.07f, 0.5f));
             Ui.Text(r, text, button, on ? new Color(0.08f, 0.08f, 0.1f) : Color.white, Ui.Fit(text, button, r.width - Unit * 0.4f), !on);
         }
+
+        // The switch button: a dark round with the white icon, or gold with a dark one while riding switch; SWITCH
+        // under it in small letters.
+        void DrawSwitch(bool on)
+        {
+            Rect r = rects[(int)Button.Switch];
+            if (r.width <= 0f) return;
+            float u = Unit;
+            Ui.Round(r, on ? new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, 0.92f) : new Color(0.04f, 0.05f, 0.07f, 0.55f), r.width * 0.5f);
+            Ui.Ring(r, new Color(1f, 1f, 1f, on ? 0.9f : 0.35f), Mathf.Max(1.5f, u * 0.06f), r.width * 0.5f);
+            float s = r.width * 0.8f;
+            var icon = new Rect(r.center.x - s * 0.5f, r.center.y - s * 0.5f, s, s);
+            GUI.DrawTexture(icon, SwitchIcon, ScaleMode.ScaleToFit, true, 0f, on ? new Color(0.08f, 0.08f, 0.1f) : Color.white, 0f, 0f);
+            Ui.Text(new Rect(r.x - u, r.yMax + u * 0.02f, r.width + u * 2f, u * 0.5f), "SWITCH", smallCentered, new Color(1f, 1f, 1f, 0.8f), 0.8f);
+        }
+
+        static Texture2D switchIcon;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetIcon() => switchIcon = null;
+
+        /// <summary>
+        /// The switch icon, drawn once in white: a skateboard from above (deck and four wheels) inside two arrows chasing
+        /// each other round it, for turning round to ride the other way. Supersampled 4×4 for smooth edges.
+        /// </summary>
+        static Texture2D SwitchIcon
+        {
+            get
+            {
+                if (switchIcon != null) return switchIcon;
+                const int N = 128, S = 4;
+                var px = new Color32[N * N];
+                for (int y = 0; y < N; y++)
+                    for (int x = 0; x < N; x++)
+                    {
+                        int hits = 0;
+                        for (int sy = 0; sy < S; sy++)
+                            for (int sx = 0; sx < S; sx++)
+                            {
+                                // -1..1, y up
+                                var p = new Vector2((x + (sx + 0.5f) / S) / N * 2f - 1f, (y + (sy + 0.5f) / S) / N * 2f - 1f);
+                                if (InSwitchIcon(p)) hits++;
+                            }
+                        px[y * N + x] = new Color32(255, 255, 255, (byte)(255 * hits / (S * S)));
+                    }
+                switchIcon = new Texture2D(N, N, TextureFormat.RGBA32, true)
+                {
+                    wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, hideFlags = HideFlags.DontSave,
+                };
+                switchIcon.SetPixels32(px);
+                switchIcon.Apply(true, true);
+                return switchIcon;
+            }
+        }
+
+        static bool InSwitchIcon(Vector2 p)
+        {
+            // the board, across the middle: a capsule deck and a wheel at each corner
+            const float half = 0.34f, deckR = 0.1f;
+            if (Mathf.Abs(p.y) <= deckR && Mathf.Abs(p.x) <= half) return true;
+            if ((p - new Vector2(half, 0f)).magnitude <= deckR || (p - new Vector2(-half, 0f)).magnitude <= deckR) return true;
+            foreach (float wx in new[] { -0.22f, 0.22f })
+                foreach (float wy in new[] { -0.15f, 0.15f })
+                    if (Mathf.Abs(p.x - wx) <= 0.05f && Mathf.Abs(p.y - wy) <= 0.035f) return true;
+
+            // two arcs round it, each with an arrowhead at its end, turning anticlockwise
+            const float R = 0.74f, thick = 0.075f;
+            float ang = Mathf.Atan2(p.y, p.x) * Mathf.Rad2Deg;
+            if (ang < 0f) ang += 360f;
+            float rad = p.magnitude;
+            if (Mathf.Abs(rad - R) <= thick && ((ang >= 25f && ang <= 140f) || (ang >= 205f && ang <= 320f))) return true;
+            foreach (float end in new[] { 140f, 320f })
+            {
+                float a = (end + 8f) * Mathf.Deg2Rad;
+                var n = new Vector2(Mathf.Cos(a), Mathf.Sin(a));    // outward
+                var t = new Vector2(-n.y, n.x);                      // the way it turns
+                Vector2 c = n * R;
+                if (InTriangle(p, c + t * 0.2f, c + n * 0.19f - t * 0.04f, c - n * 0.19f - t * 0.04f)) return true;
+            }
+            return false;
+        }
+
+        static bool InTriangle(Vector2 p, Vector2 a, Vector2 b, Vector2 c)
+        {
+            float d1 = Cross(p, a, b), d2 = Cross(p, b, c), d3 = Cross(p, c, a);
+            bool neg = d1 < 0f || d2 < 0f || d3 < 0f, pos = d1 > 0f || d2 > 0f || d3 > 0f;
+            return !(neg && pos);
+        }
+
+        static float Cross(Vector2 p, Vector2 a, Vector2 b) => (p.x - b.x) * (a.y - b.y) - (a.x - b.x) * (p.y - b.y);
 
         void DrawHelp(Rect safe, float u)
         {

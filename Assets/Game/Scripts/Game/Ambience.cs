@@ -5,8 +5,8 @@ namespace FlickCity
     /// <summary>
     /// The sound of the place, under the skate sounds: city traffic in Flick City and World Spots, people in a plaza on
     /// MACBA and World Streets, the sea and the crowd on the beach for World Parks. Each is a long loop cut from a real
-    /// recording (Tools/sounds, all CC0). Changing map crossfades to the new one; the game's sound switch mutes it with
-    /// the rest (AudioListener.volume).
+    /// recording (Tools/sounds, all CC0). Changing map crossfades to the new one; Settings → Sound sets how loud it is
+    /// (Volumes: City, and All sound with the rest).
     /// </summary>
     public class Ambience : MonoBehaviour
     {
@@ -36,7 +36,7 @@ namespace FlickCity
         void Update()
         {
             float step = Time.unscaledDeltaTime * Volume / FadeTime;
-            if (current != null) current.volume = Mathf.MoveTowards(current.volume, Volume, step);
+            if (current != null) current.volume = Mathf.MoveTowards(current.volume, Volume * Volumes.Get(SoundKind.City), step);
             if (previous != null)
             {
                 previous.volume = Mathf.MoveTowards(previous.volume, 0f, step);

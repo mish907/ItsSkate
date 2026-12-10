@@ -159,6 +159,18 @@ namespace FlickCity
             GUI.DrawTexture(r, White, ScaleMode.StretchToFill, true, 0f, c, 0f, r.height * 0.3f);
         }
 
+        /// <summary>A box with corners rounded to a radius (half the height: a pill; half a square: a circle).</summary>
+        public static void Round(Rect r, Color c, float radius)
+        {
+            GUI.DrawTexture(r, White, ScaleMode.StretchToFill, true, 0f, c, 0f, radius);
+        }
+
+        /// <summary>Just the outline of a rounded box, a width thick.</summary>
+        public static void Ring(Rect r, Color c, float width, float radius)
+        {
+            GUI.DrawTexture(r, White, ScaleMode.StretchToFill, true, 0f, c, width, radius);
+        }
+
         /// <summary>A panel that fades out to the right, to set text against the world behind it.</summary>
         public static void Shade(Rect r, float alpha)
         {

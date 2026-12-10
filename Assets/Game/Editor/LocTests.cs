@@ -110,7 +110,7 @@ namespace FlickCity.EditorTools
                 string english = key.Contains("|") ? key.Substring(key.IndexOf('|') + 1) : key;
                 if (string.IsNullOrEmpty(text)) bad.Add("empty: " + key);
                 // a count's "one" form may say the number in words ("מתקן אחד")
-                bool countOne = Placeholder.Matches(text).Count == 0 && (english == "{0} piece" || english == "{0} piece here");
+                bool countOne = Placeholder.Matches(text).Count == 0 && (english == "{0} piece" || english == "{0} piece here" || english == "{0} spot");
                 if (!countOne && Sorted(Placeholder, english) != Sorted(Placeholder, text)) bad.Add("placeholders: " + key);
                 if (Sorted(Tag, english) != Sorted(Tag, text)) bad.Add("tags: " + key);
                 if (english.Split('\n').Length != text.Split('\n').Length) bad.Add("line breaks: " + key);
@@ -229,6 +229,7 @@ namespace FlickCity.EditorTools
             foreach (string s in Tutorial.Texts()) Add(s);
             foreach (string s in (string[])typeof(Challenges).GetField("RivalNames", Any).GetValue(null)) Add(s);
             foreach (string s in (string[])typeof(GameMenu).GetField("PageNames", Any).GetValue(null)) Add(s);
+            foreach (string s in MusicPlayer.SourceNames) Add(s);
             foreach (string s in (string[])typeof(CustomizeMenu).GetField("TabNames", Any).GetValue(null)) Add(s);
             foreach (string s in new[] { "You", "Player 1", "Player 2", "NO TILT SENSOR" }) Add(s);
             return texts;

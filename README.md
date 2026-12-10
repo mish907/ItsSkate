@@ -81,11 +81,18 @@ so rename it if you like (see `ProjectSetup.cs`).
   so you can drag a ledge onto a platform. **SKATE** drops you at the cursor.
   Each map keeps its own park (up to 150 pieces), saved on the phone.
 - **Menu**: the title screen when the game starts and the pause menu after
-  (**MENU** button, `Esc`, controller Start). Skate / Resume, **Learn to skate**, **Challenges**, **Map** (Flick
-  City or World Spots), **Spots** (start at any spot on the map), **Park
-  editor**, **Trick list**, **Skater**, **Settings** (graphics, camera, sound, controls, **Show FPS**: a
+  (**MENU** button, `Esc`, controller Start). Skate / Resume, **Learn to skate**, **Challenges**, **Map** (a tab per map
+  along the top, and every spot of the map below in cards grouped by city or park: tap one to start there),
+  **Music**, **Park editor**, **Trick list**, **Skater**, **Settings** (graphics, camera, **Sound**: a volume each
+  for all sound, the skateboard, the city and the music, controls, **Show FPS**: a
   frame-rate readout under the speed for testing, white / gold / red for smooth / dropping / slow, and
-  **Language**), **How to play**, Quit. The camera circles the skater behind it.
+  **Language**), **How to play**, Quit. The camera circles the skater behind it. Every page but the main one has a gold **BACK**
+  button at the bottom left.
+- **Music** (Menu → Music): **My music** plays your own songs (MP3, OGG, WAV) from a folder with songs in it under
+  the phone's Music or Download folder (a computer's Music or Downloads), or all of them, in order or shuffled, with
+  play / pause, next, previous and its own volume; the song's name shows under the score when it starts, and it's
+  heard in recordings. **Spotify** or **YouTube Music**: the menu opens the app (the web player on a computer) to
+  pick a playlist, and it keeps playing alongside the game; play / pause, next and previous send the media keys.
 - **Languages**: English, Hebrew and Russian (Settings → Language; until you pick one, the game follows the
   phone's language). Everything you read is translated: the menu, the help, the trick list, the Skater screen,
   the park editor, challenges, goals and bails. Trick, grind and grab names, spots and people's names stay in
@@ -193,7 +200,7 @@ so rename it if you like (see `ProjectSetup.cs`).
   pushing again.
 - **Ambient sound**: under the skate sounds, each map has the sound of its place: city traffic in Flick City and
   World Spots, a busy pedestrian street on MACBA and World Streets, waves and a beach crowd in World Parks (long loops
-  cut from CC0 recordings; crossfades when you change map; Settings → Sound mutes it).
+  cut from CC0 recordings; crossfades when you change map; Settings → Sound → City sets how loud it is).
 - **Video recording**: **REC** (top right) records the game, with its sound, on
   the phone. Android asks each time whether the game may record the screen;
   press REC again (it shows the time) to stop, and the video goes into the
@@ -214,7 +221,7 @@ so rename it if you like (see `ProjectSetup.cs`).
   can land a little wide (a kickflip up-right or right) or clip the edge on the
   way across, curved swings stay swings, a pull-back that drifts a little isn't
   a shove-it, and lifting your thumb off at the end of a flick still counts.
-- **Switch**: the **Switch** button turns you round to ride with the other foot
+- **Switch**: the round **Switch** button (a board inside two turning arrows) turns you round to ride with the other foot
   forward (tricks become Switch Kickflip and so on). Rolling fakie, it turns you
   to face the way you're going.
 - **Late tricks**: once the board is caught, flick again in the air for a late

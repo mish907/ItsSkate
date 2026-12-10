@@ -70,7 +70,7 @@ namespace FlickCity
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Time.fixedDeltaTime = 1f / 60f;
             highGraphics = PlayerPrefs.GetInt("gfx", 1) == 1;
-            AudioListener.volume = PlayerPrefs.GetInt("sound", 1) == 1 ? 1f : 0f;
+            Volumes.Apply();
 
             SetupLighting();
             map = Mathf.Clamp(PlayerPrefs.GetInt("map", 0), 0, MapNames.Length - 1);
@@ -120,6 +120,9 @@ namespace FlickCity
             miniMap.Init(skater);
             hud.Map = miniMap;
             miniMap.Capture(city);
+            // your own songs, or Spotify / YouTube Music alongside (main menu → Music)
+            music = gameObject.AddComponent<MusicPlayer>();
+            music.Init(hud);
             RespawnAtSpot();
             OpenGameMenu();
         }
@@ -243,8 +246,9 @@ namespace FlickCity
         public int SpotIndex => spot;
         public bool HighGraphics => highGraphics;
         public bool LowCamera => skateCam.lowMode;
-        public bool SoundOn => AudioListener.volume > 0.5f;
         Ambience ambience;
+        MusicPlayer music;
+        public MusicPlayer Music => music;
         public City CurrentCity => city;
         public Challenges Challenges => challenges;
         public Tutorial Tutorial => tutorial;
@@ -357,13 +361,6 @@ namespace FlickCity
         }
 
         public void ToggleCamera() => skateCam.lowMode = !skateCam.lowMode;
-
-        public void ToggleSound()
-        {
-            AudioListener.volume = SoundOn ? 0f : 1f;
-            PlayerPrefs.SetInt("sound", SoundOn ? 1 : 0);
-            PlayerPrefs.Save();
-        }
 
         public void Quit()
         {
