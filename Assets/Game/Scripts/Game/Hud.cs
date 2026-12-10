@@ -12,7 +12,7 @@ namespace FlickCity
     /// </summary>
     public class Hud : MonoBehaviour
     {
-        public enum Button { None, Reset, Camera, Spot, Help, Graphics, Customize, Menu, Switch, MarkSet, MarkGo, LessonA, LessonB, Record }
+        public enum Button { None, Reset, Camera, Spot, Help, Graphics, Customize, Menu, Switch, MarkSet, MarkGo, LessonA, LessonB, Record, Replay }
 
         public bool HelpVisible { get; set; }
         /// <summary>The customise screen is up: it draws itself and the HUD stays out of the way.</summary>
@@ -23,7 +23,7 @@ namespace FlickCity
         Skater skater;
         ScoreKeeper score;
         SkateControls controls;
-        readonly Rect[] rects = new Rect[14];
+        readonly Rect[] rects = new Rect[15];
         /// <summary>A session marker is down (Game): the BACK button shows.</summary>
         public bool HasMarker { get; set; }
         /// <summary>The video recorder (the REC button) and the mini map (under the buttons), from Game.</summary>
@@ -119,6 +119,8 @@ namespace FlickCity
             // REC: record a video (wider while recording, for the time)
             bool recording = Recorder != null && Recorder.Current != VideoRecorder.State.Idle;
             Place(Button.Record, ref x, y, u * (recording ? 3.4f : 2.1f), h, gap);
+            // REPLAY: the last half minute again
+            Place(Button.Replay, ref x, y, u * 2.9f, h, gap);
             // the session marker: drop one where you are, and go back to it (only once there is one)
             if (Lessons) rects[(int)Button.MarkSet] = rects[(int)Button.MarkGo] = Rect.zero;
             else
@@ -247,6 +249,7 @@ namespace FlickCity
             DrawButton(Button.Reset, Loc.T("RESET"));
             DrawButton(Button.Menu, Loc.T("MENU"));
             DrawRecord();
+            DrawButton(Button.Replay, Loc.T("REPLAY"));
             if (!Lessons)
             {
                 DrawButton(Button.MarkSet, Loc.T("MARK"));
@@ -267,7 +270,7 @@ namespace FlickCity
             if (!HelpVisible && controls != null && !controls.TouchMode)
             {
                 Shadow(new Rect(safe.x, safe.yMax - u * 0.95f, safe.width, u * 0.8f),
-                    Loc.T("W push · A/D steer · S brake (fast = powerslide; in the air W/S = flips) · hold left mouse and flick = tricks · arrows = trick stick · 1 mark / 2 back · Esc = menu · H = help"),
+                    Loc.T("W push · A/D steer · S brake (fast = powerslide; in the air W/S = flips) · hold left mouse and flick = tricks · arrows = trick stick · 1 mark / 2 back / 3 replay · Esc = menu · H = help"),
                     smallCentered, new Color(1f, 1f, 1f, 0.5f));
             }
 
@@ -558,7 +561,8 @@ namespace FlickCity
                 "",
                 "Land tricks in a row for a combo. Roll away to bank it. Bail and it's gone. MARK drops a spot to come BACK to.",
                 "",
-                "<b>REC</b> (top right): record a video with sound to the phone's gallery (Movies / Flick City). Press it again to stop. The round map under it shows where you are (Settings → Mini map).");
+                "<b>REC</b> (top right): record a video with sound to the phone's gallery (Movies / Flick City). Press it again to stop. The round map under it shows where you are (Settings → Mini map).",
+                "<b>REPLAY</b>: watch the last 30 seconds again from any camera, slow it down, and save a clip as a video.");
             DrawColumns(cols, x0, top, colW, gap, hgt);
 
             Ui.Text(new Rect(safe.x, safe.yMax - u * 1.1f, safe.width, u), Loc.T("TAP OR PRESS ANY KEY TO SKATE"), button, Color.white);
@@ -680,7 +684,8 @@ namespace FlickCity
                     : "<b>Body flips</b>: with big air, hold the left side down (Backflip) or up (Frontflip). Hold it for a double.",
                 "<b>Trick Mode</b>: time slows while your thumb is on the board (Settings).",
                 "Catch the board and land straight, or you bail. MARK drops a spot to come BACK to.",
-                "<b>REC</b> (top right): record a video with sound to the phone's gallery (Movies / Flick City). Press it again to stop. The round map under it shows where you are (Settings → Mini map).");
+                "<b>REC</b> (top right): record a video with sound to the phone's gallery (Movies / Flick City). Press it again to stop. The round map under it shows where you are (Settings → Mini map).",
+                "<b>REPLAY</b>: watch the last 30 seconds again from any camera, slow it down, and save a clip as a video.");
             return cols;
         }
     }

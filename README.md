@@ -206,6 +206,19 @@ so rename it if you like (see `ProjectSetup.cs`).
   press REC again (it shows the time) to stop, and the video goes into the
   gallery under **Movies / Flick City**. Leaving the game stops it, so only the
   game is recorded. On a PC it only says it's a phone feature.
+- **Replay**: **REPLAY** (top right, next to REC; key 3; or Menu → Replay) shows
+  the last 30 seconds again, with the game paused behind it. Drag the time bar
+  to move through it (white ticks are pops, red ones bails), play and pause, step
+  a frame at a time (hold to creep), and play it at 1×, ½×, ¼× or 2×. Four
+  cameras: **Game cam** (what you saw), **Filmer** (a low fisheye riding
+  alongside), **Orbit** (drag to turn round the skater, pinch to zoom) and
+  **Tripod** (stays put and turns to follow; drag to move it, pinch to zoom the
+  lens). The board's sounds play along, slowed in slow motion. **Set start** /
+  **Set end** (or drag the white handles) trim the clip, and **Save video** plays
+  it through with nothing on screen while the video recorder saves it to the
+  gallery, so a trick can be saved after it's landed. Tap the picture to hide the
+  controls. Rivals and the coach are in it too, also after they've gone; a menu
+  in between is a cut, and a new map, look or park edit starts it afresh.
 - **Mini map**: a round map under the top right buttons, turned so where the
   camera looks is up: you're the gold arrow in the middle, the map's spots are
   gold dots, N marks north. It's a picture of the whole map from above, taken
@@ -455,7 +468,7 @@ board is narrow.
 | Quick flick out and back in the air | Late trick (see below) |
 | Hold the stick another way while grinding | Change grind (see below) |
 | **Switch** button (right edge, just above the trick stick) | Ride with the other foot forward; gold while you are |
-| Top-right buttons | **Menu** (challenges, maps, spots, skater, settings, help), **Reset**, **Cam** (low or high camera), **REC** (record a video; again to stop and save). In a challenge, Reset puts you back at the start if you haven't done anything yet |
+| Top-right buttons | **Menu** (challenges, maps, spots, skater, settings, help), **Reset**, **Cam** (low or high camera), **REC** (record a video; again to stop and save), **Replay** (the last 30 seconds again). In a challenge, Reset puts you back at the start if you haven't done anything yet |
 | In the menu | Tap what you want. Settings: tap to switch. |
 | In the Skater screen | Tap the arrows (or the value) to change something, drag the right side to turn the skater, **Random**, **Done** |
 
@@ -476,12 +489,15 @@ board is narrow.
 | `E` `Q` `Shift` `F` | Indy, melon, tail grab, nose grab |
 | `Esc` | Menu (in it: arrows choose, `Enter` selects, left/right change a setting, `Esc` back) |
 | `R` `T` `C` `F2` `H` | Reset, next spot, camera, graphics, help |
+| `1` / `2` / `3` | Mark a spot / back to it / replay (in it: `Space` play, `←` `→` a frame, `↑` `↓` speed, `I` / `O` start / end, `C` camera, `H` hide, `Esc` back) |
 | `Tab` | Skater screen (in it: arrows choose and change, `Q`/`E` tabs, `R` random, `A`/`D` turn, `Esc` done) |
 
 A game controller works too: left stick steers, right stick is the trick
 stick, A pushes, B brakes, X rides switch, triggers grab, Y switches camera, Start opens the
 menu (d-pad chooses, A selects, B back), LB opens the Skater screen (d-pad
-chooses and changes, bumpers switch tabs, B is done).
+chooses and changes, bumpers switch tabs, B is done). In the replay: A plays,
+B goes back, the d-pad steps and changes speed, the bumpers change camera, the
+left stick moves through it, the right stick turns the camera, the triggers zoom.
 
 ### Park editor
 
@@ -579,7 +595,9 @@ Assets/Game/Scripts/Game     Game.cs (starts everything, maps, lighting, graphic
                              RivalBrain.cs (the computer rival), GoalTracker.cs (spot goals),
                              PostFX.cs (the URP post-processing volume), CustomizeMenu.cs (Skater screen),
                              ParkEditor.cs (the park editor: camera, input, buttons, undo, saving),
-                             GameMenu.cs (title and pause menu), Ui.cs (the HUD's and menu's text and boxes)
+                             GameMenu.cs (title and pause menu), Ui.cs (the HUD's and menu's text and boxes),
+                             VideoRecorder.cs (REC), ReplayRecorder.cs (the last 30 seconds: poses, camera, sound),
+                             ReplayEditor.cs (the replay screen: playing, cameras, trimming, saving)
 Assets/Game/Scripts/Skater   Skater.cs (physics and tricks), SkaterRig.cs (posing body and board),
                              SkaterLook.cs (the player's choices and the wardrobe lists),
                              BodyBuilder.cs (the skinned body, face, hair, hats, clothes, shoes),

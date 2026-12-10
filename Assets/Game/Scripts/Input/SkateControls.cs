@@ -21,6 +21,7 @@ namespace FlickCity
         public int ManualKey;          // 0 none, 1 manual, 2 nose manual
         public bool Switch;            // turn round to ride switch (or back)
         public bool Record;            // REC: start or stop recording a video
+        public bool Replay;            // REPLAY: watch the last half minute again
         public bool MarkSet, MarkGo;   // session marker: drop it here / go back to it
         public bool Reset, CameraToggle, NextSpot, Help, GraphicsToggle, Customize, Menu, AnyPress;
         public bool LessonA, LessonB;  // Learn to skate's buttons (TRY IT, or WATCH AGAIN; SKIP)
@@ -52,6 +53,7 @@ namespace FlickCity
         public CustomizeMenu menu;   // while it's open, it reads the input itself
         public GameMenu gameMenu;    // the same
         public ParkEditor parkEditor;   // the same
+        public ReplayEditor replay;     // the same
         public bool TouchMode { get; private set; }
 
         int leftId = -1, rightId = -1;
@@ -237,7 +239,8 @@ namespace FlickCity
         {
             if (External) return;
             var f = new ControlFrame { DirectTrick = -1 };
-            if ((menu != null && menu.Visible) || (gameMenu != null && gameMenu.Visible) || (parkEditor != null && parkEditor.Visible))
+            if ((menu != null && menu.Visible) || (gameMenu != null && gameMenu.Visible) || (parkEditor != null && parkEditor.Visible) ||
+                (replay != null && replay.Visible))
             {
                 RawInput.GetTouches(touches);
                 if (touches.Count > 0) TouchMode = true;
@@ -267,7 +270,7 @@ namespace FlickCity
                 f = new ControlFrame
                 {
                     DirectTrick = -1, Reset = f.Reset, CameraToggle = f.CameraToggle, Help = f.Help, GraphicsToggle = f.GraphicsToggle,
-                    Customize = f.Customize, Menu = f.Menu, AnyPress = f.AnyPress, Record = f.Record,
+                    Customize = f.Customize, Menu = f.Menu, AnyPress = f.AnyPress, Record = f.Record, Replay = f.Replay,
                 };
             }
             Current = f;
@@ -314,6 +317,7 @@ namespace FlickCity
                 case Hud.Button.LessonA: f.LessonA = true; break;
                 case Hud.Button.LessonB: f.LessonB = true; break;
                 case Hud.Button.Record: f.Record = true; break;
+                case Hud.Button.Replay: f.Replay = true; break;
             }
         }
 
@@ -533,6 +537,7 @@ namespace FlickCity
             if (RawInput.Pressed(Key2.LeftAlt)) f.Switch = true;
             if (RawInput.Pressed(Key2.Digit1)) f.MarkSet = true;
             if (RawInput.Pressed(Key2.Digit2)) f.MarkGo = true;
+            if (RawInput.Pressed(Key2.Digit3)) f.Replay = true;
 
             if (RawInput.Pressed(Key2.R)) f.Reset = true;
             if (RawInput.Pressed(Key2.C)) f.CameraToggle = true;

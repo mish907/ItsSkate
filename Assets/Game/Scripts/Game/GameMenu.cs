@@ -161,6 +161,7 @@ namespace FlickCity
             {
                 case Page.Main:
                     Add(Loc.T(game.Started ? "RESUME" : "SKATE"), null, d => { if (d == 0) game.Resume(); });
+                    if (game.Started && game.CanReplay) Add(Loc.T("REPLAY"), null, d => { if (d == 0) game.OpenReplay(); });
                     Add(Loc.T("LEARN TO SKATE"), game.Tutorial.Active ? Loc.T("PLAYING")
                         : Tutorial.DoneCount == Tutorial.Count ? Loc.T("DONE") : Tutorial.DoneCount + " / " + Tutorial.Count,
                         d => { if (d == 0) Go(Page.Lessons); });

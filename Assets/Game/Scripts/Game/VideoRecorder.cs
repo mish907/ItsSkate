@@ -36,12 +36,25 @@ namespace FlickCity
 
         public void Init(Hud h) => hud = h;
 
+        /// <summary>
+        /// What it tells the player ("Video saved"), for a screen that hides the HUD (the replay): while anything listens,
+        /// it says it there instead of on the HUD.
+        /// </summary>
+        public event System.Action<string, string, Color> Spoke;
+
+        void Say(string big, string small, Color color)
+        {
+            // the replay shows them itself while it's up (the HUD is hidden then, and would show them late)
+            if (Spoke != null) Spoke(big, small, color);
+            else hud.Flash(big, small, color);
+        }
+
         /// <summary>The REC button: start recording, or stop and save.</summary>
         public void Toggle()
         {
             if (!Supported)
             {
-                hud.Flash(Loc.T("Recording works on the phone"), "", Color.white);
+                Say(Loc.T("Recording works on the phone"), "", Color.white);
                 return;
             }
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -68,7 +81,7 @@ namespace FlickCity
             {
                 Debug.LogWarning("[Flick City] Recording: " + e.Message);
                 Current = State.Idle;
-                hud.Flash(Loc.T("Couldn't record"), "", Ui.BailRed);
+                Say(Loc.T("Couldn't record"), "", Ui.BailRed);
             }
 #endif
         }
@@ -124,13 +137,13 @@ namespace FlickCity
         void Report(string message)
         {
             if (string.IsNullOrEmpty(message)) return;
-            if (message.StartsWith("saved:")) hud.Flash(Loc.T("Video saved"), Loc.T("in Movies / Flick City"), Ui.Accent);
-            else if (message == "denied") hud.Flash(Loc.T("Not recording"), "", Color.white);
-            else if (message == "short") hud.Flash(Loc.T("Too short to save"), "", Color.white);
+            if (message.StartsWith("saved:")) Say(Loc.T("Video saved"), Loc.T("in Movies / Flick City"), Ui.Accent);
+            else if (message == "denied") Say(Loc.T("Not recording"), "", Color.white);
+            else if (message == "short") Say(Loc.T("Too short to save"), "", Color.white);
             else
             {
                 Debug.LogWarning("[Flick City] Recording failed: " + message);
-                hud.Flash(Loc.T("Couldn't record"), "", Ui.BailRed);
+                Say(Loc.T("Couldn't record"), "", Ui.BailRed);
             }
             if (tap != null) tap.Capturing = false;
         }

@@ -94,6 +94,16 @@ namespace FlickCity
         public bool Goofy { get; private set; }
         /// <summary>Which way the rider's chest faces (world, flat).</summary>
         public Vector3 Facing => transform.right * (Goofy ? -1f : 1f);
+        /// <summary>
+        /// Goes up by one every time the skater and board are rebuilt (a new look), and the frame that happened in:
+        /// the replay keeps a copy of the rig, so it starts a new one (once the old parts are gone, the frame after).
+        /// </summary>
+        public int Version { get; private set; }
+        public int BuiltFrame { get; private set; }
+        /// <summary>The board's wheels (they spin round their axles, rig-local X).</summary>
+        public IReadOnlyList<Transform> Wheels => board != null ? board.Wheels : null;
+        /// <summary>How far the wheels have turned in all, degrees, not wrapped round (the replay spins them from it).</summary>
+        public double WheelTurn { get; private set; }
 
         SkaterLook look;
         BodyDims dims;
@@ -427,6 +437,8 @@ namespace FlickCity
                 Destroy(ch);
             }
             board = BoardBuilder.Build(BoardPivot, look);
+            Version++;
+            BuiltFrame = Time.frameCount;
 
             hairSnap = true;
             Animate(0f, last);
@@ -1143,7 +1155,9 @@ namespace FlickCity
         {
             if (board == null) return;
             float r = Wardrobe.WheelRadius[look.WheelSize];
-            wheelAngle = Mathf.Repeat(wheelAngle + wheelSpeed / r * Mathf.Rad2Deg * dt, 360f);
+            float turn = wheelSpeed / r * Mathf.Rad2Deg * dt;
+            WheelTurn += turn;
+            wheelAngle = Mathf.Repeat(wheelAngle + turn, 360f);
             Quaternion spin = Quaternion.Euler(wheelAngle, 0f, 0f);
             foreach (Transform w in board.Wheels) w.localRotation = spin;
             board.TruckF.localRotation = Quaternion.Euler(0f, physicalLean * 9f, 0f);

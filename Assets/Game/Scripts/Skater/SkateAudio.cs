@@ -23,6 +23,24 @@ namespace FlickCity
         Takes pops, lands, clanks, bails, pushes, flicks;
         bool grinding, sliding;
 
+        /// <summary>A one-shot sound, for the replay: what it was and its one number (a landing's impact; slide or not).</summary>
+        public enum Shot : byte { Pop, Push, Land, Bail, Flick, Clank, GrindLand }
+
+        /// <summary>What the loops were last told (the wheels, a grind, a powerslide), for the replay to play again.</summary>
+        public struct State
+        {
+            public bool Grounded, Grinding, Sliding;
+            public byte Loop;   // which grind loop: 0 metal, 1 concrete, 2 a board slide
+            public float Speed, GrindSpeed;
+        }
+
+        /// <summary>Every one-shot as it plays (the replay records them).</summary>
+        public event System.Action<Shot, float> Played;
+        public State Now { get; private set; }
+        /// <summary>Pitches everything up or down (the replay's slow motion).</summary>
+        public float Pitch = 1f;
+        public bool Is3D { get; private set; }
+
         /// <summary>A sound with several takes; never the same take twice in a row.</summary>
         class Takes
         {
@@ -91,6 +109,7 @@ namespace FlickCity
         /// <summary>Sounds from where the skater is (a second skater), fading with distance.</summary>
         public void Make3D()
         {
+            Is3D = true;
             foreach (AudioSource s in GetComponents<AudioSource>())
             {
                 s.spatialBlend = 1f;
@@ -117,6 +136,11 @@ namespace FlickCity
 
         public void Tick(float dt, bool grounded, float speed, bool isGrinding, float grindSpeed)
         {
+            Now = new State
+            {
+                Grounded = grounded, Grinding = isGrinding, Sliding = sliding, Speed = speed, GrindSpeed = grindSpeed,
+                Loop = (byte)Mathf.Max(0, System.Array.IndexOf(grindLoops, grind)),
+            };
             // Wheels: the smooth slow layer fades into the fast street layer (equal power, so the sum stays even),
             // and both rise a little in pitch with speed. In the air the wheels go quiet at once.
             float s = Mathf.Abs(speed);
@@ -139,17 +163,76 @@ namespace FlickCity
             float pv = sliding && grounded ? (0.25f + Mathf.Clamp01(s / 6f) * 0.5f) * k : 0f;
             powerslide.volume = Mathf.MoveTowards(powerslide.volume, pv, dt * 10f);
             powerslide.pitch = Mathf.Lerp(0.9f, 1.12f, Mathf.Clamp01(s / 10f));
+            if (Pitch != 1f)
+            {
+                rollSlow.pitch *= Pitch;
+                rollFast.pitch *= Pitch;
+                powerslide.pitch *= Pitch;
+                foreach (AudioSource g in grindLoops) g.pitch *= Pitch;
+            }
         }
 
-        public void Pop() => Play(pops, 0.85f, Random.Range(0.95f, 1.05f));
-        public void Push() => Play(pushes, 0.35f, Random.Range(0.92f, 1.08f));
+        /// <summary>The replay: the loops as they were at a moment of the recording (dt is the real time, for the fades).</summary>
+        public void Replay(State st, float dt)
+        {
+            sliding = st.Sliding;
+            grinding = st.Grinding;
+            grind = grindLoops[Mathf.Clamp(st.Loop, 0, grindLoops.Length - 1)];
+            Tick(dt, st.Grounded, st.Speed, st.Grinding, st.GrindSpeed);
+        }
+
+        /// <summary>The replay: a one-shot as it was recorded.</summary>
+        public void Replay(Shot shot, float value)
+        {
+            switch (shot)
+            {
+                case Shot.Pop: Pop(); break;
+                case Shot.Push: Push(); break;
+                case Shot.Land: Land(value); break;
+                case Shot.Bail: Bail(); break;
+                case Shot.Flick: Flick(); break;
+                case Shot.Clank: Clank(value > 0f); break;
+                case Shot.GrindLand: GrindLand(value > 0f); break;
+            }
+        }
+
+        /// <summary>Silences every sound of this skater (while a replay plays its own), or lets them be heard again.</summary>
+        public void Mute(bool on)
+        {
+            foreach (AudioSource s in GetComponents<AudioSource>()) s.mute = on;
+        }
+
+        public void Pop()
+        {
+            Played?.Invoke(Shot.Pop, 0f);
+            Play(pops, 0.85f, Random.Range(0.95f, 1.05f));
+        }
+
+        public void Push()
+        {
+            Played?.Invoke(Shot.Push, 0f);
+            Play(pushes, 0.35f, Random.Range(0.92f, 1.08f));
+        }
 
         // harder landings are louder and a touch deeper
-        public void Land(float impact) =>
+        public void Land(float impact)
+        {
+            Played?.Invoke(Shot.Land, impact);
             Play(lands, Mathf.Clamp01(0.4f + impact / 7f), Random.Range(0.96f, 1.04f) * Mathf.Lerp(1.04f, 0.93f, Mathf.Clamp01(impact / 8f)));
+        }
 
-        public void Bail() => Play(bails, 1f, Random.Range(0.96f, 1.04f));
-        public void Flick() => Play(flicks, 0.28f, Random.Range(0.95f, 1.12f));
+        public void Bail()
+        {
+            Played?.Invoke(Shot.Bail, 0f);
+            Play(bails, 1f, Random.Range(0.96f, 1.04f));
+        }
+
+        public void Flick()
+        {
+            Played?.Invoke(Shot.Flick, 0f);
+            Play(flicks, 0.28f, Random.Range(0.95f, 1.12f));
+        }
+
         public void Powerslide(bool on) => sliding = on;
 
         /// <param name="kind">The GrindRail kind: "Rail" is metal, ledges and curbs are concrete.</param>
@@ -160,11 +243,23 @@ namespace FlickCity
             if (!grinding)
             {
                 // the trucks (or the deck) hitting the rail
-                if (metal && clanks != null) Play(clanks, slide ? 0.45f : 0.7f, Random.Range(0.94f, 1.06f) * (slide ? 0.85f : 1f));
-                else Play(lands, 0.45f, slide ? 1.05f : 1.15f);
+                if (metal && clanks != null) Clank(slide);
+                else GrindLand(slide);
             }
             grinding = true;
             grind = next;
+        }
+
+        void Clank(bool slide)
+        {
+            Played?.Invoke(Shot.Clank, slide ? 1f : 0f);
+            Play(clanks, slide ? 0.45f : 0.7f, Random.Range(0.94f, 1.06f) * (slide ? 0.85f : 1f));
+        }
+
+        void GrindLand(bool slide)
+        {
+            Played?.Invoke(Shot.GrindLand, slide ? 1f : 0f);
+            Play(lands, 0.45f, slide ? 1.05f : 1.15f);
         }
 
         public void GrindStop()
@@ -179,7 +274,7 @@ namespace FlickCity
             if (c == null || shots[0] == null) return;
             AudioSource s = shots[nextShot];
             nextShot = (nextShot + 1) % shots.Length;
-            s.pitch = pitch;
+            s.pitch = pitch * Pitch;
             s.PlayOneShot(c, volume * Volumes.Get(SoundKind.Board));
         }
 

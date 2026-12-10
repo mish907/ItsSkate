@@ -259,6 +259,22 @@ Menu → Learn to skate. Not in 0.18.
 - [ ] The rival in a challenge sounds the same, quieter with distance
 - [ ] Note any sound that's too loud, too quiet, or cuts off
 
+## 17. Replay (version 0.28 and later)
+
+- [ ] Skate for a while, land a trick, press REPLAY (top right, next to REC): the last seconds play again, the game is paused behind it
+- [ ] The board's sounds play along in step (pops, landings, rolling); at ½× and ¼× they're lower and slower
+- [ ] Drag along the time bar: the skater moves with your finger; the white ticks are pops, the red ones bails
+- [ ] The frame buttons step one frame; holding one creeps along slowly
+- [ ] Each camera: GAME CAM looks like what you saw, FILMER rides low beside you with the fisheye, ORBIT turns when you drag and zooms when you pinch, TRIPOD stays put, turns to follow, moves when you drag and zooms when you pinch
+- [ ] A bail in the replay: the ragdoll falls as it did
+- [ ] Tap the picture: the controls hide; tap again: they're back
+- [ ] SET START and SET END (or drag the white handles) trim the clip; playing loops round it
+- [ ] SAVE VIDEO: Android asks to record, then the clip plays with nothing on screen and stops by itself; "Video saved", and the video in Movies / Flick City is just the clip, with sound
+- [ ] SAVE VIDEO while REC is already on says to stop REC first
+- [ ] BACK goes back to skating (or to the menu if you came from Menu → Replay), and riding on works
+- [ ] After a S.K.A.T.E. game against the computer, the rival is still in the replay and looks right
+- [ ] The game doesn't slow down while skating for a long time (Show FPS) and doesn't get slower to open the replay
+
 ## Already known (no need to report)
 
 - The help screen doesn't mention the park editor yet.

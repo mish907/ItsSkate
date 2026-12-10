@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace FlickCity
@@ -147,6 +148,21 @@ namespace FlickCity
 
         public SkaterRig Rig => rig;
         public bool Goofy => rig != null && rig.Goofy;
+        public SkateAudio Sfx => sfx;
+        /// <summary>The ragdoll of a bail in progress, or null.</summary>
+        public Ragdoll CurrentRagdoll => ragdoll;
+        /// <summary>Goes up by one every time the skater is put somewhere new (the replay doesn't blend across that).</summary>
+        public int Respawns { get; private set; }
+
+        /// <summary>Every skater there is (you, a rival, a coach): the replay records them all.</summary>
+        public static IReadOnlyList<Skater> All => all;
+        static readonly List<Skater> all = new List<Skater>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetAll() => all.Clear();
+
+        void Awake() => all.Add(this);
+        void OnDestroy() => all.Remove(this);
 
         /// <summary>0 skating; while customising, 1 standing beside the board, 2 standing on it (to show the stance).</summary>
         public int Showroom { get; private set; }
@@ -324,6 +340,7 @@ namespace FlickCity
                 Destroy(ragdoll.gameObject);
                 ragdoll = null;
             }
+            Respawns++;
             rig.gameObject.SetActive(true);
             switchStance = false;
             rig.SetSwitch(false, false);

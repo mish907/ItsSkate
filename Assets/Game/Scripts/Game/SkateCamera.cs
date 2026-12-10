@@ -30,6 +30,9 @@ namespace FlickCity
         /// <summary>The park editor is up and moves the camera itself.</summary>
         public bool editing;
 
+        /// <summary>A replay is showing and moves the camera itself; it says whether its lens is the fisheye.</summary>
+        public bool replaying, replayFisheye;
+
         [Header("Customising")]
         public bool showroom;
         public int showFocus;          // a SkaterRig.FocusPoint
@@ -62,7 +65,7 @@ namespace FlickCity
 
         void LateUpdate()
         {
-            if (target == null) return;
+            if (target == null || replaying) return;
             if (editing)
             {
                 snapped = false;

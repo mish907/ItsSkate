@@ -41,7 +41,10 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.27 is built**: `Builds/Skate v0.27.apk` (65.9 MB, built 2026-12-10 in 10 minutes; music, sound volumes, the new map page, BACK and
+- **The APK of version 0.28 is built**: `Builds/Skate v0.28.apk` (66.0 MB, built 2026-12-10 in 9.4 minutes; the replay; tag `v0.28`,
+  and on the GitHub release v0.28). The first try crashed when the GPU reset mid-build (D3D12 "device removed", with
+  the PC build of the game running); it built with `-nographics` added to the command below.
+  `Builds/Skate v0.27.apk` (65.9 MB, built 2026-12-10 in 10 minutes; music, sound volumes, the new map page, BACK and
   Switch buttons; tag `v0.27`, and on the GitHub release v0.27). `Builds/Skate v0.26.apk` (65.2 MB, built 2026-12-09 in 3.5 minutes; World
   Streets' second row and the map fixes; tag `v0.26`, and on the GitHub release v0.26). `Builds/Skate v0.25.apk` (65.1 MB;
   World Streets and ambient sound; tag `v0.25`, release v0.25). Versions 0.22 to 0.24 are on their GitHub releases (see their sections).
@@ -101,6 +104,64 @@ after 0.8, at the user's request.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
+
+## Version 0.28: the replay (2026-12-10)
+
+The user picked the replay editor from a list of ideas: keep the last half minute, then scrub it, slow it down, film
+it from other cameras, trim it and save it as a video, so a trick can be saved after it's landed.
+
+- **Recording** (`ReplayRecorder.cs`, on the Game object, `DefaultExecutionOrder(10000)` so it samples after
+  everything has moved and the camera has followed). Every 1/60 s of game time: the camera (position, rotation, FOV,
+  low / fisheye, a cut flag), what it followed (`FocusPoint`, flat travel direction), and for every `Skater.All`
+  (you, a challenge rival, the coach) its rig's root in the world plus each part against its parent. A part takes
+  memory only once it has moved from where it was when recording started (about 53 of the rig's 152 transforms do:
+  ~2.8 MB for 30 s). The wheels' angle is stored as a number (`SkaterRig.WheelTurn`, unwrapped) because they spin too
+  fast to blend between samples. The built body swaps its mesh for the other stance, so each skinned mesh's mesh is
+  stored per sample too. A bail's ragdoll gets its own track from the frame it appears. Sound: `SkateAudio.Now` (the
+  loops' state) each sample and the one-shots as they play (`SkateAudio.Played`).
+- **Its own clock** stops while a menu, the attract camera, the Skater screen, the park editor or the replay is up
+  (`Paused`, `cam.attract / showroom / editing / replaying`), so there are no gaps, only a cut. 30 s and at most 1900
+  samples are kept. A new map, a park edit or a new look of the player clears it (old copies would ride through moved
+  pieces or show destroyed meshes); another skater's new look drops only its old copy.
+- **Copies to show**: when a skater's (or ragdoll's) recording starts it's `Instantiate`d into an inactive holder and
+  stripped to meshes and bones (joints, scripts, animators, colliders, bodies and audio sources destroyed before
+  anything wakes up), with **its own copies of the materials**: a person's materials are made for them and destroyed
+  with them (`HumanBody.Destroy`), and a rival's replay outlives the rival (it showed magenta before this).
+  `Show(true)` hides every live skater's renderers and mutes their sound; the copies are posed by `Pose(t)`, blending
+  the samples either side of t (a cut or a 5 m jump doesn't blend). Sound plays through a `SkateAudio` per skater
+  (`Replay(State)`, `Replay(Shot)`), its pitch lowered for slow motion (`Pitch`).
+- **The screen** (`ReplayEditor.cs`): opens with `Time.timeScale = 0`, playing the last 8 s. Time bar with the
+  clip's handles and pop (white) / bail (red) ticks, BACK, to start, frame back / forward (held: ¼ speed), play,
+  speed (1×, ½×, ¼×, 2×), SET START, SET END, SAVE VIDEO; camera tabs GAME CAM (the recorded view, with its
+  fisheye), FILMER (low fisheye riding behind-right; smooths its offset from the skater, not its world position,
+  which lagged metres behind at speed), ORBIT and TRIPOD (drag, pinch / scroll / triggers). Its smoothing runs on
+  replay time, so slow motion is slow for the camera too; a jump in time or a cut snaps it. Input is read directly
+  like the menu (touch, mouse, keys, controller); `SkateControls` is blocked while it's up. `SkateCamera.replaying`
+  makes the game camera and `PostFX` stand aside.
+- **Saving**: SAVE VIDEO asks `VideoRecorder` to start (Android's screen-capture prompt), waits for Recording,
+  holds the first frame 0.4 s, plays start → end at the chosen speed and camera with nothing on screen, stops, and
+  waits for the save. A tap stops it early. If REC is already running it says so. `VideoRecorder.Spoke` sends its
+  messages ("Video saved") to the replay instead of the HUD while the replay listens.
+- **Opening it**: REPLAY on the HUD (left of REC), key 3, Menu → Replay (only once you've skated). Under a second
+  recorded: "Nothing to replay yet". BACK returns to where it was opened from.
+
+### Verification that was done
+
+- Compiles with no warnings; language test passes (all new texts in Russian and Hebrew).
+- A Windows build with a temporary harness (since deleted) that skated, ollied, kickflipped, rode switch,
+  heelflipped and bailed, took pictures of the live game, then opened the replay at the same moments: the replay
+  frames (skater, flipping board, ragdoll, camera) match the live ones. Also checked: every camera, orbit and filmer
+  during the bail, ¼ speed (0.21 s of replay in 0.8 s), trimming and looping round the clip, SAVE VIDEO on a PC
+  (says it's a phone feature, once), hiding the controls, closing back to the game and riding on, Menu → Replay and
+  back to the menu, a S.K.A.T.E. game against the computer (both skaters in the replay, and the rival still there,
+  with its own materials, after the challenge ended and it was destroyed). A sample takes about 0.01 ms on the PC.
+  English, Russian with the code-built body (its frames match too, riding switch included), and Hebrew at 20:9.
+
+### Not verified yet
+
+- On a phone: SAVE VIDEO end to end (the capture prompt, the clip's length, the sound in it, the "Video saved"
+  message after), touch on the time bar and handles, pinch zoom, how it runs on a phone (the copies are a second
+  skinned skater), and memory over a long session.
 
 ## Version 0.27: music, sound volumes, a tidier menu (2026-12-10)
 

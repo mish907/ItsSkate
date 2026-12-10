@@ -31,7 +31,9 @@ namespace FlickCity
         ParkEditor parkEditor;
         VideoRecorder recorder;
         MiniMap miniMap;
-        bool skaterFromMenu, helpFromMenu;
+        ReplayRecorder replayRec;
+        ReplayEditor replay;
+        bool skaterFromMenu, helpFromMenu, replayFromMenu;
         ReflectionProbe reflections;
         SkaterLook look;
         Light sun;
@@ -120,6 +122,13 @@ namespace FlickCity
             miniMap.Init(skater);
             hud.Map = miniMap;
             miniMap.Capture(city);
+            // the last half minute, kept for REPLAY
+            replayRec = gameObject.AddComponent<ReplayRecorder>();
+            replayRec.Init(skateCam, skater);
+            replay = gameObject.AddComponent<ReplayEditor>();
+            replay.Init(replayRec, skateCam, recorder);
+            replay.Closed += CloseReplay;
+            controls.replay = replay;
             // your own songs, or Spotify / YouTube Music alongside (main menu → Music)
             music = gameObject.AddComponent<MusicPlayer>();
             music.Init(hud);
@@ -149,7 +158,7 @@ namespace FlickCity
         void Update()
         {
             ControlFrame f = controls.Current;
-            if (menu.Visible || parkEditor.Visible) return;
+            if (menu.Visible || parkEditor.Visible || replay.Visible) return;
             if (gameMenu.Visible)
             {
                 // the world stays alive behind the menu while the skater is just standing there; a ride (or a challenge,
@@ -170,6 +179,11 @@ namespace FlickCity
             if (f.MarkSet) SetMarker();
             if (f.MarkGo) GoToMarker();
             if (f.Record) recorder.Toggle();
+            if (f.Replay)
+            {
+                OpenReplay();
+                return;
+            }
             if (f.Menu)
             {
                 OpenGameMenu();
@@ -226,6 +240,7 @@ namespace FlickCity
             goals.SetMap(city, map);
             parkEditor.SetMap(map);
             miniMap.Capture(city);
+            replayRec.Clear();   // it was on the other map
             SetSpot(0);
             if (reflections != null) reflections.RenderProbe();
             Resources.UnloadUnusedAssets();
@@ -326,6 +341,7 @@ namespace FlickCity
         {
             skateCam.editing = false;
             miniMap.Capture(city);   // with the park's pieces as they are now
+            replayRec.Clear();       // a replay from before would ride through pieces that have moved
             if (!skate)
             {
                 OpenGameMenu();
@@ -334,6 +350,41 @@ namespace FlickCity
             skater.Respawn(at, yaw);
             Resume();
             hud.ShowLocation(Loc.T("Your park"), Loc.Count(parkEditor.Count, "{0} piece", "{0} pieces"));
+        }
+
+        /// <summary>There's enough recorded for a replay (a second or more).</summary>
+        public bool CanReplay => replayRec != null && replayRec.Length >= 1f;
+
+        /// <summary>
+        /// The replay (the HUD's REPLAY, key 3, or the menu): the game pauses and the replay takes over the screen, the
+        /// camera and the skaters; BACK comes back to where it was opened from.
+        /// </summary>
+        public void OpenReplay()
+        {
+            if (!CanReplay)
+            {
+                hud.Flash(Loc.T("Nothing to replay yet"), "", Color.white);
+                return;
+            }
+            replayFromMenu = gameMenu.Visible;
+            gameMenu.Close();
+            hud.MenuVisible = true;
+            skateCam.attract = false;
+            Time.timeScale = 0f;
+            replayRec.Paused = true;
+            replay.Open();
+        }
+
+        void CloseReplay()
+        {
+            replayRec.Paused = false;
+            if (replayFromMenu)
+            {
+                OpenGameMenu();
+                return;
+            }
+            hud.MenuVisible = false;
+            Time.timeScale = 1f;
         }
 
         public void OpenSkaterFromMenu()

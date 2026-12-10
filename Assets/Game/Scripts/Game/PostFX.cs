@@ -96,6 +96,13 @@ namespace FlickCity
 
         void LateUpdate()
         {
+            // a replay picks its own lens
+            if (follow != null && follow.replaying)
+            {
+                lens.active = follow.replayFisheye && fisheye != 0f;
+                dof.mode.Override(DepthOfFieldMode.Off);
+                return;
+            }
             // the Skater screen and the menu: a portrait of the rider
             bool showroom = follow != null && (follow.showroom || follow.attract) && follow.target != null && follow.target.Rig != null;
             // (no fisheye over the park editor's view)
