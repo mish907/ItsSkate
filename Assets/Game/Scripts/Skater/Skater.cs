@@ -183,8 +183,9 @@ namespace FlickCity
         // ground
         Vector3 forward = Vector3.forward, groundNormal = Vector3.up;
         float speed, pushTimer, lean;
-        // a push in progress: once the foot is down the board gains pushLeft more, at pushRate, over pushContact seconds
-        float pushClock = 9f, pushContact, pushLeft, pushRate;
+        // a push in progress: once the foot is down the board gains pushTotal in all (pushLeft still to come) over
+        // pushContact seconds, the shove building up, peaking mid-stroke and easing off as the leg straightens behind
+        float pushClock = 9f, pushContact, pushLeft, pushTotal;
         Vector3 lastGroundNormal = Vector3.up;
         bool pumping;
         bool pushQueued, switchStance;
@@ -605,8 +606,8 @@ namespace FlickCity
             {
                 pushLeft = dirSign * pushBoost * (1f - 0.5f * sp / pushCap);
                 // as long as it takes the board to roll the leg's stroke, speeding up as it goes
-                pushContact = Mathf.Clamp(SkaterRig.PushStroke * 0.95f / (sp + 0.5f * Mathf.Abs(pushLeft)), 0.09f, 0.32f);
-                pushRate = pushLeft / pushContact;
+                pushContact = Mathf.Clamp(SkaterRig.PushStroke * 0.95f / (sp + 0.5f * Mathf.Abs(pushLeft)), 0.12f, 0.36f);
+                pushTotal = pushLeft;
                 pushClock = 0f;
                 pushTimer = Mathf.Max(Mathf.Lerp(pushInterval, sprintInterval, sprint), SkaterRig.PushReach + pushContact + 0.1f);
                 rig.Push(pushContact);
@@ -623,8 +624,10 @@ namespace FlickCity
             if (pushLeft != 0f && pushClock >= SkaterRig.PushReach)
             {
                 if (pushClock - dt < SkaterRig.PushReach) sfx.Push();   // the foot hits the ground
-                float a = pushRate * dt;
-                if (Mathf.Abs(a) >= Mathf.Abs(pushLeft) || pushClock >= SkaterRig.PushReach + pushContact) a = pushLeft;
+                // a half sine of force: what the shove has given by now, less what it had already
+                float u = Mathf.Clamp01((pushClock - SkaterRig.PushReach) / pushContact);
+                float a = u >= 1f ? pushLeft : pushTotal * 0.5f * (1f - Mathf.Cos(u * Mathf.PI)) - (pushTotal - pushLeft);
+                if (Mathf.Abs(a) > Mathf.Abs(pushLeft)) a = pushLeft;
                 speed += a;
                 pushLeft -= a;
             }

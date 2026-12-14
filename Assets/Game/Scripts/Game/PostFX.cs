@@ -5,23 +5,24 @@ using UnityEngine.Rendering.Universal;
 namespace FlickCity
 {
     /// <summary>
-    /// The camera's look, as a URP post-processing volume made in code, graded like the console skate games' sunny
-    /// city: filmic (ACES) tone mapping so the sunlit concrete doesn't clip, a clean bright exposure, punchy colour
-    /// and contrast, cool shadows under warm highlights, a soft bloom round the sky and the sun, and a light
-    /// vignette. The low board cam's wide lens bends a little at the edges, like a filmer's fisheye. On the Skater
-    /// screen a shallow depth of field keeps the rider sharp and softens the street behind. (No motion blur: URP's
-    /// camera blur would smear the rider the camera follows.)
+    /// The camera's look, as a URP post-processing volume made in code, graded like a photo of a sunny city rather
+    /// than a poster of one: filmic (ACES) tone mapping so the sunlit concrete and the sky round the sun roll off
+    /// softly instead of clipping, exposed for the sunlit street (so the shade is darker than the sun, as it is),
+    /// colours left close to how they are, a touch of warmth in the light and cool in the shadows, a little bloom
+    /// round the sun and bright highlights, and a light vignette. The low board cam's wide lens bends a little at the
+    /// edges, like a filmer's fisheye. On the Skater screen a shallow depth of field keeps the rider sharp and softens
+    /// the street behind. (No motion blur: URP's camera blur would smear the rider the camera follows.)
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public class PostFX : MonoBehaviour
     {
-        public float exposure = 0.3f;         // stops, before tone mapping
-        public float bloomThreshold = 0.95f;
-        public float bloomIntensity = 0.5f;
+        public float exposure = -0.3f;         // stops, before tone mapping
+        public float bloomThreshold = 1.1f;
+        public float bloomIntensity = 0.3f;
         public float contrast = 14f;          // -100 .. 100
-        public float saturation = 14f;        // -100 .. 100
-        public float temperature = 2f;        // a touch warm, but the concrete stays grey
-        public float vignette = 0.2f;
+        public float saturation = 0f;         // -100 .. 100 (ACES already deepens the colours)
+        public float temperature = 3f;        // a touch warm, but the concrete stays grey
+        public float vignette = 0.18f;
         public float fisheye = -0.2f;         // lens distortion on the low camera (negative bulges, like a fisheye)
 
         /// <summary>Follows the game camera: the fisheye goes with the low camera, the depth of field with the Skater screen.</summary>
@@ -58,7 +59,7 @@ namespace FlickCity
             bloom = profile.Add<Bloom>();
             bloom.threshold.Override(bloomThreshold);
             bloom.intensity.Override(bloomIntensity);
-            bloom.scatter.Override(0.72f);
+            bloom.scatter.Override(0.65f);
 
             Vignette v = profile.Add<Vignette>();
             v.intensity.Override(vignette);

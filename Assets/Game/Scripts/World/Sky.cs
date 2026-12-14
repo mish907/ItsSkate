@@ -3,19 +3,32 @@ using UnityEngine;
 namespace FlickCity
 {
     /// <summary>
-    /// The sky, like the console skate games' sunny city: the FlickCity/Sky material (kept in Resources so the
-    /// shader ships) with clouds from a noise texture made here, pointed at the scene's sun, and the fog set to
-    /// the horizon haze so the far end of the city fades into the sky.
+    /// The sky, a clear afternoon: the FlickCity/Sky material (kept in Resources so the shader ships) with clouds from
+    /// a noise texture made here, pointed at the scene's sun, and the air between the camera and the city (aerial
+    /// perspective, FlickAtmosphere.hlsl): a haze in the horizon's colour, thicker low down, brighter and warmer
+    /// looking toward the sun, that the far end of the city fades into.
     /// </summary>
     public static class Sky
     {
-        public static readonly Color Zenith = new Color(0.25f, 0.50f, 0.86f);
-        public static readonly Color Horizon = new Color(0.74f, 0.82f, 0.90f);
+        public static readonly Color Zenith = new Color(0.50f, 0.67f, 0.91f);
+        public static readonly Color Horizon = new Color(0.78f, 0.85f, 0.93f);
 
+        // The haze: how dense it is at street level (per metre: about a seventh of the way to the horizon's colour
+        // 100 m away, a third at 200 m), how fast it thins with height (per metre: half as dense 58 m up), the
+        // clear air round the camera (m), and how much of the sun's colour it adds looking toward the sun.
+        public const float HazeDensity = 0.002f, HazeFalloff = 0.012f, HazeClear = 20f, SunGlow = 0.55f;
+
+        static readonly int AtmoSunId = Shader.PropertyToID("_FlickAtmoSun");
+        static readonly int AtmoHazeId = Shader.PropertyToID("_FlickAtmoHaze");
+        static readonly int AtmoGlowId = Shader.PropertyToID("_FlickAtmoGlow");
+        static readonly int AtmoFogId = Shader.PropertyToID("_FlickAtmoFog");
+
+        /// <param name="far">The camera's far clip: everything has faded into the haze just before it.</param>
         /// <returns>The sky material made for this game (destroy it with the game), or null if the sky shader is missing.</returns>
-        public static Material Setup(Light sun)
+        public static Material Setup(Light sun, float far)
         {
             RenderSettings.fogColor = Horizon;
+            SetAtmosphere(sun, far);
             var source = Resources.Load<Material>("FlickCity_Sky");
             if (source == null) return null;
             if (source.shader.name != "FlickCity/Sky")
@@ -31,6 +44,17 @@ namespace FlickCity
             mat.SetTexture("_CloudTex", CloudNoise(256));
             RenderSettings.skybox = mat;
             return mat;
+        }
+
+        /// <summary>The haze's globals (linear colours), for the city's shaders and the sky's horizon.</summary>
+        public static void SetAtmosphere(Light sun, float far)
+        {
+            Vector3 toSun = -sun.transform.forward;
+            Color haze = Horizon.linear, glow = sun.color.linear * SunGlow;
+            Shader.SetGlobalVector(AtmoSunId, new Vector4(toSun.x, toSun.y, toSun.z, 0f));
+            Shader.SetGlobalVector(AtmoHazeId, new Vector4(haze.r, haze.g, haze.b, 1f));
+            Shader.SetGlobalVector(AtmoGlowId, new Vector4(glow.r, glow.g, glow.b, 0f));
+            Shader.SetGlobalVector(AtmoFogId, new Vector4(HazeDensity, HazeFalloff, HazeClear, far));
         }
 
         // Tileable fractal value noise, stretched to fill 0..1: R big cloud shapes, G finer detail.

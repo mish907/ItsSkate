@@ -44,6 +44,7 @@ namespace FlickCity
         int savedMsaa, savedCascades, savedShadowRes;
         float savedShadowDistance;
         bool highGraphics;
+        const float FarClip = 450f;
         readonly ScoreKeeper score = new ScoreKeeper();
         int spot;
         float helpOpenedAt;
@@ -533,26 +534,31 @@ namespace FlickCity
 
         void SetupLighting()
         {
-            // A clear afternoon, low enough for long shadows. The camera renders in HDR and the
-            // post-processing tone maps it, so the sun can be properly bright.
+            // A clear afternoon, low enough for long shadows. The camera renders in HDR and the post-processing tone
+            // maps it, so the sun can be as much brighter than the sky's light as it really is: about four times, on
+            // the ground. Shadows get only the sky's light (full strength), so they're properly dark and a little blue.
             var sunGo = new GameObject("Sun");
             sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.95f, 0.86f);
-            sun.intensity = 1.5f;
+            sun.color = new Color(1f, 0.94f, 0.85f);
+            sun.intensity = 2.3f;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.88f;
+            sun.shadowStrength = 1f;
             sun.shadowNormalBias = 0.3f;
             sunGo.transform.rotation = Quaternion.Euler(40f, -35f, 0f);
             RenderSettings.sun = sun;
 
+            // The light that isn't the sun: the blue sky from above, the sunlit street bouncing warm light back up
+            // from below (under the board, the skater's legs, the soffits), and a mix of both from the sides.
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.50f, 0.58f, 0.70f);
-            RenderSettings.ambientEquatorColor = new Color(0.46f, 0.48f, 0.50f);
-            RenderSettings.ambientGroundColor = new Color(0.27f, 0.26f, 0.24f);
+            RenderSettings.ambientSkyColor = new Color(0.50f, 0.55f, 0.63f);
+            RenderSettings.ambientEquatorColor = new Color(0.46f, 0.47f, 0.48f);
+            RenderSettings.ambientGroundColor = new Color(0.42f, 0.39f, 0.34f);
 
-            // the cloudy sky, and a haze that fades the far city into its horizon (Sky sets the fog colour)
-            skyMaterial = Sky.Setup(sun);
+            // The cloudy sky, and the haze between the camera and the city (Sky sets it; FlickAtmosphere.hlsl draws it)
+            // that the far city fades into. Unity's own fog stays on only so its keyword is set: our shaders draw the
+            // haze themselves, and the mini map turns it off for its picture.
+            skyMaterial = Sky.Setup(sun, FarClip - 10f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogStartDistance = 50f;
@@ -569,7 +575,7 @@ namespace FlickCity
             probe.mode = ReflectionProbeMode.Realtime;
             probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
             probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
-            probe.resolution = 128;
+            probe.resolution = 256;
             probe.size = new Vector3(480f, 160f, 540f);
             probe.hdr = true;
             probe.clearFlags = ReflectionProbeClearFlags.Skybox;
@@ -588,7 +594,7 @@ namespace FlickCity
                 go.AddComponent<AudioListener>();
             }
             cam.nearClipPlane = 0.05f;
-            cam.farClipPlane = 450f;
+            cam.farClipPlane = FarClip;
             cam.fieldOfView = 76f;
             cam.allowHDR = true;
             cam.allowMSAA = true;

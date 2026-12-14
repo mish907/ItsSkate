@@ -114,6 +114,118 @@ namespace FlickCity
             fronds.Make(root, "Fronds", LeafMaterial(1));
         }
 
+        // ------------------------------------------------------------------ bushes and hedges
+
+        /// <summary>
+        /// A shrub standing on basePos: a low rounded mass of leaf clumps, <paramref name="radius"/> across its middle
+        /// and <paramref name="height"/> tall, with a box you bump into if <paramref name="solid"/>.
+        /// </summary>
+        public static void Bush(Transform b, Vector3 basePos, float radius, float height, System.Random rng, bool solid = true)
+        {
+            var root = new GameObject("Bush").transform;
+            root.SetParent(b, false);
+            root.localPosition = basePos;
+            root.localRotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
+            var leaves = new CardBuilder();
+            Vector3 centre = new Vector3(0f, height * 0.5f, 0f);
+            int clumps = Mathf.Clamp(Mathf.RoundToInt(radius * radius * 9f + 4f), 5, 16);
+            Color shade = Color.Lerp(new Color(0.72f, 0.82f, 0.62f), new Color(0.9f, 0.95f, 0.72f), (float)rng.NextDouble());
+            for (int i = 0; i < clumps; i++)
+            {
+                Vector3 d = Random3(rng);
+                d.y = Mathf.Abs(d.y) * 0.8f - 0.1f;
+                Vector3 p = centre + new Vector3(d.x * radius, d.y * height * 0.5f, d.z * radius) * R(rng, 0.35f, 0.8f);
+                Color tint = shade * Mathf.Lerp(0.78f, 1.06f, Mathf.Clamp01(p.y / height)) * R(rng, 0.92f, 1.05f);
+                leaves.Clump(p, centre - Vector3.up * (height * 0.2f), R(rng, 0.9f, 1.25f) * Mathf.Max(radius, height * 0.6f), 3, rng, tint, 0f, 0.5f);
+            }
+            leaves.Make(root, "Bush leaves", LeafMaterial(0));
+            if (solid)
+            {
+                var box = root.gameObject.AddComponent<BoxCollider>();
+                box.center = centre;
+                box.size = new Vector3(radius * 1.5f, height, radius * 1.5f);
+            }
+        }
+
+        /// <summary>
+        /// A clipped hedge from a to c (both on the ground): a dense green core you can't see through, covered in
+        /// leaf clumps so its top and sides are ragged, and solid.
+        /// </summary>
+        public static void Hedge(Transform b, Vector3 a, Vector3 c, float height, float width, System.Random rng)
+        {
+            Vector3 along = c - a;
+            along.y = 0f;
+            float len = along.magnitude;
+            if (len < 0.3f) return;
+            Vector3 dir = along / len;
+            Quaternion q = Quaternion.LookRotation(dir);
+            Vector3 mid = (a + c) * 0.5f;
+            var core = Shapes.Visual(b, "Hedge", Shapes.Cube, HedgeCore, mid + Vector3.up * (height * 0.45f), q,
+                new Vector3(width * 0.8f, height * 0.9f, len - 0.1f), 0.1f, true);
+            core.AddComponent<BoxCollider>();
+
+            var root = new GameObject("Hedge leaves").transform;
+            root.SetParent(b, false);
+            root.localPosition = mid;
+            var leaves = new CardBuilder();
+            Vector3 side = Vector3.Cross(Vector3.up, dir);
+            int n = Mathf.Max(2, Mathf.CeilToInt(len / 0.45f));
+            for (int i = 0; i <= n; i++)
+            {
+                float t = i / (float)n - 0.5f;
+                for (int row = 0; row < 3; row++)
+                {
+                    // two rows down the sides, one along the top
+                    Vector3 off = row == 2 ? Vector3.up * height * R(rng, 0.88f, 1f)
+                        : side * ((row == 0 ? -1f : 1f) * width * 0.42f) + Vector3.up * height * R(rng, 0.3f, 0.75f);
+                    Vector3 p = dir * (t * len) + off;
+                    Vector3 centre = dir * (t * len) + Vector3.up * (height * 0.45f);
+                    Color tint = new Color(0.62f, 0.74f, 0.52f) * R(rng, 0.88f, 1.06f) * (row == 2 ? 1.1f : 1f);
+                    leaves.Clump(p, centre, R(rng, 0.65f, 0.9f), 2, rng, tint, 0f, 0.5f);
+                }
+            }
+            leaves.Make(root, "Hedge leaves", LeafMaterial(0));
+        }
+
+        /// <summary>The colour inside a hedge, where the leaves are in their own shade.</summary>
+        public static readonly Color HedgeCore = new Color(0.11f, 0.17f, 0.07f);
+
+        /// <summary>
+        /// Woods on the hills round the city, too far off for trunks: each tree a crown of a few leaf clumps, all of them
+        /// in a handful of meshes (one per part of the ring, so the ones behind you aren't drawn), no shadows.
+        /// </summary>
+        public static void Forest(Transform parent, List<Vector3> trees, List<float> sizes, System.Random rng, int sectors = 8)
+        {
+            var builders = new CardBuilder[sectors];
+            for (int i = 0; i < trees.Count; i++)
+            {
+                Vector3 p = trees[i];
+                float ang = Mathf.Atan2(p.z, p.x) / (Mathf.PI * 2f) + 0.5f;
+                int s = Mathf.Clamp((int)(ang * sectors), 0, sectors - 1);
+                var cb = builders[s] ?? (builders[s] = new CardBuilder());
+                float size = sizes[i];
+                bool pine = rng.NextDouble() < 0.45;
+                Vector3 centre = p + Vector3.up * (size * (pine ? 1.6f : 1.25f));
+                Color tint = (pine ? new Color(0.5f, 0.62f, 0.5f) : new Color(0.66f, 0.76f, 0.56f)) * R(rng, 0.85f, 1.08f);
+                int clumps = pine ? 4 : 3;
+                for (int k = 0; k < clumps; k++)
+                {
+                    // pines: clumps stacked up a narrow cone; broadleaf: a rounder cluster
+                    Vector3 o = pine
+                        ? new Vector3(R(rng, -0.15f, 0.15f) * size, (k - 1.2f) * size * 0.75f, R(rng, -0.15f, 0.15f) * size)
+                        : new Vector3(R(rng, -0.5f, 0.5f) * size, R(rng, -0.3f, 0.4f) * size, R(rng, -0.5f, 0.5f) * size);
+                    float cs = pine ? size * Mathf.Lerp(1.7f, 0.8f, k / (clumps - 1f)) : size * R(rng, 1.6f, 2.1f);
+                    cb.Clump(centre + o, centre - Vector3.up * size, cs, 2, rng, tint, 0f, 0.5f);
+                }
+            }
+            for (int s = 0; s < sectors; s++)
+            {
+                if (builders[s] == null) continue;
+                var go = builders[s].Make(parent, "Forest", LeafMaterial(0));
+                go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+        }
+
         // ------------------------------------------------------------------ materials and the leaf texture
 
         static Material LeafMaterial(int kind)

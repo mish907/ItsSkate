@@ -53,6 +53,7 @@ Shader "FlickCity/Foliage"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "FlickAtmosphere.hlsl"
 
             struct Attributes
             {
@@ -116,7 +117,7 @@ Shader "FlickCity/Foliage"
                 half through = (back * back * 0.8h + 0.2h) * saturate(dot(-n, sun.direction) * 0.5h + 0.5h);
                 col.rgb += s.albedo * sun.color * through * sun.shadowAttenuation * _Translucency;
 
-                col.rgb = MixFog(col.rgb, i.fogFactor);
+                col.rgb = FlickAtmosphere(col.rgb, i.positionWS);
                 return half4(col.rgb, 1);
             }
             ENDHLSL

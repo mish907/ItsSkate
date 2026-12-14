@@ -15,7 +15,7 @@ namespace FlickCity.EditorTools
         bool Ours => assetPath.StartsWith(Folder);
 
         // raise this when the settings below change, so Unity imports the people again
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 3;
 
         void OnPreprocessModel()
         {
@@ -49,7 +49,8 @@ namespace FlickCity.EditorTools
             if (!Ours) return;
             var t = (TextureImporter)assetImporter;
             string n = System.IO.Path.GetFileNameWithoutExtension(assetPath);
-            t.maxTextureSize = 1024;
+            // the face is what the camera comes closest to: it keeps the library's full size where the file has it
+            t.maxTextureSize = n == "head_color" || n == "head_normal" ? 2048 : 1024;
             t.mipmapEnabled = true;
             t.textureType = n.EndsWith("_normal") ? TextureImporterType.NormalMap : TextureImporterType.Default;
             t.sRGBTexture = !n.EndsWith("_normal") && !n.EndsWith("_specular");

@@ -12,6 +12,7 @@ Shader "FlickCity/World"
     {
         _Color ("Colour (plain surfaces)", Color) = (1,1,1,1)
         _Tint ("Photo tint (linear)", Vector) = (1,1,1,1)
+        _PhotoMean ("Photo mean (linear), a: how much of its detail to keep", Vector) = (0.5,0.5,0.5,1)
         _Glossiness ("Smoothness (plain)", Range(0,1)) = 0.1
         _SmoothScale ("Smoothness scale (photo)", Range(0,2)) = 1
         _Metallic ("Metallic", Range(0,1)) = 0
@@ -34,7 +35,7 @@ Shader "FlickCity/World"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
             half4 _Color;
-            half4 _Tint;
+            half4 _Tint, _PhotoMean;
             half _Glossiness, _SmoothScale, _Metallic, _Photo, _NormalStrength, _AOStrength, _MacroStrength, _AntiTile, _Grime, _Facade;
             float _Scale;
             float4 _MainTex_ST, _NormTex_ST;
@@ -58,6 +59,7 @@ Shader "FlickCity/World"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "FlickAtmosphere.hlsl"
 
             struct Attributes
             {
@@ -170,7 +172,8 @@ Shader "FlickCity/World"
                         t /= wsum;
                         nb = normalize(acc);
                     }
-                    albedo = c.rgb * _Tint.rgb;
+                    // (a busy photo, its speckle or stains, toned down toward its mean)
+                    albedo = lerp(_PhotoMean.rgb, c.rgb, _PhotoMean.a) * _Tint.rgb;
                     smooth = c.a * _SmoothScale;
                     ao = lerp(1, t.b, _AOStrength);
                 }
@@ -201,7 +204,7 @@ Shader "FlickCity/World"
                 input.shadowMask = half4(1, 1, 1, 1);
 
                 half4 col = UniversalFragmentPBR(input, s);
-                col.rgb = MixFog(col.rgb, i.fogFactor);
+                col.rgb = FlickAtmosphere(col.rgb, i.positionWS);
                 return half4(col.rgb, 1);
             }
             ENDHLSL

@@ -11,7 +11,7 @@ namespace FlickCity
     public class SkaterLook
     {
         // rider
-        public int Person = 1;        // Wardrobe.People: 0 builds your own from the fields below, else a real person
+        public int Person = 7;        // Wardrobe.People: 0 builds your own from the fields below, else a real person
         public int Body;              // Wardrobe.Bodies
         public int Height = 1;        // Wardrobe.Heights
         public int Build = 1;         // Wardrobe.Builds
@@ -178,6 +178,7 @@ namespace FlickCity
         public static readonly string[] People =
         {
             "Build your own", "Jacket & cargos", "Black tee & jeans", "Hoodie & shorts", "Grey tee & jeans",
+            "Blue tee & jeans", "Grey hoodie", "Track jacket", "Denim jacket", "Green tee & jeans",
         };
 
         public static readonly string[] Bodies = { "Male", "Female" };

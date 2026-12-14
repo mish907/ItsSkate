@@ -49,11 +49,22 @@ namespace FlickCity
 
         static System.Random rng;
 
+        // the plants and the wear on the ground have their own random numbers, so adding them left everything else
+        // (building heights, benches, cars ...) where it was
+        static System.Random deco = new System.Random(5678);
+
         /// <summary>The current block's small details (windows, signs, lamps, cars ...), merged when the block is done.</summary>
         internal static Shapes.MeshBatch Detail = new Shapes.MeshBatch();
 
-        /// <summary>Merges the details collected so far into a few meshes under t.</summary>
-        internal static void FlushDetail(Transform t) => Detail.Flush(t, "Details");
+        /// <summary>The current block's wear on the ground (stains, cracks, gum, scuffs ...), merged when the block is done.</summary>
+        internal static Grime.Batch Wear = new Grime.Batch();
+
+        /// <summary>Merges the details and wear collected so far into a few meshes under t.</summary>
+        internal static void FlushDetail(Transform t)
+        {
+            Detail.Flush(t, "Details");
+            Wear.Flush(t);
+        }
 
         /// <summary>Restarts the random choices (tree shapes, benches ...), so a map comes out the same every time.</summary>
         internal static void Seed(int seed) => rng = new System.Random(seed);
@@ -68,13 +79,18 @@ namespace FlickCity
         public static City Build()
         {
             rng = new System.Random(1234);
+            deco = new System.Random(5678);
+            Wear.Clear();
             var city = new City();
             var root = new GameObject("City").transform;
             city.Root = root;
 
             Ground(root);
             RoadMarkings(root);
+            RoadWear(root);
             Perimeter(root);
+            // wooded hills all round, and woods behind the wall (not by the hill road and the hilltop)
+            Landscape.Hills(root, new Rect(-210f, -210f, 420f, 460f), 133f, new[] { new Rect(-48f, 112f, 96f, 150f) }, 77);
 
             for (int row = 0; row < 4; row++)
                 for (int col = 0; col < 4; col++)
@@ -214,6 +230,80 @@ namespace FlickCity
             d.Flush(t, "Road details", false);
         }
 
+        /// <summary>
+        /// The streets' wear: oil down the middle of the lanes, cracks, dirt along the gutters, patched asphalt, and tyre
+        /// marks in the lanes coming up to every stop line. One mesh per street.
+        /// </summary>
+        static void RoadWear(Transform root)
+        {
+            var t = new GameObject("Road wear").transform;
+            t.SetParent(root, false);
+            var r = new System.Random(4321);
+            var w = new Grime.Batch();
+            for (int k = 0; k < 5; k++)
+            {
+                float c = -120f + Pitch * k;
+                for (int dir = 0; dir < 2; dir++)
+                {
+                    // dir 0: the north-south street at x = c; dir 1: the east-west one at z = c
+                    Vector3 P(float across, float along) => dir == 0 ? new Vector3(c + across, 0f, along) : new Vector3(along, 0f, c + across);
+                    float yaw = dir == 0 ? 0f : 90f;
+                    for (float s = -125f; s < 125f; s += R(r, 2.5f, 6f))
+                    {
+                        bool junction = NearCrossing(s);
+                        if (!junction && r.NextDouble() < 0.5)
+                            w.Add(P((r.NextDouble() < 0.5 ? -3f : 3f) + R(r, -0.5f, 0.5f), s), yaw + R(r, -15f, 15f),
+                                R(r, 0.6f, 1.2f), R(r, 0.9f, 2.4f), Pick(r, Grime.Oils), R(r, 0.5f, 0.95f));
+                        if (r.NextDouble() < 0.35)
+                        {
+                            float size = R(r, 1.6f, 3.6f);
+                            w.Add(P(R(r, -5f, 5f), s), R(r, 0f, 360f), size, size, Pick(r, Grime.Cracks), R(r, 0.5f, 0.9f));
+                        }
+                        // sand and dust washed into the gutters, and where puddles dried by the curb
+                        if (r.NextDouble() < 0.75)
+                            w.Add(P((r.NextDouble() < 0.5 ? -1f : 1f) * R(r, 5f, 5.5f), s), yaw, R(r, 0.8f, 1.3f), R(r, 3f, 7f),
+                                Grime.Kind.Sand, R(r, 0.65f, 1f));
+                        if (r.NextDouble() < 0.06)
+                            w.Add(P((r.NextDouble() < 0.5 ? -1f : 1f) * R(r, 4f, 5f), s), R(r, 0f, 360f), R(r, 1.5f, 2.6f), R(r, 1.2f, 2f),
+                                Grime.Kind.DustRing, R(r, 0.5f, 0.9f));
+                        if (!junction && r.NextDouble() < 0.05)
+                            w.Add(P(R(r, -3.5f, 3.5f), s), yaw + (r.NextDouble() < 0.5 ? 0f : 90f), R(r, 1.6f, 3f), R(r, 1.6f, 3.4f),
+                                Grime.Kind.Patch, R(r, 0.6f, 0.9f));
+                        if (r.NextDouble() < 0.3)
+                        {
+                            float size = R(r, 4f, 8f);
+                            w.Add(P(R(r, -4f, 4f), s), R(r, 0f, 360f), size, size, Grime.Kind.Dust, R(r, 0.5f, 0.9f));
+                        }
+                    }
+                    // the tyres wear two paler bands down each lane
+                    for (float s = -122f; s < 122f; s += R(r, 7f, 11f))
+                        for (int lane = -1; lane <= 1; lane += 2)
+                            for (int wheel = -1; wheel <= 1; wheel += 2)
+                                if (r.NextDouble() < 0.7)
+                                    w.Add(P(lane * 3f + wheel * 0.85f + R(r, -0.1f, 0.1f), s), yaw + R(r, -1f, 1f), R(r, 0.7f, 0.9f), R(r, 7f, 12f),
+                                        Grime.Kind.WornTrack, R(r, 0.4f, 0.7f));
+                    // tyre marks before the stop lines: traffic keeps right, so the lane coming in from side +1 is at
+                    // -3 across a north-south street and +3 across an east-west one
+                    for (int j = 0; j < 5; j++)
+                    {
+                        float m = -120f + Pitch * j;
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            if (r.NextDouble() > 0.55) continue;
+                            float len = R(r, 4f, 9f);
+                            float across = (dir == 0 ? -side : side) * 3f + R(r, -0.3f, 0.3f);
+                            float heading = dir == 0 ? (side > 0 ? 180f : 0f) : (side > 0 ? 270f : 90f);
+                            w.Add(P(across, m + side * (10.3f + len * 0.5f)), heading + R(r, -3f, 3f), 3.4f, len, Pick(r, Grime.Skids), R(r, 0.45f, 0.85f));
+                        }
+                    }
+                    w.Flush(t, "Road wear");
+                }
+            }
+        }
+
+        static T Pick<T>(System.Random r, T[] items) => items[r.Next(items.Length)];
+        static float R(System.Random r, float a, float b) => a + (float)r.NextDouble() * (b - a);
+
         static void Perimeter(Transform root)
         {
             var t = new GameObject("City wall").transform;
@@ -314,6 +404,17 @@ namespace FlickCity
             GrindRail.Add(b, pos + new Vector3(-e, y, -a), pos + new Vector3(-e, y, a), "Ledge");
             GrindRail.Add(b, pos + new Vector3(e, y, -a), pos + new Vector3(e, y, a), "Ledge");
             if (tree) Tree(b, pos + Vector3.up * height, 0.8f);
+            else
+            {
+                // shrubs, kept inside the soil so the ledges stay clear
+                float inner = size * 0.5f - 0.35f;
+                int n = size > 2.2f ? 3 : 1 + deco.Next(2);
+                for (int i = 0; i < n; i++)
+                {
+                    Vector3 p = n == 1 ? Vector3.zero : new Vector3(R(deco, -1f, 1f), 0f, R(deco, -1f, 1f)) * (inner * 0.45f);
+                    Trees.Bush(b, pos + p + Vector3.up * height, Mathf.Min(inner, R(deco, 0.45f, 0.65f)), R(deco, 0.7f, 1.1f), deco, false);
+                }
+            }
         }
 
         internal static void Tree(Transform b, Vector3 basePos, float scale) => Trees.Tree(b, basePos, scale, rng);
@@ -351,7 +452,8 @@ namespace FlickCity
                 new Vector3(4.4f, 0.03f, 4.4f), 0.8f, false);
         }
 
-        internal static void StreetFurniture(Transform b, bool parkedCars = true)
+        /// <param name="streetTrees">Trees in pits along each side: 0, 1 (at one end) or 2 (both ends).</param>
+        internal static void StreetFurniture(Transform b, bool parkedCars = true, int streetTrees = 0)
         {
             var d = Detail;
             for (int side = 0; side < 4; side++)
@@ -359,6 +461,12 @@ namespace FlickCity
                 float yaw = side * 90f;
                 Quaternion q = Quaternion.Euler(0f, yaw, 0f);
                 Vector3 outDir = q * Vector3.back;
+                SidewalkWear(q, streetTrees > 0);
+                for (int i = 0; i < streetTrees; i++)
+                {
+                    float x = streetTrees == 1 ? (deco.NextDouble() < 0.5 ? -18f : 18f) : (i == 0 ? -18f : 18f);
+                    StreetTree(b, q * new Vector3(x, CurbH, -Half + 1.35f));
+                }
                 LightPole(b, q * new Vector3(-12f, CurbH, -Half + 1.0f));
                 LightPole(b, q * new Vector3(12f, CurbH, -Half + 1.0f));
                 float benchX = Range(-9f, 9f);
@@ -390,6 +498,41 @@ namespace FlickCity
             }
         }
 
+        /// <summary>A tree in a square of bare earth in the pavement, with its fallen leaves round it.</summary>
+        static void StreetTree(Transform b, Vector3 pos)
+        {
+            Shapes.Paint(b, "Tree pit", pos + Vector3.up * 0.004f, 1.3f, 1.3f, Palette.Soil);
+            Trees.Tree(b, pos, R(deco, 0.8f, 0.95f), deco);
+            for (int i = 0; i < 2; i++)
+                Wear.Add(pos + new Vector3(R(deco, -1.6f, 1.6f), 0f, R(deco, -1.6f, 1.6f)), R(deco, 0f, 360f), R(deco, 1.2f, 2f),
+                    R(deco, 1.2f, 2f), Grime.Kind.Leaves, R(deco, 0.6f, 0.9f));
+        }
+
+        // One side of a block's pavement (q turns the south side to it): cracks, gum, the odd stain and dirt.
+        static void SidewalkWear(Quaternion q, bool leaves)
+        {
+            float y = CurbH;
+            for (int i = 0; i < 10; i++)
+            {
+                Vector3 p = q * new Vector3(R(deco, -22f, 22f), y, -Half + R(deco, 0.6f, 4f));
+                double k = deco.NextDouble();
+                float size = R(deco, 1.2f, 2.6f);
+                Grime.Kind kind = k < 0.3 ? Pick(deco, Grime.Cracks) : k < 0.6 ? Grime.Kind.Gum : k < 0.75 ? Grime.Kind.Puddle
+                    : k < 0.85 ? Grime.Kind.OilFaint : leaves ? Grime.Kind.Leaves : Grime.Kind.Dirt;
+                Wear.Add(p, R(deco, 0f, 360f), size, size, kind, R(deco, 0.5f, 0.9f));
+            }
+        }
+
+        // Scuffs, cracks, gum and dirt over a skate spot's flat ground (lo..hi, at lo's height); on asphalt the dirt is
+        // pale dust, on concrete darker grime.
+        static void SpotWear(Vector3 lo, Vector3 hi, int scuffs, int cracks, int gum, int dirt, bool asphalt = false)
+        {
+            Wear.Scatter(deco, lo, hi, scuffs, Grime.Scuffs, 1.5f, 3f, 0.55f, 0.9f);
+            Wear.Scatter(deco, lo, hi, cracks, Grime.Cracks, 1.6f, 3.4f, 0.5f, 0.85f);
+            Wear.Scatter(deco, lo, hi, gum, new[] { Grime.Kind.Gum }, 1.4f, 2.4f, 0.5f, 0.9f);
+            Wear.Scatter(deco, lo, hi, dirt, asphalt ? Grime.Dusts : Grime.Dirts, 2.5f, 6f, 0.5f, 0.85f);
+        }
+
         // ------------------------------------------------------------------ ordinary blocks
 
         static void Offices(Transform b, bool tall)
@@ -401,7 +544,7 @@ namespace FlickCity
                     float h = tall ? 30f + rng.Next(0, 8) * 5f : 9f + rng.Next(0, 7) * 3.5f;
                     Building(b, qx * 11.2f, qz * 11.2f, 16.5f, 16.5f, CurbH, h, Pick(Palette.Buildings));
                 }
-            StreetFurniture(b);
+            StreetFurniture(b, true, 1);
             Entrance(b, rng.NextDouble() < 0.5 ? -11.2f : 11.2f, -19.45f);
         }
 
@@ -433,8 +576,48 @@ namespace FlickCity
                         float fz = j == 0 ? z - d * 0.5f - 2.2f : z + d * 0.5f + 2.2f;
                         Shapes.Wedge(b, "Driveway bank", new Vector3(x + 2.5f, CurbH, fz), j == 0 ? 0f : 180f, 3f, 2.2f, 0.5f, Palette.Concrete);
                     }
+                    FrontGarden(b, x, z, w, d, j == 0);
                 }
-            StreetFurniture(b);
+            // back gardens between the two rows: one long lawn, a few bushes and trees
+            Shapes.Paint(b, "Back gardens", new Vector3(0f, CurbH + 0.004f, 0f), 42f, 11.8f, Palette.Grass);
+            for (int i = 0; i < 3; i++)
+                Trees.Tree(b, new Vector3(-14f + i * 14f + R(deco, -4f, 4f), CurbH, R(deco, -2.5f, 2.5f)), R(deco, 0.75f, 1f), deco);
+            for (int i = 0; i < 5; i++)
+                Trees.Bush(b, new Vector3(R(deco, -20f, 20f), CurbH, R(deco, -4.5f, 4.5f)), R(deco, 0.6f, 1f), R(deco, 0.9f, 1.5f), deco);
+            StreetFurniture(b, true, 2);
+        }
+
+        // A house's front garden, from its front wall out to a hedge 4.3 m from the curb: a lawn, a concrete
+        // driveway (where the bank is on some), a path to the door, and shrubs at the corners of the house.
+        static void FrontGarden(Transform b, float x, float z, float w, float depth, bool facesSouth)
+        {
+            float s = facesSouth ? -1f : 1f;
+            float front = z + s * depth * 0.5f, hedge = s * (Half - 4.3f);
+            float mid = (front + hedge) * 0.5f, deep = Mathf.Abs(hedge - front);
+            // the door is in the middle window column of the front wall (Buildings.HouseDetails)
+            int cols = Mathf.Max(1, Mathf.FloorToInt(w / 3.2f));
+            float u = -w * 0.5f + w * (cols / 2 + 0.5f) / cols;
+            float door = facesSouth ? x + u : x - u;
+            Shapes.Paint(b, "Lawn", new Vector3(x, CurbH + 0.004f, mid), 14f, deep + 0.4f, Palette.Grass);
+            Shapes.Paint(b, "Driveway", new Vector3(x + 2.5f, CurbH + 0.012f, mid), 3f, deep + 0.4f, Palette.Concrete);
+            Shapes.Paint(b, "Path", new Vector3(door, CurbH + 0.012f, mid), 1.2f, deep + 0.4f, Palette.Concrete);
+            // the hedge, with gaps for the driveway and the path
+            var gaps = new List<Vector2> { new Vector2(x + 0.8f, x + 4.2f), new Vector2(door - 0.8f, door + 0.8f) };
+            float from = x - 7f;
+            gaps.Sort((p, q) => p.x.CompareTo(q.x));
+            foreach (Vector2 g in gaps)
+            {
+                if (g.x - from > 0.6f) Trees.Hedge(b, new Vector3(from, CurbH, hedge), new Vector3(g.x, CurbH, hedge), R(deco, 0.8f, 1f), 0.6f, deco);
+                from = Mathf.Max(from, g.y);
+            }
+            if (x + 7f - from > 0.6f) Trees.Hedge(b, new Vector3(from, CurbH, hedge), new Vector3(x + 7f, CurbH, hedge), R(deco, 0.8f, 1f), 0.6f, deco);
+            // shrubs at the front corners, where they're clear of the door and the driveway
+            for (int c = -1; c <= 1; c += 2)
+            {
+                float bx = x + c * (w * 0.5f - 0.7f);
+                if (Mathf.Abs(bx - door) < 1.4f || (bx > x + 0.6f && bx < x + 4.4f)) continue;
+                Trees.Bush(b, new Vector3(bx, CurbH, front + s * 0.8f), R(deco, 0.55f, 0.75f), R(deco, 0.9f, 1.3f), deco);
+            }
         }
 
         // ------------------------------------------------------------------ special blocks
@@ -469,6 +652,8 @@ namespace FlickCity
             Shapes.Block(b, "Manual pad", -8f, 7f, 2.5f, 5f, g, 0.25f, Palette.Ramp);
             Shapes.QuarterPipe(b, "Kicker", new Vector3(0f, g, -15f), 0f, 2.8f, 3.4f, 30f, 0f, Palette.Ramp, Palette.RampDeck, false);
             Shapes.QuarterPipe(b, "Kicker E", new Vector3(5f, g, 6f), 90f, 2.6f, 3.2f, 28f, 0f, Palette.Ramp, Palette.RampDeck, false);
+
+            SpotWear(new Vector3(-23f, g, -23f), new Vector3(23f, g, 23f), 40, 10, 0, 8);
 
             // the skatepark is where you start
             city.Spots.Insert(0, new City.Spot { Name = "Skatepark", Position = b.TransformPoint(new Vector3(-4f, 0.08f, -21f)), Yaw = 0f });
@@ -513,6 +698,13 @@ namespace FlickCity
             Fountain(b, new Vector3(-12f, CurbH, -18f));
             LightPole(b, new Vector3(-20f, CurbH, -21f));
             LightPole(b, new Vector3(20f, CurbH, -21f));
+            SpotWear(new Vector3(-23f, CurbH, -23f), new Vector3(23f, CurbH, 3.5f), 26, 8, 12, 5);
+            SpotWear(new Vector3(-19.5f, top, 4.5f), new Vector3(19.5f, top, 13.5f), 10, 3, 6, 2);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Trees.Bush(b, new Vector3(side * 18f, top, 16.8f), 1.1f, 1.5f, deco);
+                Trees.Bush(b, new Vector3(side * 18.6f, top, 12.6f), 0.8f, 1.1f, deco);
+            }
 
             city.AddSpot("Plaza", b.TransformPoint(new Vector3(3.8f, top + 0.05f, 10f)), 180f);   // between the rails, clear of both
             city.TrickGoal(b, "Plaza", "Kickflip down the 7-stair", TrickId.Kickflip, new Vector3(-5f, top - 0.3f, 3.2f), new Vector3(7.4f, top + 1.5f, 9f),
@@ -542,6 +734,10 @@ namespace FlickCity
             PicnicTable(b, new Vector3(15f, CurbH, -15f));
             LightPole(b, new Vector3(-20f, CurbH, -21f));
             LightPole(b, new Vector3(20f, CurbH, -21f));
+            SpotWear(new Vector3(-23f, CurbH, -23f), new Vector3(23f, CurbH, 1.5f), 14, 6, 12, 4);
+            // a hedge along the front of the school either side of the entrance (the bank is east of it)
+            Trees.Hedge(b, new Vector3(-20f, CurbH, 7.4f), new Vector3(-12.4f, CurbH, 7.4f), 1f, 0.6f, deco);
+            Trees.Hedge(b, new Vector3(12.4f, CurbH, 7.4f), new Vector3(14.6f, CurbH, 7.4f), 1f, 0.6f, deco);
 
             // far enough from the building that the low camera fits behind the rider
             // to one side of the handrail, so rolling straight on goes down the stairs, not into its post
@@ -576,6 +772,15 @@ namespace FlickCity
             Car(b, new Vector3(3.5f, 0f, 3.6f), 0f, Palette.Cars[2]);
             Car(b, new Vector3(-8.5f, 0f, 10.4f), 0f, Palette.Cars[3]);
             Car(b, new Vector3(-14.5f, 0f, -3.6f), 0f, Palette.Cars[4]);
+            // oil where cars stand in the bays, and the lot's cracks and patches
+            for (int i = -1; i <= 1; i++)
+                for (int k = 0; k < 7; k++)
+                    for (int e = -1; e <= 1; e += 2)
+                        if (deco.NextDouble() < 0.6)
+                            Wear.Add(new Vector3(-14.5f + k * 3f + R(deco, -0.3f, 0.3f), 0f, i * 14f + e * 3.4f + R(deco, -0.8f, 0.8f)),
+                                R(deco, -20f, 20f), R(deco, 0.7f, 1.2f), R(deco, 0.9f, 1.6f), Pick(deco, Grime.Oils), R(deco, 0.5f, 0.9f));
+            SpotWear(new Vector3(-23f, 0f, -23f), new Vector3(23f, 0f, 11f), 4, 10, 0, 10, true);
+            Wear.Scatter(deco, new Vector3(-20f, 0f, -22f), new Vector3(20f, 0f, 10f), 3, new[] { Grime.Kind.Patch }, 1.8f, 3f, 0.6f, 0.9f);
 
             // loading dock: a long ledge with a drop, and a bank up to it
             Building(b, -6f, 19.5f, 32f, 7f, 0f, 9f, Palette.Buildings[6]);
@@ -604,6 +809,9 @@ namespace FlickCity
             Shapes.Block(b, "Dumpster", -7.5f, -17f, 1.4f, 2.2f, CurbH, 1.1f, new Color(0.2f, 0.35f, 0.25f));
             for (int i = 0; i < 4; i++)
                 Shapes.Block(b, "Crate", 10f + (i % 2) * 1.3f, -17f + (i / 2) * 1.3f, 1.2f, 1.2f, CurbH, 1.2f, Palette.Wood);
+            SpotWear(new Vector3(-23f, CurbH, -23f), new Vector3(23f, CurbH, -0.5f), 18, 8, 0, 6);
+            Wear.Scatter(deco, new Vector3(-17f, CurbH, -3f), new Vector3(17f, CurbH, -0.5f), 5, Grime.Oils, 0.8f, 1.6f);
+            Wear.Scatter(deco, new Vector3(-17f, top, 0.4f), new Vector3(17f, top, 1.2f), 8, Grime.Scuffs, 1f, 2f, 0.5f, 0.85f);
 
             city.AddSpot("Warehouse dock", b.TransformPoint(new Vector3(-12f, top + 0.05f, 2f)), 90f);
             city.GrindGoal(b, "Warehouse dock", "Boardslide 3 m of the flat rail", "Boardslide", new Vector3(-16.5f, 0.3f, -10.7f), new Vector3(16.5f, 1.4f, -9.3f), 3f);
@@ -633,6 +841,15 @@ namespace FlickCity
             Bench(b, new Vector3(-15f, ly, -10f), 0f);
             Tree(b, new Vector3(18f, ly, 12f), 1f);
             Tree(b, new Vector3(-19f, ly, -18f), 1.1f);
+            // water has run down the bottom; the tops are worn; shrubs along the outer edges, clear of the street banks
+            Wear.Scatter(deco, new Vector3(-2.3f, 0.006f, -23f), new Vector3(2.3f, 0.006f, 23f), 12,
+                new[] { Grime.Kind.Sand, Grime.Kind.DustRing, Grime.Kind.Leaves }, 1.5f, 4f, 0.5f, 0.9f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                SpotWear(new Vector3(side < 0 ? -23f : inner + 0.4f, ly, -23f), new Vector3(side < 0 ? -inner - 0.4f : 23f, ly, 23f), 6, 5, 0, 3);
+                foreach (float bz in side < 0 ? new[] { -12f, 14f, 21f } : new[] { -20f, -12f, 21f })
+                    Trees.Bush(b, new Vector3(side * 22.4f, ly, bz), R(deco, 0.7f, 0.95f), R(deco, 1f, 1.4f), deco);
+            }
 
             city.AddSpot("Ditch", b.TransformPoint(new Vector3(0f, 0.05f, -28f)), 0f);
             city.GrindGoal(b, "Ditch", "Grind 4 m of the ditch's lip", null, new Vector3(-7.2f, ly - 0.4f, -24f), new Vector3(7.2f, ly + 0.8f, 24f), 4f);
@@ -653,6 +870,19 @@ namespace FlickCity
                 Tree(b, new Vector3(x, CurbH, z), Range(0.8f, 1.2f));
                 i++;
             }
+
+            for (int i = 0, tries = 0; i < 12 && tries < 200; tries++)
+            {
+                float x = R(deco, -22f, 22f), z = R(deco, -22f, 22f);
+                if (Mathf.Abs(x) < 5.5f || Mathf.Abs(z) < 5.5f) continue;   // the paths, the rail and the benches
+                if (x > 0f && z > 4f) continue;                             // the terrace and its bank
+                Trees.Bush(b, new Vector3(x, CurbH, z), R(deco, 0.6f, 1.1f), R(deco, 0.9f, 1.6f), deco);
+                i++;
+            }
+            // leaves and cracks on the paths
+            Grime.Kind[] pathWear = { Grime.Kind.Leaves, Grime.Kind.Leaves, Grime.Kind.Crack, Grime.Kind.Puddle };
+            Wear.Scatter(deco, new Vector3(-23.5f, CurbH + 0.006f, -2.3f), new Vector3(23.5f, CurbH + 0.006f, 2.3f), 12, pathWear, 1.2f, 2.4f);
+            Wear.Scatter(deco, new Vector3(-2.3f, CurbH + 0.006f, -23.5f), new Vector3(2.3f, CurbH + 0.006f, 23.5f), 12, pathWear, 1.2f, 2.4f);
 
             FlatRail(b, new Vector3(-18f, CurbH, 3.2f), new Vector3(-4f, CurbH, 3.2f), 0.5f);
             Bench(b, new Vector3(-10f, CurbH, -3.4f), 90f);
@@ -712,6 +942,7 @@ namespace FlickCity
             Shapes.QuarterPipe(t, "Hilltop quarter pipe", new Vector3(0f, h, zt + 38f), 0f, 10f, 2.4f, 65f, 3f, Palette.Ramp, Palette.RampDeck);
             Bench(t, new Vector3(-22f, h, zt + 30f), 0f);
             Bench(t, new Vector3(22f, h, zt + 30f), 0f);
+            SpotWear(new Vector3(-29f, h, zt + 0.6f), new Vector3(29f, h, zt + 43f), 20, 10, 4, 8);
 
             city.AddSpot("Hilltop", new Vector3(0f, h + 0.05f, zt + 8f), 180f);
             city.SpeedGoal(t, "Hilltop", "Bomb the hill at 40 km/h", new Vector3(-6.5f, -1f, z0 - 30f), new Vector3(6.5f, h + 3f, zt), 40f / 3.6f);

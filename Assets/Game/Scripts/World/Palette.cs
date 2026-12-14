@@ -27,6 +27,9 @@ namespace FlickCity
         public static readonly Color LightGranite = new Color(0.62f, 0.61f, 0.62f);
         public static readonly Color Brick = new Color(0.58f, 0.32f, 0.26f);
         public static readonly Color Grass = new Color(0.33f, 0.52f, 0.25f);
+        // the hills round Flick City: a darker, rougher grass seen from far off; the bare earth of a tree pit
+        public static readonly Color Hillside = new Color(0.25f, 0.36f, 0.18f);
+        public static readonly Color Soil = new Color(0.22f, 0.17f, 0.12f);
         public static readonly Color Leaves = new Color(0.24f, 0.44f, 0.21f);
         public static readonly Color LeavesLight = new Color(0.30f, 0.50f, 0.22f);
         public static readonly Color Trunk = new Color(0.36f, 0.26f, 0.18f);
@@ -34,7 +37,8 @@ namespace FlickCity
         public static readonly Color Roof = new Color(0.33f, 0.30f, 0.29f);
         public static readonly Color RoofEdge = new Color(0.55f, 0.54f, 0.52f);
         public static readonly Color Wood = new Color(0.55f, 0.40f, 0.26f);
-        public static readonly Color Water = new Color(0.27f, 0.47f, 0.62f);
+        // water: what's under it seen through it (dark), the sky's reflection does the rest (it's always glossy)
+        public static readonly Color Water = new Color(0.10f, 0.22f, 0.27f);
         public static readonly Color Lamp = new Color(1.00f, 0.93f, 0.70f);
         public static readonly Color WarehouseWall = new Color(0.45f, 0.48f, 0.50f);
         // the real-world spots
@@ -132,6 +136,7 @@ namespace FlickCity
             public float Metres;        // how big one tile of the photo is
             public float Tint;          // 0 the photo's own colour, 1 the palette colour
             public float Smooth, Normal, AO, Macro, AntiTile, Grime, Metallic;
+            public float Detail;        // how much of the photo's own detail shows: 1 all of it, 0 its mean colour
         }
 
         static readonly Dictionary<int, Surface> surfaces = new Dictionary<int, Surface>();
@@ -142,6 +147,7 @@ namespace FlickCity
 
         static readonly int ColorId = Shader.PropertyToID("_Color");
         static readonly int TintId = Shader.PropertyToID("_Tint");
+        static readonly int PhotoMeanId = Shader.PropertyToID("_PhotoMean");
         static readonly int GlossId = Shader.PropertyToID("_Glossiness");
         static readonly int SmoothScaleId = Shader.PropertyToID("_SmoothScale");
         static readonly int MetallicId = Shader.PropertyToID("_Metallic");
@@ -169,12 +175,13 @@ namespace FlickCity
         }
 
         static void Define(Color c, string photo, float metres, float tint, float smooth = 1f, float normal = 1f,
-            float ao = 1f, float macroStrength = 0.12f, float antiTile = 0f, float grime = 0f, float metallic = 0f)
+            float ao = 1f, float macroStrength = 0.12f, float antiTile = 0f, float grime = 0f, float metallic = 0f,
+            float detail = 1f)
         {
             surfaces[Key(c)] = new Surface
             {
                 Photo = photo, Metres = metres, Tint = tint, Smooth = smooth, Normal = normal, AO = ao,
-                Macro = macroStrength, AntiTile = antiTile, Grime = grime, Metallic = metallic,
+                Macro = macroStrength, AntiTile = antiTile, Grime = grime, Metallic = metallic, Detail = detail,
             };
         }
 
@@ -196,11 +203,16 @@ namespace FlickCity
             Define(ParkConcrete, "Concrete034", 1.6f, 0.5f, 1.2f, 0.8f, 1f, 0.15f, 1f);
             Define(Ramp, "Concrete034", 1.6f, 0.5f, 1.2f, 0.8f, 1f, 0.12f);
             Define(RampDeck, "Concrete024", 2.5f, 0.7f, 0.8f, 1f, 1f, 0.15f);
-            // honed, not polished: the photo's fine speckle at a larger size, and rough (polished, it shimmered and mirrored the sky)
-            Define(Granite, "Granite002A", 2.6f, 0.85f, 0.3f, 0.4f, 1f, 0.1f, 0.5f, 0.3f);
-            Define(LightGranite, "Granite002A", 2.6f, 0.75f, 0.3f, 0.4f, 1f, 0.1f, 0.5f, 0.3f);
+            // Granite (ledges, steps, plinths) honed, not polished: rough (polished, it shimmered and mirrored the sky),
+            // the photo's black and white speckle toned well down, so close up it's stone and from a few metres a
+            // grey with a fine grain (at full strength it read as gravel). The light granite that plazas and
+            // forecourts are paved with is laid as 60 cm slabs: the paving photo's joints, its moss and stains toned
+            // down, the whole tinted the granite's pale grey (no turned second copy: its joints would cross these).
+            Define(Granite, "Granite002A", 1.5f, 0.85f, 0.3f, 0.4f, 1f, 0.1f, 0.5f, 0.3f, 0f, 0.4f);
+            Define(LightGranite, "PavingStones136", 2.4f, 1f, 0.55f, 0.9f, 1f, 0.12f, 0f, 0.3f, 0f, 0.6f);
             Define(Brick, "Bricks101", 2f, 0.15f, 1f, 1.2f, 1f, 0.1f, 0f, 0.5f);
             Define(Grass, "Grass004", 1.4f, 0.35f, 0.8f, 1f, 1f, 0.3f, 1f);
+            Define(Hillside, "Grass004", 5f, 0.75f, 0.6f, 1f, 1f, 0.5f, 1f);
             Define(Leaves, "Grass004", 0.8f, 0.6f, 0.8f, 1f, 1f, 0f);
             Define(LeavesLight, "Grass004", 0.8f, 0.6f, 0.8f, 1f, 1f, 0f);
             Define(PalmLeaves, "Grass004", 0.8f, 0.6f, 0.8f, 1f, 1f, 0f);
@@ -234,6 +246,7 @@ namespace FlickCity
         static Material Make(Color color, float gloss, float metallic, bool plain)
         {
             Color32 c = color;
+            if (Key(c) == Key(Water)) gloss = Mathf.Max(gloss, 0.93f);   // even where it's laid down like paint
             long key = ((long)c.r << 32) | ((long)c.g << 24) | ((long)c.b << 16)
                        | ((long)Mathf.RoundToInt(gloss * 100f) << 8) | (long)Mathf.RoundToInt(metallic * 100f)
                        | (plain ? 1L << 40 : 0L);
@@ -255,6 +268,8 @@ namespace FlickCity
                     m.SetTexture(NormTexId, nrm);
                     m.SetFloat(ScaleId, 1f / s.Metres);
                     m.SetVector(TintId, Tint(color, s.Photo, s.Tint));
+                    Vector3 mean = Means.TryGetValue(s.Photo, out Vector3 mv) ? mv : new Vector3(0.5f, 0.5f, 0.5f);
+                    m.SetVector(PhotoMeanId, new Vector4(mean.x, mean.y, mean.z, s.Detail));
                     m.SetFloat(SmoothScaleId, s.Smooth);
                     m.SetFloat(NormalId, s.Normal);
                     m.SetFloat(AOId, s.AO);

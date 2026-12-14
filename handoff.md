@@ -1,6 +1,6 @@
 # Flick City handoff
 
-Written 2026-10-29, updated 2026-12-08. Everything was done on the branch
+Written 2026-10-29, updated 2026-12-14. Everything was done on the branch
 `realism-update` (made from `main` at `c28dff5`) and was **merged into `main` on 2026-12-06** (a
 fast-forward, no merge commit), so `main` now has all of it and is the branch to work on. On GitHub as
 `mish907/ItsSkate` (remote `origin`, https://github.com/mish907/ItsSkate), **public since 2026-12-08**. Before it went
@@ -41,7 +41,9 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.28 is built**: `Builds/Skate v0.28.apk` (66.0 MB, built 2026-12-10 in 9.4 minutes; the replay; tag `v0.28`,
+- **The APK of version 0.29 is built**: `Builds/Skate v0.29.apk` (85.0 MB, built 2026-12-14 in 8.2 minutes; motion capture,
+  five more people, the greener and more worn city; tag `v0.29`, and on the GitHub release v0.29).
+  `Builds/Skate v0.28.apk` (66.0 MB, built 2026-12-10 in 9.4 minutes; the replay; tag `v0.28`,
   and on the GitHub release v0.28). The first try crashed when the GPU reset mid-build (D3D12 "device removed", with
   the PC build of the game running); it built with `-nographics` added to the command below.
   `Builds/Skate v0.27.apk` (65.9 MB, built 2026-12-10 in 10 minutes; music, sound volumes, the new map page, BACK and
@@ -104,6 +106,141 @@ after 0.8, at the user's request.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
+
+## Version 0.29: mocap push, new people, a greener and more worn city (2026-12-14)
+
+Version raised to 0.29 (`ProjectSetup.cs`, version code 29). It gathers four pieces of work, all asked for as "more
+realistic graphics, and a more realistic push and stance, compared with the Skate games": the photographic look and
+the push and standing below (2026-12-10), then motion capture for the push and riding, the skater's model and five
+more real people, and the city's detail (2026-12-13/14). The temporary harness that took the before/after pictures
+(`LookHarness.cs`, and `Editor/ShotBuild.cs` for a Windows build with it) was deleted before the commit.
+
+### Motion capture (`SkaterRig.Mocap.cs`, `MocapClip.cs`, `Editor/MocapImport.cs`)
+
+- The user chose motion capture over hand-tuning the procedural pose (see the summary at the top of
+  `SkaterRig.Mocap.cs`). Two Mixamo clips the user downloaded with their own Adobe login, "Skateboard Kick Push" and
+  "Skateboarding Idle", are in `Assets/Game/Mocap/` as FBX. **That folder is git-ignored**: Mixamo's terms let you
+  use the motion in a game, not hand the files out, and the repo is public. Only the bakes in
+  `Resources/Mocap/*.asset` are committed and built in.
+- `MocapImport` (an `AssetPostprocessor`) bakes each FBX in that folder: the joints the rig needs (`MocapJoint`: hips,
+  knees, ankles, toes, spine, neck, shoulders, elbows, wrists, head) every frame at 30 fps in rider space, in leg
+  lengths from the front ankle, mirrored to regular if needed; for a push it finds when the back foot leaves the
+  board, touches down, lifts and gets back on.
+- `SkaterRig.ApplyMocap`: rolling, the ride clip loops; pushing, the push clip is stretched to the rig's own push
+  timing; the board, the foot on it, the planted foot on the ground and where the rider looks stay the rig's. Popping,
+  in the air, grinds, manuals, grabs, mongo pushes and standing with a foot down fade back to the rig's own pose.
+  `SkaterRig.UseMocap` turns it off; `MocapTurn` (1) squares the recording's body angle to the rig's.
+- The push stroke is a little longer (`PushStroke` 0.72, was 0.62). The arms were tried in several ways and the user
+  wanted them back exactly as they were: **don't change the arms unless asked.**
+
+### The skater's model and five more people
+
+- `FlickHuman.shader` / `FlickHumanLit.hlsl` (new): more fill light in the shadows (`_Fill` 2.6), a softer rim
+  (0.5), gentler ambient occlusion on skin and cloth, soft hair edges (the hair's solid part cut at 0.55 and the rest
+  blended in a second pass after the sky, `HumanBody` sets `_HeadPos` for it).
+- Five more Microsoft Rocketbox people (MIT, like the first four) in `Resources/Skaters`: `Male_Adult_16` (blue tee
+  and jeans), `Male_Adult_18` (grey hoodie), `Male_Adult_17` (track jacket and cap), `Male_Adult_12` (denim jacket),
+  `Female_Adult_17` (green tee and jeans). `HumanImport` (version 3) keeps their faces at 2048 (`head_color`,
+  `head_normal`), everything else at 1024. Their names are in `Wardrobe.People` and in Hebrew and Russian.
+- **New players start as the track jacket** (`SkaterLook.Person = 7`, was 1). Saved skaters keep their choice.
+- The APK is 85.0 MB (0.28 was 66.0), mostly the new people's textures.
+
+### The city's detail (`CityBuilder`, `Grime.cs`, `Landscape.cs`, `Trees.cs`, `FlickDecal.shader`)
+
+Compared with Skate 3's frames: greenery everywhere, worn ground, hills round the city.
+
+- **Wooded hills** (`Landscape.Hills`): a terrain mesh in 15 m cells out to 620 m beyond the ground, flat for 30 m and
+  then rising to 18-94 m (fractal noise plus ridges), `Palette.Hillside` (Grass004). A forest on a jittered 11 m grid
+  behind the wall and over the hills (`Trees.Forest`: pine and broadleaf crowns, one mesh per eighth of the circle, no
+  shadows), cleared round the hill road. They fade into the haze, so the city no longer ends at bare walls.
+- **Gardens and greenery**: each house gets a front lawn, a concrete driveway, a path to its door and a hedge with gaps
+  for both (`FrontGarden`; `Trees.Hedge` is a solid core with a collider and leaf clumps over it), and corner bushes;
+  the back gardens a lawn, three trees and bushes. Street trees in soil pits along the sidewalks (`StreetTree`),
+  shrubs in planters that had no tree, bushes in the park, the plaza, the school and along the ditch (`Trees.Bush`).
+- **Wear on the ground** (`Grime.cs`, `FlickDecal.shader`, `Resources/FlickCity_Decal.mat`): flat cards just above
+  the ground, cut from a 512 × 640 texture drawn in code (oil, drips, cracks, skid marks, gum, old patches, board
+  scuffs, dirt, dried puddles, dust, sand, fallen leaves, worn wheel tracks). The shader lights each with the ground's
+  sun, shadow and sky light and blends it over by its alpha, so pale dust shows on asphalt and dark oil on concrete;
+  it fades out 50-90 m away. `CityBuilder.RoadWear` lays them on every street (oil mid-lane, cracks, sand in the
+  gutters, dust, patches, skid marks before each stop line, wheel tracks down each lane), `SpotWear` over every spot,
+  `SidewalkWear` along sidewalks. Decor uses its own random numbers (`deco`), so the existing layout is unchanged.
+  `CityBuilder.Wear` is flushed with the detail meshes per block; `Ledge()` adds none (the park editor uses it).
+
+### Verification that was done (mocap, model, city)
+
+- Windows builds with no errors after each step, and pictures from the harness: the push from the side and behind,
+  standing, all nine people from the front and back, the default new player, and the city from 5 places plus every
+  spot, before and after. The wear shows at the skatepark, plaza, parking lot and ditch; on the main roads it stays
+  faint (the asphalt photo is busy already). No exceptions in the logs.
+
+### Not verified yet (mocap, model, city)
+
+- **On a phone**: frame rate with the hills, the forest (thousands of leaf cards behind the wall), the decals and the
+  2048 faces. If it's slow, `Landscape` (forest spacing 11 m, reach 330 m) is the first thing to thin.
+- Mocap with every person, goofy and switch; the fallen leaves in the ditch look a little orange.
+
+### The photographic look, the push and standing still (2026-12-10)
+
+The user asked for more realistic graphics and a more realistic push and stance when stopped.
+
+- **Haze in the air** (`Shaders/FlickAtmosphere.hlsl`, new): exponential height fog worked out per pixel along the
+  ray from the camera, so the far city fades into haze, more at street level than up high (half as dense 58 m up).
+  Its colour is the sky's horizon colour, warmer and brighter looking toward the sun. `FlickWorld`, `FlickFoliage`,
+  `FlickHuman` and `FlickCharacter` call `FlickAtmosphere(color, positionWS)` where they had URP's `MixFog` (their
+  `fogFactor` varyings are still there, unused). It only runs in the `FOG_*` variants, so the scene fog still has to
+  be on (`Game.SetupLighting` keeps Linear 50-420 just for the keyword; `MiniMap` turns it off for its picture, so the
+  map has no haze). Everything in the haze is set by `Sky.SetAtmosphere` as globals (`_FlickAtmoSun`, `_FlickAtmoHaze`,
+  `_FlickAtmoGlow`, `_FlickAtmoFog`): `Sky.HazeDensity` 0.002/m, `HazeFalloff` 0.012/m, `HazeClear` 20 m (no haze
+  nearer), `SunGlow` 0.55, and everything is fully haze by the far clip less 10 m (`Game.FarClip` 450), so nothing
+  pops at the far plane.
+- **Sky** (`FlickSky.shader`, `Sky.cs`): a paler zenith (0.44, 0.63, 0.90; was 0.25, 0.50, 0.86) that fades to the
+  same haze colour at the horizon (so the city and the sky meet in one haze), a quadratic gradient, a softer sun
+  glow. The clouds are lit: two samples toward the sun give each point how much cloud the light passes through, so
+  they're bright on the sun side, grey-blue in their own shade, with a bright edge against the sun, and fade into the
+  haze far off.
+- **Light and grade** (`Game.SetupLighting`, `PostFX`): sun 2.3 (was 1.5), slightly warm (1, 0.94, 0.85), full
+  shadow strength (was 0.88); a brighter, cooler sky-lit ambient (sky 0.60/0.68/0.82, equator 0.56/0.58/0.60, ground
+  0.50/0.46/0.40) so shadows are dark and blue but the backlit skater still reads. Exposure -0.3 (was +0.3), contrast
+  8 (14), saturation 0 (14), temperature 3, bloom threshold 1.1 / intensity 0.3 / scatter 0.65, vignette 0.18. The
+  concrete is no longer near-white and the colours look like a photo rather than a poster. Reflection probe 256 (was
+  128; it renders only when a map loads).
+- **Surfaces** (`Palette`): water dark and glossy (0.93) so it shows the sky like a real fountain, not flat blue;
+  granite tiles 1.5 m (were 2.6, which looked blotchy at this scale).
+- **The push** (`Skater.cs`): the shove now builds, peaks mid-stroke and eases off (half a cosine over
+  `pushContact`; `pushTotal` replaces `pushRate`, the total is the same), so the board surges instead of speeding up
+  evenly. From a standstill the speed goes 0.02, 0.33, 0.89, 1.58, 1.83 m/s at 0.20, 0.26, 0.33, 0.41, 0.47 s.
+- **The body during it** (`SkaterRig.Animate`): `inertia`, a spring (ω 8, ζ 0.6, at most 8 cm) for the body's
+  momentum against the board: while the foot shoves, the hips lead (the push goes through the leg into the body);
+  any other change of speed (braking, a powerslide, a landing) moves the board first and the body lags or carries
+  on, tipping the pelvis with it (110°/m). The board rolls 3.5° onto the side the foot pushes from while it's down;
+  the push leans the rider further forward (crouch 0.46, bend ×16); the heel kicks 0.2 m up at a slow push to
+  0.4 m at 6.5 m/s (was always 0.45).
+- **Standing still** (`SkaterRig.Animate`): the foot comes down after 0.7 s stopped (was 1.2). With it down the
+  weight goes onto it: the hips move 0.75 of the way to a point 60% toward the ground foot and drop until that leg
+  is nearly straight (0.97 of its length; the ground is lower than the board), so the knee on the board bends; the
+  pelvis drops 5° on the ground side and the spine takes 80% of that back out, so the shoulders stay level. The foot
+  on the board idly rolls it a few centimetres to and fro (`fidget`, the wheels turn with it), and the breathing is
+  deeper.
+
+#### Verification that was done (look, push, standing)
+
+- Compiles with no new warnings (Roslyn, game and editor). Four Windows builds with no errors and no shader
+  errors, and a temporary harness (since deleted) that took the same pictures before and after: three maps from
+  street level and up high, the skater from the front, a push from standing in slow motion from the side, a rolling
+  push from behind and from three-quarters, braking and stopping, standing. The look went through three rounds (the
+  first two had too deep a blue sky). After: a soft blue sky, shaded clouds, dark blue-tinted shadows, dark asphalt,
+  dark mirror-like water, finer granite, haze only in the distance. The push and stand frames look right (the foot
+  plants and kicks back, the body leans into it, the board doesn't slide under the feet; standing, the weight is on
+  the ground foot and the board knee is bent); the speed log shows the curve above. No errors in the logs.
+
+#### Not verified yet (look, push, standing)
+
+- **On a phone**: frame rate with the haze (a few more instructions per pixel in every world shader) and the
+  256 probe; how the grade looks on a phone screen (it's darker than before: if it looks dull, saturation 0 → +4,
+  or exposure -0.3 → -0.15); the Gfx low setting with the haze.
+- The replay plays the new motion (it records the transforms and `WheelTurn`, so it should), the real people's
+  standing pose (checked only on the default person), riding goofy and mongo stands, the coach and rivals standing.
+- Night or other lighting doesn't exist; if it's added, `Sky.SetAtmosphere` has to be called again with the new sun.
 
 ## Version 0.28: the replay (2026-12-10)
 
@@ -1530,9 +1667,10 @@ customisable skater and make it more lifelike (not import a scanned model).
 - `GrindBook` table: points, rate and friction per grind; `SurfaceFriction`
   per rail kind.
 - `PostFX` fields: exposure (stops), bloom, contrast and saturation (−100..100),
-  temperature, vignette, fisheye. `Game.SetupLighting`: sun, ambient, fog
-  distances. `Sky`: zenith and horizon colours (the horizon is also the fog
-  colour); `FlickSky.shader`: cloud cover, scale and drift.
+  temperature, vignette, fisheye. `Game.SetupLighting`: sun (2.3), ambient, `FarClip`.
+  `Sky`: zenith and horizon colours (the horizon is also the haze colour), the haze
+  (`HazeDensity`, `HazeFalloff`, `HazeClear`, `SunGlow`); `FlickSky.shader`: cloud cover,
+  scale and drift, and the cloud light (the 2.4 in `exp(-towardSun * 2.4)`, the silver lining's 1.4).
 - `SkateCamera.Low`: height, distance, look height and ahead, FOV;
   `MaxHorizontalFov`; the landing dip's kick (0.3 × fall speed) and spring.
 - `Hud`: `Condense` (0.8), `Accent`, the text sizes in `EnsureStyles`.
@@ -1543,7 +1681,9 @@ customisable skater and make it more lifelike (not import a scanned model).
   `OllieFront`/`OllieBack`, `SlideZ`), and in `Animate` the hip offsets, carve crouch,
   buzz and sway amounts.
 - The legs: `PushReach` (tap to touch-down, also the Skater's), `PushStroke`,
-  `PushRecover`; `OllieTuck`, `FlipClear`; the landing spring's kick
+  `PushRecover`; the push's heel kick (0.2-0.4 m), crouch (0.46) and board roll (3.5°); the body's
+  momentum spring (`inertia`: 0.007 / 0.005 per m/s², ω 8, ζ 0.6, ±8 cm, 110°/m of pelvis tip); standing
+  (`idleTime` 0.7 s, the hips' 0.75 / 0.6 toward the ground foot, 0.97 leg reach, 5° pelvis drop, `fidget` 0.14 m); `OllieTuck`, `FlipClear`; the landing spring's kick
   (1.6 × impact in `Land`) and its ω/ζ (13, 0.7) in `Animate`; the pop's
   pitch curve (24°, 0.06/0.11/0.28 s) and slide timings; the flick and scoop
   offsets in the flip block.

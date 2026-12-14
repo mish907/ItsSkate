@@ -275,6 +275,34 @@ Menu → Learn to skate. Not in 0.18.
 - [ ] After a S.K.A.T.E. game against the computer, the rival is still in the replay and looks right
 - [ ] The game doesn't slow down while skating for a long time (Show FPS) and doesn't get slower to open the replay
 
+## 18. The photographic look, the push and standing (after 0.28)
+
+- [ ] FPS on High in Flick City compared with 0.28 on the same street: ______ vs ______ (the haze adds a little to every pixel)
+- [ ] Settings → Graphics → Low still runs well: ______ FPS, and the haze is still there
+- [ ] The picture isn't too dark or dull on the phone's screen (if it is: `PostFX` exposure -0.3 → -0.15, or saturation 0 → +4)
+- [ ] The far city fades into a soft haze, and nothing pops in or out at the edge of the view
+- [ ] Clouds look lit (bright toward the sun, grey in their shade), not painted on
+- [ ] A push from a standstill surges forward (slow, then quick, then easing off), not a steady slide
+- [ ] Pushing at speed: the body leans into it and the heel kicks up behind; slow pushes hardly lift the heel
+- [ ] Braking or a powerslide: the body carries on a little over the board, and it doesn't look wobbly
+- [ ] Stopped: after about a second the foot comes down, the weight goes onto it and the board rolls a little under
+      the other foot. Check as a real person, as your own skater, goofy and when the stop is mongo
+- [ ] The replay shows the new push and standing the same as the game
+
+## 19. Motion capture, the new people and the city (0.29)
+
+- [ ] FPS in Flick City on High and Low compared with 0.28, looking toward the hills: ______ vs ______
+- [ ] The APK installs over 0.28 and its size is reasonable: ______ MB
+- [ ] Pushing and riding along look like a real skater (the recorded motion), for a real person and your own skater,
+      regular and goofy, and fade smoothly into ollies, grinds and manuals and back
+- [ ] A new player starts in the track jacket and cap; an old save keeps its skater
+- [ ] The five new people (blue tee, grey hoodie, track jacket, denim jacket, green tee) look right in the menu, riding
+      and in a bail; their faces are sharp up close
+- [ ] The hills and woods behind the city fade into the haze, with no seam or flicker at the wall
+- [ ] Gardens, hedges and street trees: you can't get stuck in a hedge, and riding into one stops you like a wall
+- [ ] Wear on the ground (oil, cracks, skid marks, scuffs, sand, leaves) doesn't flicker or shimmer as you ride over it
+- [ ] The park editor still works and its pieces have no stray marks
+
 ## Already known (no need to report)
 
 - The help screen doesn't mention the park editor yet.

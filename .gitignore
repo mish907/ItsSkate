@@ -35,3 +35,8 @@ Thumbs.db
 # Freesound recordings (CC0) as downloaded and decoded; only the trimmed clips in Resources/Sounds are kept
 Tools/sounds/raw/
 Tools/sounds/wav/
+
+# motion capture as downloaded (Mixamo and the like let you use it in a game, not hand the files out); only the bakes
+# in Assets/Game/Resources/Mocap are kept
+Assets/Game/Mocap/
+Assets/Game/Mocap.meta

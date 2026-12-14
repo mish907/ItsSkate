@@ -17,7 +17,7 @@ game of S.K.A.T.E., 1-Up, score attack) and tick off **spot goals**. New to it?
 opens the game and pauses it.
 
 Everything is our own (the code, the cities, the code-built skater and the name),
-except the four real people, who are
+except the nine real people, who are
 **Microsoft Rocketbox** avatars (MIT licence, see
 `Assets/Game/Resources/Skaters/ROCKETBOX_LICENSE.txt`), the photo surfaces,
 which are **ambientCG** materials (CC0, public domain, see
@@ -303,11 +303,19 @@ so rename it if you like (see `ProjectSetup.cs`).
 - **Graphics**: Unity's **Universal Render Pipeline (URP)** with physically
   based lighting: soft sun shadows in four cascades (sharp right round the
   skater), screen-space ambient occlusion (soft contact shadows in corners,
-  under benches and round your feet), a sky-lit ambient, reflections, and the
-  console skate games' sunny look: a blue sky with drifting clouds that pales
-  into a hazy horizon (the far city fades into it), bright clean concrete,
-  punchy colour with cool shadows and warm highlights, filmic (ACES) tone
-  mapping, bloom round the sun and a light vignette. Downtown towers are glass.
+  under benches and round your feet), a sky-lit ambient, reflections, and a
+  look graded like a photo of a sunny day: strong warm sunlight with dark,
+  blue-tinted shadows, a soft blue sky that pales toward the horizon, drifting
+  clouds lit by the sun (bright on its side, grey-blue in their own shade, with
+  a bright edge against it), and haze in the air that thickens with distance and
+  near the ground and glows toward the sun, so the far city and the sky meet in
+  it. Natural colour, filmic (ACES) tone mapping, a little bloom round the sun
+  and a light vignette. Downtown towers are glass; fountains are dark water
+  that mirrors the sky.
+  Flick City sits among wooded hills that fade into the haze, its houses have
+  front lawns, hedges and driveways, trees line the sidewalks, and the ground is
+  worn: oil stains, cracks, skid marks before the stop lines, board scuffs and
+  gum at the spots, sand in the gutters and fallen leaves.
   City surfaces have procedural detail and matching bumps (concrete grain,
   sidewalk joints, asphalt, bricks, wood, brushed metal, window frames). The skater's skin
   scatters light (soft, warm shadow edges; ears glow against the sun), hair has
@@ -330,25 +338,34 @@ so rename it if you like (see `ProjectSetup.cs`).
   Too slow to clear the coping, you stall there and roll back in. Over a spine
   you carry on down the other side.
 - **Ragdoll bails** with a slam score.
-- **Real people**: by default you skate as one of four real people (photo
-  textured skin, hair and clothes, normal-mapped): jacket and cargos, black tee
-  and jeans, hoodie and shorts, or grey tee and jeans. They follow the same
+- **Real people**: by default you skate as one of nine real people (photo
+  textured skin, hair and clothes, normal-mapped, with sharper faces): a track
+  jacket and cap (a new player starts as him), jacket and cargos, black tee and
+  jeans, hoodie and shorts, grey tee and jeans, blue tee and jeans, a grey hoodie,
+  a denim jacket, or a green tee and jeans. They follow the same
   riding animation as the built skater below, sized to their own proportions
   (hands and feet reach for the same spots with IK), fingers relaxed, and they
   ragdoll in bails. Pick one under **Skater → Rider → Person**, with your height
   and stance; "Build your own" brings back the built skater and all its options.
 - **Your own skater**: a modelled person (one smooth skinned body with a face,
   eyes, hair and clothes) who rides like a real skater (the posture was
-  compared frame by frame with EA's *Skate 3*): knees bent with the hips back
+  compared frame by frame with EA's *Skate 3*; riding along and pushing, the
+  body follows **motion capture** of a real skater): knees bent with the hips back
   over the heels, front foot angled over the front bolts, hips and shoulders
   open toward the nose, looking ahead, arms loose. Pushes properly: the body
   turns to face straight ahead, the foot on the board points along it and the
   knee bends to let the other reach the ground; that foot plants and stays
   where it touched down while the board rolls away (a long shove from a
   standstill, a quick dab at speed), comes up onto the ball of the foot, and
-  the heel kicks up high behind before it swings back onto the board, or
+  the heel kicks up behind (higher the faster you go) before it swings back onto the board, or
   straight into the next push if you keep pushing, the arms swinging wide. The board
-  speeds up while the foot is on the ground. **You always push with the same
+  speeds up while the foot is on the ground: the shove builds, peaks and eases
+  off, so it surges rather than speeding up evenly. The rider leans into it and the
+  hips lead, the board rolls a little onto the edge on the pushing side, and when
+  the board slows under you (braking, a powerslide) the body carries on a little.
+  **Stopped**, the pushing foot steps down onto the ground and takes the weight:
+  that leg straight, the hips over it, the pelvis dropping on that side and the
+  knee on the board bent, the board rolling idly to and fro under the other foot. **You always push with the same
   foot** (the left one for a goofy rider), riding switch and rolling fakie too:
   when that's the foot at the front of the way you're going, you push mongo,
   standing on the back bolts and pushing from the heel side. Sits back into heel-side carves and
@@ -602,6 +619,7 @@ Assets/Game/Scripts/Skater   Skater.cs (physics and tricks), SkaterRig.cs (posin
                              SkaterLook.cs (the player's choices and the wardrobe lists),
                              BodyBuilder.cs (the skinned body, face, hair, hats, clothes, shoes),
                              HumanBody.cs (a real person, posed from the rig's skeleton),
+                             SkaterRig.Mocap.cs and MocapClip.cs (motion capture over the rig's pose),
                              BoardBuilder.cs (deck, graphics, grip, trucks, wheels), MeshKit.cs,
                              FlickStick.cs (trick stick), TrickBook.cs (tricks, grinds, grabs),
                              ScoreKeeper.cs,
@@ -612,16 +630,20 @@ Assets/Game/Scripts/World    CityBuilder.cs (Flick City), WorldSpots.cs (the rea
                              Props.cs (lamps, signals, hydrants, cars ...), Trees.cs (trees, palms, the leaf texture),
                              Goals.cs (spot goals), ParkKit.cs (the park editor's pieces),
                              GrindRail.cs, Palette.cs (colours → photo surfaces, facades),
-                             Sky.cs (the sky material, its cloud noise, the haze)
+                             Sky.cs (the sky material, its cloud noise, the haze),
+                             Landscape.cs (the hills and woods round Flick City), Grime.cs (wear on the ground)
 Assets/Game/Shaders          FlickWorld.shader (city surfaces), FlickFoliage.shader (leaves), FlickCharacter.shader (skin, hair,
                              cloth and the board's graphics), FlickHuman.shader (the real people),
-                             FlickSky.shader (sky and clouds); all URP shaders
-Assets/Game/Resources/Skaters the four real people (Rocketbox: model, 1024² textures, MIT licence)
+                             FlickSky.shader (sky and clouds), FlickDecal.shader (wear on the ground),
+                             FlickAtmosphere.hlsl (the haze); all URP shaders
+Assets/Game/Resources/Skaters the nine real people (Rocketbox: model, 1024² textures, 2048² faces, MIT licence)
+Assets/Game/Resources/Mocap  the baked motion capture (the FBX files it comes from stay in Assets/Game/Mocap, git-ignored)
 Assets/Game/Resources/Surfaces the photo surfaces (ambientCG, CC0): <id>_c colour + smoothness, <id>_n normal, AO, height
 Assets/Game/Settings         the URP pipeline asset and its High/Low renderers (made by ProjectSetup)
 Assets/Game/Editor           ProjectSetup.cs (first-time setup, URP settings, version), BuildTools.cs (APK build),
                              ParkShots.cs (renders every park piece), ParkEditorTests.cs (plays the park editor),
-                             HumanImport.cs (import settings for the real people), SurfaceImport.cs (the photo surfaces)
+                             HumanImport.cs (import settings for the real people), SurfaceImport.cs (the photo surfaces),
+                             MocapImport.cs (bakes motion capture FBX files)
 ```
 
 Tuning values (push speed, gravity, pop height, spin speed ...) are at the top

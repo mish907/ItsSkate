@@ -26,6 +26,11 @@ namespace FlickCity
             new Person { Folder = "Male_Adult_09" },
             new Person { Folder = "Female_Adult_12", Female = true },
             new Person { Folder = "Female_Adult_08", Female = true },
+            new Person { Folder = "Male_Adult_16" },
+            new Person { Folder = "Male_Adult_18" },
+            new Person { Folder = "Male_Adult_17" },
+            new Person { Folder = "Male_Adult_12" },
+            new Person { Folder = "Female_Adult_17", Female = true },
         };
 
         class Limb
@@ -40,9 +45,12 @@ namespace FlickCity
         public BodyDims Dims { get; private set; }
 
         Transform rig;
+        static readonly int HeadPosId = Shader.PropertyToID("_HeadPos");
         SkinnedMeshRenderer[] renderers;
         readonly List<Material> materials = new List<Material>();
         Transform pelvis, spine, spine1, spine2, neck, head;
+        Material hair;
+        Vector3 hairMid;   // the middle of the hair, in the head bone's space
         Quaternion offPelvis, offSpine, offSpine1, offSpine2, offNeck, offHead;
         Vector3 hipMid;   // between the hip joints, in the pelvis' space
         Limb legL, legR, armL, armR;
@@ -129,6 +137,8 @@ namespace FlickCity
             // ----- how each bone sits against the rig's own skeleton in its bind pose -----
             // The rig's spine, head and feet stand square to the rig there, so these are rotations from the rig.
             Quaternion inv = Quaternion.Inverse(rig.rotation);
+            // (the middle of the hair: a little above the head bone, which sits at the top of the neck)
+            hairMid = head.InverseTransformPoint(head.position + rig.up * (0.11f * k));
             offPelvis = inv * pelvis.rotation;
             offSpine = inv * spine.rotation;
             offSpine1 = inv * spine1.rotation;
@@ -182,9 +192,14 @@ namespace FlickCity
                     m.EnableKeyword("_ALPHATEST_ON");
                     m.SetFloat("_Cull", 0f);
                     m.SetFloat("_Smoothness", 0.35f);
+                    // a firmer cut for the solid part, the rest blended in after the sky by the soft-edge pass
+                    m.SetFloat("_Cutoff", 0.55f);
+                    m.renderQueue = 2501;
+                    hair = m;
                 }
                 else
                 {
+                    m.SetShaderPassEnabled("SRPDefaultUnlit", false);
                     m.SetTexture("_BaseMap", T(part + "_color"));
                     m.SetTexture("_BumpMap", T(part + "_normal"));
                     m.SetTexture("_SpecMap", T(part + "_specular"));
@@ -244,6 +259,11 @@ namespace FlickCity
             spine2.rotation = ch * offSpine2;
             neck.rotation = Quaternion.Slerp(ch, hd, 0.4f) * offNeck;
             head.rotation = hd * offHead;
+            if (hair != null)
+            {
+                Vector3 c = head.TransformPoint(hairMid);
+                hair.SetVector(HeadPosId, new Vector4(c.x, c.y, c.z, 1f));
+            }
 
             // the rider faces the hips' +X in both stances (a goofy rig is turned round, not mirrored, there)
             Vector3 facing = hips * Vector3.right;

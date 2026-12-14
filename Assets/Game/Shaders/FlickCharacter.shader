@@ -46,6 +46,7 @@ Shader "FlickCity/Character"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "FlickAtmosphere.hlsl"
 
             // MeshKit.Kind
             #define KIND_SKIN 1
@@ -211,7 +212,7 @@ Shader "FlickCity/Character"
                 half3 sky = SampleSH(N);
                 color += GlobalIllumination(brdf, sky, aoIndirect * occlusion, i.positionWS, N, V);
                 color += sheen * sky * aoIndirect * occlusion;
-                color = MixFog(color, i.fogFactor);
+                color = FlickAtmosphere(color, i.positionWS);
                 return half4(color, 1);
             }
             ENDHLSL
