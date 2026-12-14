@@ -234,25 +234,34 @@ namespace FlickCity
         /// The streets' wear: oil down the middle of the lanes, cracks, dirt along the gutters, patched asphalt, and tyre
         /// marks in the lanes coming up to every stop line. One mesh per street.
         /// </summary>
-        static void RoadWear(Transform root)
+        /// <summary>
+        /// Wear down the streets of a grid of blocks like Flick City's: the north-south streets at -120 + 60k for k from
+        /// xFrom to xTo, the east-west ones at -120 + 60k for k from 0 to 4 (as <see cref="RoadMarkings"/> draws them).
+        /// </summary>
+        internal static void RoadWear(Transform root, int xFrom = 0, int xTo = 4, int seed = 4321)
         {
             var t = new GameObject("Road wear").transform;
             t.SetParent(root, false);
-            var r = new System.Random(4321);
+            var r = new System.Random(seed);
+            float x0 = -120f + Pitch * xFrom, x1 = -120f + Pitch * xTo;
             var w = new Grime.Batch();
             var works = new System.Random(8765);
             var cones = new Shapes.MeshBatch();
-            for (int k = 0; k < 5; k++)
+            for (int k = Mathf.Min(0, xFrom); k <= Mathf.Max(4, xTo); k++)
             {
                 float c = -120f + Pitch * k;
                 for (int dir = 0; dir < 2; dir++)
                 {
                     // dir 0: the north-south street at x = c; dir 1: the east-west one at z = c
+                    if (dir == 0 ? k < xFrom || k > xTo : k < 0 || k > 4) continue;
                     Vector3 P(float across, float along) => dir == 0 ? new Vector3(c + across, 0f, along) : new Vector3(along, 0f, c + across);
                     float yaw = dir == 0 ? 0f : 90f;
-                    for (float s = -125f; s < 125f; s += R(r, 2.5f, 6f))
+                    // along the street: z for a north-south one, x for an east-west one; the crossings on it
+                    float from = dir == 0 ? -120f : x0, to = dir == 0 ? 120f : x1;
+                    int cFrom = dir == 0 ? 0 : xFrom, cTo = dir == 0 ? 4 : xTo;
+                    for (float s = from - 5f; s < to + 5f; s += R(r, 2.5f, 6f))
                     {
-                        bool junction = NearCrossing(s);
+                        bool junction = NearLine(s, cFrom, cTo);
                         if (!junction && r.NextDouble() < 0.5)
                             w.Add(P((r.NextDouble() < 0.5 ? -3f : 3f) + R(r, -0.5f, 0.5f), s), yaw + R(r, -15f, 15f),
                                 R(r, 0.6f, 1.2f), R(r, 0.9f, 2.4f), Pick(r, Grime.Oils), R(r, 0.5f, 0.95f));
@@ -278,7 +287,7 @@ namespace FlickCity
                         }
                     }
                     // the tyres wear two paler bands down each lane
-                    for (float s = -122f; s < 122f; s += R(r, 7f, 11f))
+                    for (float s = from - 2f; s < to + 2f; s += R(r, 7f, 11f))
                         for (int lane = -1; lane <= 1; lane += 2)
                             for (int wheel = -1; wheel <= 1; wheel += 2)
                                 if (r.NextDouble() < 0.7)
@@ -286,7 +295,7 @@ namespace FlickCity
                                         Grime.Kind.WornTrack, R(r, 0.4f, 0.7f));
                     // tyre marks before the stop lines: traffic keeps right, so the lane coming in from side +1 is at
                     // -3 across a north-south street and +3 across an east-west one
-                    for (int j = 0; j < 5; j++)
+                    for (int j = cFrom; j <= cTo; j++)
                     {
                         float m = -120f + Pitch * j;
                         for (int side = -1; side <= 1; side += 2)
@@ -302,7 +311,7 @@ namespace FlickCity
                     // now and then road works in a lane: a patch dug up and filled, ringed with cones
                     if (works.NextDouble() < 0.3)
                     {
-                        float s = -90f + Pitch * works.Next(4) + R(works, -12f, 12f), across = (works.NextDouble() < 0.5 ? -1f : 1f) * 2.3f;
+                        float s = -120f + Pitch * cFrom + 30f + Pitch * works.Next(cTo - cFrom) + R(works, -12f, 12f), across = (works.NextDouble() < 0.5 ? -1f : 1f) * 2.3f;
                         Vector3 mid = P(across, s);
                         w.Add(mid, yaw, 2.4f, 3.6f, Grime.Kind.Patch, 0.95f);
                         w.Add(mid, yaw + 90f, 3.5f, 3.5f, Grime.Kind.Dust, 0.8f);
@@ -575,6 +584,131 @@ namespace FlickCity
             Wear.Scatter(deco, lo, hi, cracks, Grime.Cracks, 1.6f, 3.4f, 0.5f, 0.85f);
             Wear.Scatter(deco, lo, hi, gum, new[] { Grime.Kind.Gum }, 1.4f, 2.4f, 0.5f, 0.9f);
             Wear.Scatter(deco, lo, hi, dirt, asphalt ? Grime.Dusts : Grime.Dirts, 2.5f, 6f, 0.5f, 0.85f);
+        }
+
+        /// <summary>
+        /// Scuffs, cracks, gum and dirt over whatever flat ground lies in lo..hi, for maps whose ground isn't laid out
+        /// in Flick City's blocks. lo, hi and the cards are in <paramref name="space"/>'s frame (the batch is flushed
+        /// under it); each card lies on the solid top found looking down from lo.y + reach, and only where that top
+        /// is one plane under the whole card, flat or a gentle slope (none hangs off a ledge or bends over a step), nothing with a rigidbody (the
+        /// skater) is in the way, <paramref name="accept"/> takes the collider, and <paramref name="skin"/> (given a
+        /// world point) says how thick a painted layer is drawn over the solid there (a street strip, a square), or
+        /// returns a negative number where no wear goes (grass, water). <paramref name="asphalt"/> says where the dirt
+        /// should be pale dust instead.
+        /// </summary>
+        internal static int WearOnGround(Grime.Batch into, Transform space, System.Random r, Vector3 lo, Vector3 hi, float reach,
+            int scuffs, int cracks, int gum, int dirt, System.Func<Collider, bool> accept = null,
+            System.Func<Vector3, float> skin = null, System.Func<Vector3, bool> asphalt = null)
+        {
+            Physics.SyncTransforms();
+            int placed = 0;
+            var heights = new float[9];
+            var corners = new Vector3[4];
+            void Scatter(int count, Grime.Kind[] kinds, Grime.Kind[] onAsphalt, float sizeMin, float sizeMax, float sMin, float sMax)
+            {
+                for (int i = 0, tries = 0; i < count && tries < count * 8; tries++)
+                {
+                    var c = new Vector3(R(r, lo.x, hi.x), lo.y, R(r, lo.z, hi.z));
+                    float size = R(r, sizeMin, sizeMax), aspect = R(r, 0.8f, 1.25f), yaw = R(r, 0f, 360f);
+                    float sx = size * aspect, sz = size / aspect, strength = R(r, sMin, sMax), shade = R(r, 0.92f, 1f);
+                    int pick = r.Next(1000);
+                    if (!Fit(c, yaw, sx * 0.5f, sz * 0.5f, corners, out bool onRoad)) continue;
+                    Grime.Kind[] ks = onRoad && onAsphalt != null ? onAsphalt : kinds;
+                    into.Add(corners[0], corners[1], corners[2], corners[3], ks[pick % ks.Length], strength, shade);
+                    i++;
+                    placed++;
+                }
+            }
+            // The surface under a card, in space's frame: its corners' heights, sampled with the middle and the middle
+            // of each edge too; it has to be one plane (flat or a gentle slope) under all nine, so no card bends over
+            // a step or hangs off a ledge.
+            bool Fit(Vector3 c, float yaw, float hx, float hz, Vector3[] corners, out bool onRoad)
+            {
+                onRoad = false;
+                Quaternion q = Quaternion.Euler(0f, yaw, 0f);
+                float layer = 0f;
+                for (int k = 0; k < 9; k++)
+                {
+                    float u = Us[k], v = Vs[k];
+                    Vector3 o = q * new Vector3(u * hx, 0f, v * hz);
+                    Vector3 from = space.TransformPoint(new Vector3(c.x + o.x, lo.y + reach, c.z + o.z));
+                    if (!Physics.Raycast(from, Vector3.down, out RaycastHit hit, reach + 3f, ~0, QueryTriggerInteraction.Ignore)) return false;
+                    if (hit.normal.y < 0.96f || hit.collider.attachedRigidbody != null) return false;
+                    if (accept != null && !accept(hit.collider)) return false;
+                    float extra = skin != null ? skin(hit.point) : 0f;
+                    if (extra < 0f) return false;
+                    layer = Mathf.Max(layer, extra);
+                    heights[k] = space.InverseTransformPoint(hit.point).y;
+                    if (k == 0 && asphalt != null) onRoad = asphalt(hit.point);
+                }
+                // corners 1..4 (-x-z, +x-z, +x+z, -x+z) must lie on a plane, and the middle and edge middles on it too
+                if (Mathf.Abs(heights[1] + heights[3] - heights[2] - heights[4]) > 0.03f) return false;
+                for (int k = 0; k < 9; k++)
+                {
+                    if (k >= 1 && k <= 4) continue;
+                    float u = (Us[k] + 1f) * 0.5f, v = (Vs[k] + 1f) * 0.5f;
+                    float plane = Mathf.Lerp(Mathf.Lerp(heights[1], heights[2], u), Mathf.Lerp(heights[4], heights[3], u), v);
+                    if (Mathf.Abs(heights[k] - plane) > 0.02f) return false;
+                }
+                for (int k = 1; k <= 4; k++)
+                {
+                    Vector3 o = q * new Vector3(Us[k] * hx, 0f, Vs[k] * hz);
+                    corners[k - 1] = new Vector3(c.x + o.x, heights[k] + layer, c.z + o.z);
+                }
+                return true;
+            }
+            // fainter and smaller than Flick City's own spots: years of wear, not fresh marks
+            Scatter(scuffs, Grime.Scuffs, null, 0.9f, 1.7f, 0.25f, 0.5f);
+            // small and faint: a crack's dusty band reads as a shadow on pale concrete when it's big
+            Scatter(cracks, Grime.Cracks, null, 0.9f, 1.7f, 0.25f, 0.45f);
+            Scatter(gum, new[] { Grime.Kind.Gum }, null, 1.2f, 2f, 0.4f, 0.7f);
+            Scatter(dirt, Grime.Dirts, Grime.Dusts, 2.5f, 6f, 0.45f, 0.8f);
+            return placed;
+        }
+
+        /// <summary>
+        /// For <see cref="WearOnGround"/>: none on what isn't ground you'd skate on (grass, sand, water, roofs, buildings,
+        /// walls, monuments, glass ...), going by the names things are given.
+        /// </summary>
+        // WearOnGround's nine samples under a card: the middle, the corners (-x-z, +x-z, +x+z, -x+z), the edge middles
+        static readonly float[] Us = { 0f, -1f, 1f, 1f, -1f, 0f, 1f, 0f, -1f }, Vs = { 0f, -1f, -1f, 1f, 1f, -1f, 0f, 1f, 0f };
+
+        internal static bool Skateable(Collider c)
+        {
+            string n = c.name;
+            foreach (string no in NotGround)
+                if (n.IndexOf(no, System.StringComparison.OrdinalIgnoreCase) >= 0) return false;
+            return true;
+        }
+
+        static readonly string[] NotGround =
+        {
+            "Grass", "Lawn", "Sand", "Beach", "Water", "Sea", "Soil", "Hedge", "Roof", "Canopy", "Kiosk", "Hut", "Café", "Hall",
+            "Hangar", "Museum", "Clock", "Figure", "Statue", "Pavilion", "Entablature", "Parapet", "Glass", "Column",
+            "Pillar", "Building", "Car", "Wall", "Fountain", "Bench", "Shelter", "Dumpster", "Bin",
+        };
+
+        /// <summary>
+        /// For <see cref="WearOnGround"/>: the big flat paints under t (grass, water, sand, mosaics drawn as a thin card
+        /// with no collider) as a skin that keeps the wear off them.
+        /// </summary>
+        internal static System.Func<Vector3, float> OffPaint(Transform t)
+        {
+            var paints = new List<Transform>();
+            foreach (var mr in t.GetComponentsInChildren<MeshRenderer>())
+            {
+                Vector3 s = mr.transform.lossyScale;
+                if (s.y < 0.01f && Mathf.Min(s.x, s.z) >= 1.5f && s.x * s.z >= 4f) paints.Add(mr.transform);
+            }
+            return p =>
+            {
+                foreach (Transform paint in paints)
+                {
+                    Vector3 l = paint.InverseTransformPoint(p);
+                    if (Mathf.Abs(l.x) <= 0.5f && Mathf.Abs(l.z) <= 0.5f && paint.position.y > p.y - 0.01f) return -1f;
+                }
+                return 0f;
+            };
         }
 
         // ------------------------------------------------------------------ ordinary blocks

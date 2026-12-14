@@ -80,12 +80,18 @@ namespace FlickCity
             {
                 Quaternion q = Quaternion.Euler(0f, yaw, 0f);
                 Vector3 x = q * Vector3.right * (sizeX * 0.5f), z = q * Vector3.forward * (sizeZ * 0.5f);
-                Vector3 c = centre + Vector3.up * Lift;
+                Add(centre - x - z, centre + x - z, centre + x + z, centre - x + z, kind, strength, shade);
+            }
+
+            /// <summary>A card given by its corners on the surface (-x-z, +x-z, +x+z, -x+z), for ground that slopes.</summary>
+            public void Add(Vector3 c00, Vector3 c10, Vector3 c11, Vector3 c01, Kind kind, float strength = 1f, float shade = 1f)
+            {
+                Vector3 up = Vector3.up * Lift;
                 int k = (int)kind, cx = k % Cells, cy = k / Cells;
                 float u0 = (cx * Cell + 1f) / SizeX, u1 = ((cx + 1) * Cell - 1f) / SizeX;
                 float v0 = (cy * Cell + 1f) / SizeY, v1 = ((cy + 1) * Cell - 1f) / SizeY;
                 int s = v.Count;
-                v.Add(c - x - z); v.Add(c + x - z); v.Add(c + x + z); v.Add(c - x + z);
+                v.Add(c00 + up); v.Add(c10 + up); v.Add(c11 + up); v.Add(c01 + up);
                 uv.Add(new Vector2(u0, v0)); uv.Add(new Vector2(u1, v0)); uv.Add(new Vector2(u1, v1)); uv.Add(new Vector2(u0, v1));
                 var tint = new Color(shade, shade, shade, Mathf.Clamp01(strength));
                 col.Add(tint); col.Add(tint); col.Add(tint); col.Add(tint);

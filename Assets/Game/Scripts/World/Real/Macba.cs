@@ -46,6 +46,15 @@ namespace FlickCity
             city.AddSpot("Plaça dels Àngels", W(f, 24f, 0.05f, 2f), Yaw - 90f);
             city.Battle = new City.Spot { Name = "Plaça dels Àngels", Position = W(f, 20f, 0.05f, -16f), Yaw = Yaw };
 
+            // parked cars and the big street containers, the pavements' clutter, and years of wear on the square
+            var life = new StreetLife.Place
+            {
+                T = root, HalfX = HalfX, HalfZ = HalfZ, Streets = MacbaData.Streets, Buildings = MacbaData.Buildings,
+                Squares = MacbaData.Squares, Seed = 8002, Dumpsters = 12, WearRadius = 40f,
+            };
+            foreach (City.Spot s in city.Spots) life.Spots.Add(s.Position);
+            StreetLife.Build(life);
+
             Goals(root, f, city);
             FlushDetail(root);
             GrindRail.TrimBuried(root);

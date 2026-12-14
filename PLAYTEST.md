@@ -314,6 +314,16 @@ Menu → Learn to skate. Not in 0.18.
 - [ ] Fire escapes, air conditioners and hanging shop signs don't block a line you used to skate
 - [ ] The park editor still works and its pieces have no stray clutter
 
+## 21. Wear, parked cars and clutter on the other maps (0.31)
+
+- [ ] FPS on World Streets on High compared with 0.30, at Place de la République and at Brooklyn Banks: ______ vs ______
+- [ ] FPS round MACBA compared with 0.30: ______ vs ______
+- [ ] Wear at the spots in World Spots, MACBA, World Parks and World Streets doesn't flicker as you ride over it
+- [ ] No marks float in the air, hang off a ledge or lie on a roof (look at Southbank's undercroft and Kulturforum's slope)
+- [ ] No parked car or clutter sits in a line you used to skate at any spot
+- [ ] Parked cars face the right way (left-hand traffic in London and Osaka) and none sits in a junction or a wall
+- [ ] Cars, cabinets, bins, racks and mailboxes are solid; bags and boxes don't snag the board
+
 ## Already known (no need to report)
 
 - The help screen doesn't mention the park editor yet.

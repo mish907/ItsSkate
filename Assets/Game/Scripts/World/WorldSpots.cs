@@ -34,6 +34,7 @@ namespace FlickCity
             // ground, streets, walls on three sides and the water on the fourth
             Shapes.Box(root, "Ground", new Vector3(0f, -0.5f, -4f), new Vector3(390f, 1f, 262f), Palette.Asphalt, 0f, true, 0.05f);
             RoadMarkings(root, West, East + 1);
+            RoadWear(root, West, East + 1, 4322);
             float e = 193f, s = 133f, h = 4f;
             Shapes.Box(root, "Wall W", new Vector3(-e, h * 0.5f, -3f), new Vector3(1f, h, 260f), Palette.Concrete);
             Shapes.Box(root, "Wall E", new Vector3(e, h * 0.5f, -3f), new Vector3(1f, h, 260f), Palette.Concrete);
@@ -61,6 +62,7 @@ namespace FlickCity
                 (West, 1), (West, 2), (West, 3),
                 (East, 3), (East, 2),
             };
+            var wear = new System.Random(4323);
             foreach ((int col, int row) in order)
             {
                 Spot build = col == West ? west[row] : col == East ? east[row] : layout[row, col];
@@ -69,6 +71,9 @@ namespace FlickCity
                 b.localPosition = BlockCenter(col, row);
                 build(b, city);
                 Corners(b);
+                // worn by years of skating: scuffs, cracks, gum and dirt on every level top of the block
+                WearOnGround(Wear, b, wear, new Vector3(-Half, B, -Half), new Vector3(Half, B, Half), 5f, 34, 9, 16, 12,
+                    Skateable, OffPaint(b));
                 FlushDetail(b);
             }
             FarBank(root);

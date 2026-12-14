@@ -93,6 +93,7 @@ namespace FlickCity
             Shapes.Box(t, "Wall N", new Vector3(0f, h * 0.5f, n), new Vector3(e * 2f, h, 1f), Palette.Concrete);
 
             keepClear.Clear();
+            int spotsBefore = city.Spots.Count;
             spot(t, d, city);
             Decks(t, d);
 
@@ -103,6 +104,16 @@ namespace FlickCity
                 if (!GroundAt(t, p, out float y, out Collider c) || c.name == "Building") continue;
                 Tree(t, new Vector3(p.x, y, p.y), Range(0.85f, 1.15f));
             }
+
+            // parked cars, the pavements' clutter and the wear of the streets and round the spots
+            var life = new StreetLife.Place
+            {
+                T = t, HalfX = d.HalfX, HalfZ = d.HalfZ, Streets = d.Streets, Buildings = d.Buildings, Squares = d.Squares,
+                Green = d.Green, Water = d.Water, DriveLeft = look == Look.London || look == Look.Osaka,
+                Seed = 7100 + (int)look, Dumpsters = look == Look.Paris || look == Look.Prague ? 3 : 1,
+            };
+            for (int i = spotsBefore; i < city.Spots.Count; i++) life.Spots.Add(city.Spots[i].Position);
+            StreetLife.Build(life);
         }
 
         static void Flat(Matrix4x4 m, float[] ring, float y, Color c, float gloss)

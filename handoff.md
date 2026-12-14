@@ -41,7 +41,10 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.30 is built**: `Builds/Skate v0.30.apk` (85.3 MB, built 2026-12-14 in 7.7 minutes; rooms behind
+- **The APK of version 0.31 is built**: `Builds/Skate v0.31.apk` (85.3 MB, built 2026-12-14 in 10.9 minutes; wear at the
+  spots on the other four maps, parked cars and clutter in MACBA's and World Streets' streets; tag `v0.31`, and on the
+  GitHub release v0.31).
+  `Builds/Skate v0.30.apk` (85.3 MB, built 2026-12-14 in 7.7 minutes; rooms behind
   the windows, the new cars, street clutter and building detail; tag `v0.30`, and on the GitHub release v0.30).
   `Builds/Skate v0.29.apk` (85.0 MB, built 2026-12-14 in 8.2 minutes; motion capture,
   five more people, the greener and more worn city; tag `v0.29`, and on the GitHub release v0.29).
@@ -108,6 +111,60 @@ after 0.8, at the user's request.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
+
+## Version 0.31: wear, parked cars and clutter on the other maps (2026-12-14)
+
+Version raised to 0.31 (`ProjectSetup.cs`, version code 31). The user asked whether 0.28-0.30's changes reached every
+map: the skater, mocap, replay and look did, but the hills, gardens, ground wear and clutter were only in Flick City,
+and MACBA and World Streets had only the rooms and rain streaks. This brings the wear and the street life to the other
+four maps. The layouts and spots are unchanged. The temporary harness that took the before/after pictures
+(`LookHarness.cs`, `Editor/ShotBuild.cs`, with a `maps` script shooting every spot of maps 1-4 and the new things) was
+deleted again before the commit.
+
+### Wear at the spots (`CityBuilder.WearOnGround`)
+
+- Scatters scuffs, cracks, gum and dirt (dust on asphalt) in a box, each card checked by nine rays down (middle,
+  corners, edge middles) from `reach` above the box: the surface under it must be one plane, flat or a gentle slope
+  (normals ≥ 0.96, the nine heights within 2-3 cm of the plane through the corners), with no rigidbody, and the
+  collider must pass `accept`. The card is laid on that plane (`Grime.Batch.Add` now also takes four corners), so it
+  follows Kulturforum's sloping plaza.
+- `Skateable(c)`: a deny-list of collider names that aren't ground (grass, sand, water, roofs, buildings, cars,
+  walls, benches, fountains ...). `skin(p)` lifts a card onto the painted layer that's drawn over the collider (a
+  street strip at 0.012, a square at 0.006) or returns -1 to skip it (green, water, `OffPaint`'s big flat paint).
+- Fainter and smaller than Flick City's own: scuffs 0.9-1.7 m at 0.25-0.5, cracks 0.9-1.7 m at 0.25-0.45 (big, their
+  dusty band read as a tree's shadow on pale concrete), gum 1.2-2 m, dirt 2.5-6 m.
+- **World Spots**: `RoadWear` now takes a range of columns and a seed (Flick City's call is unchanged), so the map's
+  streets get oil, cracks, tracks and stop-line skids; each block gets `WearOnGround` (`Random(4323)`).
+- **World Parks**: each park's decks and the promenade (`Worn`, `Random(9003)`), off the bike path.
+
+### Street life in MACBA and World Streets (`Real/StreetLife.cs`)
+
+- `StreetLife.Build(Place)` takes a place's root, half size, streets, buildings, squares, green and water (the
+  `RealPlace` data), its spots, a seed, which side traffic keeps to and how many dumpsters (per 100 slots).
+- **Road wear**: along every street, oil in the lanes, cracks, faint sand in the gutters, dust, patches and worn
+  tracks, at the street strip's height and not under anything (`Covered`) or on green or water.
+- **Parked cars**: along streets 6.4 m and wider (one side, both from 12 m), with gaps, never within 16 m of a spot,
+  in a junction (4 m of another street), on a square, lawn, water or building, or where `Physics.CheckBox` finds
+  something. Cars face the traffic (`DriveLeft` for London and Osaka). MACBA's dumpsters (Barcelona's street
+  containers) stand in the parking lane. World Streets has 93 cars, MACBA 15.
+- **Pavement clutter** every 22-45 m along each side: utility cabinets, sign posts, mailboxes, bike racks, wheelie
+  bins, trash bags and boxes, kept 12 m from the spots; plus pavement wear (cracks, gum, puddles, dirt).
+- **Spot wear**: `WearOnGround` round each spot (`WearRadius` 28 m, 40 at MACBA), looking down from 2.5 m above the
+  spot so an undercroft's floor gets it and not its roof (Southbank).
+- Called at the end of each place in `WorldStreets.Place` and after MACBA's spots in `Macba.Build`.
+
+### Verification that was done (0.31)
+
+- Windows builds with no errors after each step and the APK with no errors. The harness photographed every spot of
+  maps 1-4 from the game camera and from above, before and after, and the parked cars and clutter from a free camera:
+  no exceptions in the logs, and wear visible at the spots (Letná included, once cards could follow a slope). Southbank's
+  wear was first laid on its undercroft's roof; the rays now start lower, but that wasn't photographed again.
+
+### Not verified yet (0.31)
+
+- **On a phone**: frame rate in World Streets (93 more cars at about 3,300 vertices each, in each place's batch)
+  and round MACBA. If it's slow, lower the parking (`ParkedCars`' gap chance) or skip the cars on Low.
+- A few cars may sit oddly where a street bends or ends against a wall.
 
 ## Version 0.30: real cars, street clutter and rooms behind the windows (2026-12-14)
 

@@ -324,7 +324,11 @@ so rename it if you like (see `ProjectSetup.cs`).
   Flick City sits among wooded hills that fade into the haze, its houses have
   front lawns, hedges and driveways, trees line the sidewalks, and the ground is
   worn: oil stains, cracks, skid marks before the stop lines, board scuffs and
-  gum at the spots, sand in the gutters and fallen leaves.
+  gum at the spots, sand in the gutters and fallen leaves. The other maps are
+  worn too: grime, scuffs and gum round every spot in World Spots, MACBA, World
+  Parks and World Streets, and MACBA's and World Streets' own streets have oil,
+  cracks and tyre tracks, cars parked along the curbs and the clutter of a real
+  pavement (cabinets, bins, bike racks, mailboxes, sign posts).
   City surfaces have procedural detail and matching bumps (concrete grain,
   sidewalk joints, asphalt, bricks, wood, brushed metal, window frames). The skater's skin
   scatters light (soft, warm shadow edges; ears glow against the sun), hair has
@@ -641,7 +645,8 @@ Assets/Game/Scripts/World    CityBuilder.cs (Flick City), WorldSpots.cs (the rea
                              Goals.cs (spot goals), ParkKit.cs (the park editor's pieces),
                              GrindRail.cs, Palette.cs (colours → photo surfaces, facades),
                              Sky.cs (the sky material, its cloud noise, the haze),
-                             Landscape.cs (the hills and woods round Flick City), Grime.cs (wear on the ground)
+                             Landscape.cs (the hills and woods round Flick City), Grime.cs (wear on the ground),
+                             Real/StreetLife.cs (parked cars, clutter and wear in MACBA's and World Streets' streets)
 Assets/Game/Shaders          FlickWorld.shader (city surfaces), FlickFoliage.shader (leaves), FlickCharacter.shader (skin, hair,
                              cloth and the board's graphics), FlickHuman.shader (the real people),
                              FlickSky.shader (sky and clouds), FlickDecal.shader (wear on the ground),

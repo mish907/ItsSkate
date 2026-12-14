@@ -146,6 +146,7 @@ namespace FlickCity
             Ground(root, parks);
             VeniceStreet(venice);
             Dressing(root, venice, bondi, prado);
+            Worn(root, parks);
 
             // where you start: on the deck, looking into the bowl
             city.AddSpot("Venice · clover bowl", venice.TransformPoint(new Vector3(-10.6f, 0.05f, 19f)), -90f);
@@ -166,6 +167,22 @@ namespace FlickCity
         }
 
         // A park: its frame on the map, its bowls, and its paving (the outline, grown a little, with the bowls cut out).
+        // Years of skating on the decks round the bowls (scuffs, cracks, gum, dirt), and the promenade's own wear.
+        static void Worn(Transform root, List<List<Vector2>> parks)
+        {
+            var r = new System.Random(9003);
+            float BikePath(Vector3 p) => Mathf.Abs(p.z - PromenadeZ) < 1.7f ? 0.004f : 0f;
+            foreach (List<Vector2> park in parks)
+            {
+                Vector2 min = park[0], max = park[0];
+                foreach (Vector2 p in park) { min = Vector2.Min(min, p); max = Vector2.Max(max, p); }
+                WearOnGround(Wear, root, r, new Vector3(min.x, 0f, min.y), new Vector3(max.x, 0f, max.y), 3f, 55, 10, 12, 18,
+                    c => c.name == "Deck", BikePath);
+            }
+            WearOnGround(Wear, root, r, new Vector3(West, 0f, Shore + 1f), new Vector3(East, 0f, North), 3f, 30, 45, 60, 40,
+                c => c.name == "Promenade", BikePath);
+        }
+
         static Transform Park(Transform root, string name, Vector3 at, float[] outline, List<List<Vector2>> parks, params Bowl[] bowls)
         {
             var t = new GameObject(name).transform;
