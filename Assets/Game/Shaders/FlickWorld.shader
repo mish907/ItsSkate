@@ -6,6 +6,7 @@
 // _NormTex  RG normal xy (0.5 = flat), B ambient occlusion, A height
 // _Photo = 0 draws a plain colour (lines, lamps, glass, cars).
 // _FlickMacro (global, set by Palette): tileable noise for big blotches and to hide the tiling.
+// _Room: rooms behind glass (FlickInterior.hlsl). 1: a window box's pane, 2: the windows in a facade photo.
 Shader "FlickCity/World"
 {
     Properties
@@ -26,6 +27,12 @@ Shader "FlickCity/World"
         _AntiTile ("Hide tiling on the ground", Range(0,1)) = 0
         _Grime ("Grime at the foot of walls", Range(0,1)) = 0
         _Facade ("Facade (mesh UVs)", Float) = 0
+        _Room ("Rooms behind glass (1 pane, 2 facade)", Float) = 0
+        _RoomKind ("Room kind (0 shop, 1 home, 2 office, 3 lobby)", Float) = 0
+        _RoomPad ("Pane: room beyond it at the sides, below, above; depth. Facade: x the sills' height in a floor", Vector) = (1,1,0.6,4)
+        _RoomCell ("Facade: columns, floors per tile; column, floor in m", Vector) = (6,6,3.4,3.4)
+        _RoomGrid ("Facade: first column u, first floor v, columns per room; the glass's own colour kept", Vector) = (0,0,1,0.2)
+        _RoomLight ("Room brightness through the glass", Float) = 1
     }
     SubShader
     {
@@ -37,12 +44,15 @@ Shader "FlickCity/World"
             half4 _Color;
             half4 _Tint, _PhotoMean;
             half _Glossiness, _SmoothScale, _Metallic, _Photo, _NormalStrength, _AOStrength, _MacroStrength, _AntiTile, _Grime, _Facade;
+            half _Room, _RoomKind, _RoomLight;
+            float4 _RoomPad, _RoomCell, _RoomGrid;
             float _Scale;
             float4 _MainTex_ST, _NormTex_ST;
         CBUFFER_END
         TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
         TEXTURE2D(_NormTex); SAMPLER(sampler_NormTex);
         TEXTURE2D(_FlickMacro); SAMPLER(sampler_FlickMacro);
+        half _FlickRooms;   // global: 1 draws the rooms behind windows (high graphics), 0 leaves plain glass
         ENDHLSL
 
         Pass
@@ -60,6 +70,7 @@ Shader "FlickCity/World"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "FlickAtmosphere.hlsl"
+            #include "FlickInterior.hlsl"
 
             struct Attributes
             {
@@ -110,6 +121,7 @@ Shader "FlickCity/World"
                 half3 albedo = _Color.rgb;
                 half smooth = _Glossiness;
                 half ao = 1;
+                half photoA = 0;
                 float3 nb = n;
 
                 if (_Photo > 0.5)
@@ -173,6 +185,7 @@ Shader "FlickCity/World"
                         nb = normalize(acc);
                     }
                     // (a busy photo, its speckle or stains, toned down toward its mean)
+                    photoA = c.a;
                     albedo = lerp(_PhotoMean.rgb, c.rgb, _PhotoMean.a) * _Tint.rgb;
                     smooth = c.a * _SmoothScale;
                     ao = lerp(1, t.b, _AOStrength);
@@ -180,13 +193,85 @@ Shader "FlickCity/World"
 
                 // big blotches every ~25 m break up the tiling
                 half tone = 1 + (macro - 0.5h) * 2 * _MacroStrength;
+                // facades: dirt washed down the wall from each windowsill
+                [branch] if (_Facade > 0.5 && _RoomPad.x > 0.01)
+                {
+                    float cu = (i.uv.x - _RoomGrid.x) * _RoomCell.x;
+                    float cv = (i.uv.y - _RoomGrid.y) * _RoomCell.y;
+                    float fu = frac(cu), fv = frac(cv);
+                    float4 sh = FlickHash4(float3(floor(fu * 11), floor(cu), floor(cv)));
+                    half run = (half)saturate(fv / _RoomPad.x) * (fv < _RoomPad.x ? 1.0h : 0.0h);
+                    half lane = (fu > 0.2 && fu < 0.86 && sh.x > 0.45) ? (half)(sh.x - 0.45) * 1.8h : 0.0h;
+                    tone *= 1 - run * run * lane * 0.4h * (1 - smoothstep(0.86h, 0.94h, photoA));
+                }
                 // walls get dirtier toward the street
                 half wall = 1 - saturate(abs(n.y) * 1.5);
                 half grime = _Grime * 0.35h * saturate(1 - (i.positionWS.y - 0.15) / 1.4) * wall;
                 tone *= 1 - grime;
 
+                // a room behind the glass, seen through it
+                half3 emission = 0;
+                [branch] if (_Room > 0.5 && _FlickRooms > 0.5)
+                {
+                    float3 eye = i.positionWS - _WorldSpaceCameraPos.xyz;
+                    float dist = length(eye);
+                    float3 V = eye / max(dist, 1e-3);
+                    float3 o, lo, hi, X;
+                    float4 glass, r;
+                    half m = 1;
+                    if (_Room > 1.5)
+                    {
+                        // a window cell of the facade photo: the photo's glossy parts are its glass
+                        m = smoothstep(0.86h, 0.94h, photoA);
+                        float cu = (i.uv.x - _RoomGrid.x) * _RoomCell.x;
+                        float cv = (i.uv.y - _RoomGrid.y) * _RoomCell.y;
+                        float rx = floor(cu / _RoomGrid.z), ry = floor(cv);
+                        float w = _RoomGrid.z * _RoomCell.z;
+                        o = float3((cu - rx * _RoomGrid.z) * _RoomCell.z, frac(cv) * _RoomCell.w, 0);
+                        lo = 0;
+                        hi = float3(w, _RoomCell.w, _RoomPad.w);
+                        glass = float4(0.2 * w, 0.2 * _RoomCell.w, 0.86 * w, 0.85 * _RoomCell.w);
+                        X = normalize(i.tangentWS.xyz);
+                        r = FlickHash4(float3(rx, ry, floor(dot(i.positionWS, n) * 1.7317 + 0.3141) + dot(n, float3(1, 2, 3)) * 17));
+                    }
+                    else
+                    {
+                        // a pane (a box's face): its size and axes from how its UVs change across the screen
+                        float3 dpx = ddx(i.positionWS), dpy = ddy(i.positionWS);
+                        float2 dux = ddx(i.uv), duy = ddy(i.uv);
+                        float det = dux.x * duy.y - dux.y * duy.x;
+                        det = abs(det) < 1e-12 ? 1e-12 : det;
+                        float3 pu = (duy.y * dpx - dux.y * dpy) / det;
+                        float3 pv = (dux.x * dpy - duy.x * dpx) / det;
+                        float2 uv = i.uv;
+                        if (abs(pu.y) > abs(pv.y)) { float3 k = pu; pu = pv; pv = k; uv = uv.yx; }
+                        if (pv.y < 0) { pv = -pv; uv.y = 1 - uv.y; }
+                        float W = length(pu), H = length(pv);
+                        X = pu / max(W, 1e-4);
+                        o = float3(uv.x * W, uv.y * H, 0);
+                        lo = float3(-_RoomPad.x, -_RoomPad.y, 0);
+                        hi = float3(W + _RoomPad.x, H + _RoomPad.z, _RoomPad.w);
+                        glass = float4(0, 0, W, H);
+                        // which pane this is, from its middle: on an odd grid, as panes often sit on round numbers
+                        // and a pixel's estimate of the middle is a hair off
+                        r = FlickHash4(floor((i.positionWS + pu * (0.5 - uv.x) + pv * (0.5 - uv.y)) * 1.7317 + 0.3141));
+                    }
+                    float3 dr = float3(dot(V, X), V.y, -dot(V, n));
+                    [branch] if (m > 0.01)
+                    {
+                        half3 room = FlickRoom(o, dr, lo, hi, glass, r, _RoomKind, dist);
+                        half nv = saturate(-dot(V, n));
+                        half f = 0.04h + 0.96h * pow(1 - nv, 5);
+                        emission = room * (1 - f) * m * _RoomLight;
+                    }
+                    albedo = lerp(albedo, albedo * (half)_RoomGrid.w, m);
+                    smooth = lerp(smooth, 0.95h, m);
+                    ao = lerp(ao, 1, m);
+                }
+
                 SurfaceData s = (SurfaceData)0;
                 s.albedo = albedo * tone;
+                s.emission = emission;
                 s.metallic = _Metallic;
                 s.smoothness = min(saturate(smooth), 0.9h);
                 s.occlusion = ao * (1 - grime * 0.6h);

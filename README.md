@@ -295,11 +295,20 @@ so rename it if you like (see `ProjectSetup.cs`).
   floor of shopfronts (windows, doors, signs, awnings) or a glass lobby, with a
   cornice, rooftop machinery and old water tanks; plaster and stone buildings
   have framed windows with sills; houses have windows, shutters, front doors and
-  chimneys. Trees and palms have bark trunks and branches and leaves that let the
+  chimneys. Behind every window there's a room that shifts as you ride past
+  (shops with shelves, cafes and clothes rails, homes with furniture and
+  curtains, offices with desks and blinds, lobbies), drawn by the shader on
+  High graphics. Brick buildings have iron fire escapes, window air conditioners
+  and drainpipes, shops hang signs over the pavement, and roofs have vents,
+  satellite dishes and aerials. Trees and palms have bark trunks and branches and leaves that let the
   sun through and sway. The streets have lamp posts with arms over the road,
   traffic signals and street signs at every corner, stop lines, manhole covers,
   drains, hydrants, bins, parking meters, newspaper boxes, bus shelters, and
-  parked sedans, hatchbacks, SUVs and vans.
+  parked sedans, hatchbacks, SUVs and vans with rounded bodies, glass, lamps,
+  plates and alloy wheels. Alleys have dumpsters, trash bags, cardboard and
+  pallets; houses put out wheelie bins; the sidewalks have utility cabinets,
+  bike racks, mailboxes and sign posts; shops put out sidewalk signs; and now
+  and then a lane is dug up for road works, ringed with cones.
 - **Graphics**: Unity's **Universal Render Pipeline (URP)** with physically
   based lighting: soft sun shadows in four cascades (sharp right round the
   skater), screen-space ambient occlusion (soft contact shadows in corners,
@@ -627,7 +636,8 @@ Assets/Game/Scripts/Skater   Skater.cs (physics and tricks), SkaterRig.cs (posin
 Assets/Game/Scripts/Input    RawInput.cs (touch/mouse/keyboard/controller), SkateControls.cs
 Assets/Game/Scripts/World    CityBuilder.cs (Flick City), WorldSpots.cs (the real-world spots), Shapes.cs (ramps, boxes, rails,
                              merged detail meshes, facade meshes), Buildings.cs (facades, shopfronts, roofs, houses),
-                             Props.cs (lamps, signals, hydrants, cars ...), Trees.cs (trees, palms, the leaf texture),
+                             Props.cs (lamps, signals, hydrants, cars ...), CarModels.cs (the cars' bodies),
+                             Clutter.cs (dumpsters, bins, cones, racks ...), Trees.cs (trees, palms, the leaf texture),
                              Goals.cs (spot goals), ParkKit.cs (the park editor's pieces),
                              GrindRail.cs, Palette.cs (colours → photo surfaces, facades),
                              Sky.cs (the sky material, its cloud noise, the haze),
@@ -635,7 +645,7 @@ Assets/Game/Scripts/World    CityBuilder.cs (Flick City), WorldSpots.cs (the rea
 Assets/Game/Shaders          FlickWorld.shader (city surfaces), FlickFoliage.shader (leaves), FlickCharacter.shader (skin, hair,
                              cloth and the board's graphics), FlickHuman.shader (the real people),
                              FlickSky.shader (sky and clouds), FlickDecal.shader (wear on the ground),
-                             FlickAtmosphere.hlsl (the haze); all URP shaders
+                             FlickAtmosphere.hlsl (the haze), FlickInterior.hlsl (rooms behind windows); all URP shaders
 Assets/Game/Resources/Skaters the nine real people (Rocketbox: model, 1024² textures, 2048² faces, MIT licence)
 Assets/Game/Resources/Mocap  the baked motion capture (the FBX files it comes from stay in Assets/Game/Mocap, git-ignored)
 Assets/Game/Resources/Surfaces the photo surfaces (ambientCG, CC0): <id>_c colour + smoothness, <id>_n normal, AO, height

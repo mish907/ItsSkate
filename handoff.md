@@ -41,7 +41,9 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.29 is built**: `Builds/Skate v0.29.apk` (85.0 MB, built 2026-12-14 in 8.2 minutes; motion capture,
+- **The APK of version 0.30 is built**: `Builds/Skate v0.30.apk` (85.3 MB, built 2026-12-14 in 7.7 minutes; rooms behind
+  the windows, the new cars, street clutter and building detail; tag `v0.30`, and on the GitHub release v0.30).
+  `Builds/Skate v0.29.apk` (85.0 MB, built 2026-12-14 in 8.2 minutes; motion capture,
   five more people, the greener and more worn city; tag `v0.29`, and on the GitHub release v0.29).
   `Builds/Skate v0.28.apk` (66.0 MB, built 2026-12-10 in 9.4 minutes; the replay; tag `v0.28`,
   and on the GitHub release v0.28). The first try crashed when the GPU reset mid-build (D3D12 "device removed", with
@@ -106,6 +108,74 @@ after 0.8, at the user's request.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
+
+## Version 0.30: real cars, street clutter and rooms behind the windows (2026-12-14)
+
+Version raised to 0.30 (`ProjectSetup.cs`, version code 30). The user asked to keep making the city more realistic
+after 0.29: first the parked cars and the clutter of a real street, then the buildings. The temporary harness that took
+the before/after pictures (`LookHarness.cs`, `Editor/ShotBuild.cs`) was deleted again before the commit.
+
+### Parked cars (`CarModels.cs`, `Props.Car`)
+
+- Each kind (`Props.CarKind`: sedan, hatchback, SUV, van) is built once in code and shared by every car of that kind.
+  The body is lofted along its length from cross-sections: rounded sides that bulge a little at the shoulder, a
+  crowned hood and trunk, cut out over each wheel for the arch, and the cabin on top with the side glass leaning in.
+  Each part goes in the mesh for its material: paint, glass, black trim (sills, bumpers, grille, B-pillars, door seams,
+  handles, wheel wells), head and tail lamps, plates, tyres and alloy rims, so a car is a handful of draws in its
+  block's batch. About 3,200-3,460 vertices a car.
+- Paint is glossy; greys and silvers are metallic. The colours are what's parked in a real street (`Palette.Cars`:
+  mostly white, black, silver and grey, then dark blues and reds, the odd bright one).
+- The collider is still one box the size of the body. `Props.CarSize` gives a kind's footprint.
+- The soft dark under each car is a decal (`Grime.Kind.CarShadow`; the decal texture is now 512 x 768, six rows).
+
+### Street clutter (`Clutter.cs`, `CityBuilder`)
+
+- Dumpsters (green or blue) with trash bags, cardboard and now and then pallets in the alleys between buildings;
+  wheelie bins by the house driveways; utility cabinets, bike racks, sign posts at the corners and now and then a
+  mailbox along the sidewalks (`SidewalkClutter`); at shops, trash bags and boxes at the curb and sidewalk A-frame
+  signs. The parking lot's dumpster is the new model.
+- Road works: now and then a lane has a filled-in patch ringed with six traffic cones (`works`, its own
+  `System.Random(8765)`).
+- Solid things (dumpsters, bins, cabinets, racks, mailboxes) have box colliders; bags, cardboard, cones and signs have
+  none. Everything new uses `deco` or its own random numbers, so the city's layout is unchanged.
+
+### Buildings (`Buildings.cs`, `FlickInterior.hlsl`, `FlickWorld.shader`, `Palette`)
+
+- **Rooms behind the windows (interior mapping).** No geometry: for each pixel of glass the shader traces the view
+  ray into a box behind the pane (`FlickRoom` in `FlickInterior.hlsl`) and draws what it hits: back and side walls,
+  floor (planks, tiles or carpet), ceiling with lights, a furniture layer, curtains or blinds. The room moves with
+  the parallax as you ride past. Kinds (`Palette.RoomKind`): **shops** (shelves of goods, a cafe with tables, or a
+  clothes shop with rails; mostly white walls, a quarter pastel), **homes** (furniture, a lamp, curtains or nets,
+  some with the light off), **offices** (partitions, ceiling panels, blinds), **lobbies** (reception desk, lifts).
+  Each pane picks its room from a hash of its centre, on an odd grid (x 1.7317 + 0.3141) so panes on a grid line
+  don't flicker between two rooms.
+  - Photo facades (`_Room` 2): the cell comes from the facade UVs (`_RoomCell`, `_RoomGrid`); the glass inside a cell
+    was measured from the photos (u 0.22-0.84; v 0.225-0.845 brick, 0.13-0.75 concrete). Brick is homes, concrete
+    and glass towers are offices. Towers keep 0.8 of the glass colour and show the rooms faintly (`_RoomLight` 0.16).
+  - Modelled panes (`_Room` 1, `Palette.Pane(kind, side, below, above, depth)`): shop windows and doors, lobbies, the
+    window grids of plaster and stone buildings, and houses. The pane's size and axes come from its UV derivatives.
+  - **High graphics only**: the global `_FlickRooms` (set in `Game.ApplyGraphics`) is 0 on Low, where the glass is
+    plain as before.
+- **Window flicker fixed**: glass and frame fronts were both 0.06 m out, so they fought (white and black triangles in
+  the windows). The glass is now in front (`Buildings.Pane`), the mullions moved out to match.
+- **Facade detail** (`FacadeExtras`, `extra` = a Random seeded from the building's position and height, so the layout
+  is unchanged): iron fire escapes on 60% of brick buildings of 2+ floors with 4+ columns on a street wall (landings,
+  rails, zigzag stairs, drop ladder, lined up with the windows); window air conditioners (7% of brick, 3.5% of
+  concrete cells); blade signs over the pavement on 35% of shops; a drainpipe down a corner; vents, a satellite dish
+  and aerials on roofs (`RoofClutter`); faint rain streaks under the sills on photo facades.
+
+### Verification that was done (0.30)
+
+- Windows builds with no errors and no shader errors after each step (eight in the buildings work alone), and the
+  APK with no errors. The harness's pictures before and after: every car kind from four sides, each clutter type,
+  and 10 buildings across the city from across the street, at ground level and from a corner, on High and Low. No
+  exceptions in the logs.
+
+### Not verified yet (0.30)
+
+- **On a phone**: frame rate on High with the rooms (a ray-box per glass pixel, faded out 45-135 m away) and the
+  heavier cars. If it's slow, the rooms can go to Low's plain glass by setting `_FlickRooms` 0.
+- Whether the rain streaks show at all (they're subtle), and the rooms through the tinted glass of towers at noon.
 
 ## Version 0.29: mocap push, new people, a greener and more worn city (2026-12-14)
 

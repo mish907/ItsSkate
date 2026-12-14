@@ -20,6 +20,8 @@ namespace FlickCity
             Gum, Patch, Scuff, ScuffLine, Puddle, Dirt, DirtStreak, Leaves,
             // lighter than what they're on: for asphalt
             Dust, Sand, DustRing, WornTrack,
+            // the soft dark under a parked car, where the sky's light can't reach
+            CarShadow,
         }
 
         public static readonly Kind[] Oils = { Kind.Oil, Kind.OilDrips, Kind.OilFaint };
@@ -31,7 +33,7 @@ namespace FlickCity
         /// <summary>Lighter dust and sand, for asphalt.</summary>
         public static readonly Kind[] Dusts = { Kind.Dust, Kind.Sand, Kind.DustRing };
 
-        const int Cell = 128, Cells = 4, Rows = 5, SizeX = Cell * Cells, SizeY = Cell * Rows;
+        const int Cell = 128, Cells = 4, Rows = 6, SizeX = Cell * Cells, SizeY = Cell * Rows;
         const float Lift = 0.006f;   // how far above the surface a card lies
 
         static Texture2D atlas;
@@ -227,6 +229,7 @@ namespace FlickCity
                 case Kind.Sand: return new Color(0.52f, 0.48f, 0.4f);
                 case Kind.DustRing: return new Color(0.38f, 0.37f, 0.34f);
                 case Kind.WornTrack: return new Color(0.34f, 0.34f, 0.335f);
+                case Kind.CarShadow: return new Color(0.02f, 0.02f, 0.022f);
                 default: return new Color(0.4f, 0.29f, 0.15f);
             }
         }
@@ -433,6 +436,18 @@ namespace FlickCity
                             float ends = Mathf.Clamp01(Mathf.Min(y, Cell - 1 - y) / 24f);
                             float n = Fbm(x * 0.08f + seed, y * 0.025f, 3);
                             c.Put(x, y, Mathf.Clamp01(across * 1.6f) * ends * (0.5f + 0.5f * n), c.Base);
+                        }
+                    break;
+                }
+                case Kind.CarShadow:
+                {
+                    // a rounded rectangle, darkest in the middle and soft all round
+                    for (int y = 0; y < Cell; y++)
+                        for (int x = 0; x < Cell; x++)
+                        {
+                            float nx = Mathf.Abs(x - mid) / (mid - 4f), ny = Mathf.Abs(y - mid) / (mid - 4f);
+                            float d = Mathf.Pow(Mathf.Pow(nx, 4f) + Mathf.Pow(ny, 4f), 0.25f);
+                            c.Put(x, y, (1f - Mathf.SmoothStep(0.45f, 1f, d)) * 0.92f, c.Base);
                         }
                     break;
                 }

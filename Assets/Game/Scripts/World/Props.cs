@@ -168,189 +168,38 @@ namespace FlickCity
 
         public enum CarKind { Sedan, Hatch, Suv, Van }
 
-        struct Station { public float Z, Bottom, Belt, Roof; }
-
-        // Side profiles, rear (−Z) to front (+Z): sill height, top of the body (belt line, hood, trunk) and the roof
-        // (where the roof is above the belt there's glass in between).
-        static Station[] Profile(CarKind k)
+        /// <summary>A kind of car's length (y) and width (x), for what's laid round it.</summary>
+        public static Vector2 CarSize(CarKind kind)
         {
-            switch (k)
-            {
-                case CarKind.Hatch:
-                    return new[]
-                    {
-                        S(-2.0f, 0.38f, 0.78f, 0.78f), S(-1.95f, 0.30f, 0.95f, 0.95f), S(-1.85f, 0.28f, 0.98f, 1.38f),
-                        S(-1.55f, 0.28f, 0.99f, 1.47f), S(0.35f, 0.28f, 0.99f, 1.48f), S(0.95f, 0.28f, 0.95f, 0.95f),
-                        S(1.8f, 0.30f, 0.80f, 0.80f), S(2.0f, 0.38f, 0.62f, 0.62f),
-                    };
-                case CarKind.Suv:
-                    return new[]
-                    {
-                        S(-2.35f, 0.48f, 0.98f, 0.98f), S(-2.3f, 0.40f, 1.12f, 1.12f), S(-2.22f, 0.40f, 1.14f, 1.72f),
-                        S(-1.95f, 0.40f, 1.15f, 1.80f), S(0.55f, 0.40f, 1.15f, 1.80f), S(1.15f, 0.40f, 1.12f, 1.12f),
-                        S(2.15f, 0.42f, 1.02f, 1.02f), S(2.35f, 0.50f, 0.82f, 0.82f),
-                    };
-                case CarKind.Van:
-                    return new[]
-                    {
-                        S(-2.5f, 0.45f, 0.95f, 0.95f), S(-2.45f, 0.38f, 1.05f, 2.0f), S(-2.4f, 0.38f, 1.05f, 2.08f),
-                        S(1.25f, 0.38f, 1.05f, 2.08f), S(1.85f, 0.38f, 1.05f, 1.2f), S(2.3f, 0.40f, 0.98f, 0.98f),
-                        S(2.5f, 0.48f, 0.78f, 0.78f),
-                    };
-                default:
-                    return new[]
-                    {
-                        S(-2.3f, 0.38f, 0.82f, 0.82f), S(-2.2f, 0.30f, 0.96f, 0.96f), S(-1.45f, 0.28f, 1.0f, 1.0f),
-                        S(-1.0f, 0.28f, 1.0f, 1.42f), S(0.35f, 0.28f, 1.0f, 1.44f), S(1.0f, 0.28f, 0.97f, 0.97f),
-                        S(2.05f, 0.30f, 0.82f, 0.82f), S(2.3f, 0.38f, 0.64f, 0.64f),
-                    };
-            }
+            var m = CarModels.Get(kind);
+            return new Vector2(m.Width, m.Length);
         }
 
-        static Station S(float z, float bottom, float belt, float roof) => new Station { Z = z, Bottom = bottom, Belt = belt, Roof = roof };
-
-        static readonly Dictionary<CarKind, (Mesh body, Mesh glass)> carMeshes = new Dictionary<CarKind, (Mesh, Mesh)>();
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => carMeshes.Clear();
-
-        static float Width(CarKind k) => k == CarKind.Suv ? 1.9f : k == CarKind.Van ? 1.95f : k == CarKind.Hatch ? 1.75f : 1.82f;
-
-        /// <summary>A parked car: painted body, glass, wheels, lights, mirrors and plates; solid like a big box.</summary>
+        /// <summary>A parked car (CarModels): painted body, glass, trim, lamps, plates, tyres and rims; solid like a big box.</summary>
         public static void Car(Transform b, Shapes.MeshBatch d, Vector3 pos, float yaw, Color paint, CarKind kind)
         {
-            if (!carMeshes.TryGetValue(kind, out var meshes)) carMeshes[kind] = meshes = BuildCar(kind);
+            CarModels.Model model = CarModels.Get(kind);
             Quaternion q = Quaternion.Euler(0f, yaw, 0f);
-            Station[] p = Profile(kind);
-            float len = p[p.Length - 1].Z - p[0].Z, w = Width(kind);
-            float roof = 0f;
-            foreach (var s in p) roof = Mathf.Max(roof, s.Roof);
 
             var col = new GameObject("Car");
             col.transform.SetParent(b, false);
             col.transform.localPosition = pos;
             col.transform.localRotation = q;
             var bc = col.AddComponent<BoxCollider>();
-            bc.center = new Vector3(0f, (roof + 0.25f) * 0.5f, 0f);
-            bc.size = new Vector3(w, roof - 0.25f, len);
+            bc.center = new Vector3(0f, (model.Height + 0.25f) * 0.5f, 0f);
+            bc.size = new Vector3(model.Width, model.Height - 0.25f, model.Length);
 
             Matrix4x4 m = Matrix4x4.TRS(pos, q, Vector3.one);
-            d.Add(meshes.body, m, Palette.Get(paint, 0.62f));
-            d.Add(meshes.glass, m, Palette.Get(Palette.Glass, 0.9f));
-
-            // wheels: tyres, rims and dark wheel arches
-            float wr = kind == CarKind.Suv || kind == CarKind.Van ? 0.37f : 0.32f;
-            float axle = len * 0.5f - (kind == CarKind.Van ? 0.75f : 0.8f);
-            for (int sx = -1; sx <= 1; sx += 2)
-                for (int sz = -1; sz <= 1; sz += 2)
-                {
-                    Vector3 c = new Vector3(sx * (w * 0.5f - 0.13f), wr, sz * axle);
-                    Quaternion wq = q * Quaternion.Euler(0f, 0f, 90f);
-                    d.Add(Shapes.Cylinder, Matrix4x4.TRS(pos + q * c, wq, new Vector3(wr * 2f, 0.11f, wr * 2f)), Palette.Rubber, 0.15f);
-                    d.Add(Shapes.Cylinder, Matrix4x4.TRS(pos + q * (c + new Vector3(sx * 0.03f, 0f, 0f)), wq, new Vector3(wr * 1.25f, 0.09f, wr * 1.25f)),
-                        Palette.Chrome, 0.7f, 0.8f);
-                    d.Add(Shapes.Cylinder, Matrix4x4.TRS(pos + q * (c + new Vector3(sx * 0.005f, 0.02f, 0f)), wq, new Vector3(wr * 2.35f, 0.1f, wr * 2.35f)),
-                        new Color(0.03f, 0.03f, 0.03f), 0.05f);
-                }
-
-            // lights, grille, plates and mirrors
-            Station front = p[p.Length - 1], rear = p[0];
-            float fy = (front.Bottom + front.Belt) * 0.5f + 0.06f, ry = (rear.Bottom + rear.Belt) * 0.5f + 0.1f;
-            for (int sx = -1; sx <= 1; sx += 2)
-            {
-                d.Box(pos + q * new Vector3(sx * (w * 0.5f - 0.25f), fy, front.Z - 0.02f), new Vector3(0.36f, 0.12f, 0.06f), q, Palette.HeadLight, 0.9f);
-                d.Box(pos + q * new Vector3(sx * (w * 0.5f - 0.2f), ry, rear.Z + 0.02f), new Vector3(0.3f, 0.14f, 0.06f), q, Palette.TailLight, 0.85f);
-                float my = p[p.Length / 2].Belt + 0.08f;
-                d.Box(pos + q * new Vector3(sx * (w * 0.5f + 0.08f), my, axle * 0.2f + 0.55f), new Vector3(0.16f, 0.12f, 0.08f), q, paint, 0.6f);
-            }
-            d.Box(pos + q * new Vector3(0f, fy - 0.02f, front.Z - 0.01f), new Vector3(w * 0.38f, 0.14f, 0.04f), q, Palette.Frame, 0.4f);
-            d.Box(pos + q * new Vector3(0f, front.Bottom + 0.12f, front.Z + 0.01f), new Vector3(0.52f, 0.12f, 0.02f), q, Palette.SignWhite, 0.4f);
-            d.Box(pos + q * new Vector3(0f, rear.Bottom + 0.2f, rear.Z - 0.01f), new Vector3(0.52f, 0.12f, 0.02f), q, Palette.SignWhite, 0.4f);
-        }
-
-        // The body as rings of points round each station, joined into a smooth skin; quads that face mostly sideways
-        // in the window band, and the sloping ones over the cabin (windscreen, rear window), go to the glass mesh.
-        static (Mesh, Mesh) BuildCar(CarKind kind)
-        {
-            Station[] st = Profile(kind);
-            float hw = Width(kind) * 0.5f;
-            var rings = new List<Vector3[]>();
-            foreach (var s in st)
-            {
-                bool cabin = s.Roof > s.Belt + 0.02f;
-                float roofW = cabin ? hw - 0.2f : hw - 0.05f, top = cabin ? s.Roof : s.Belt + 0.02f;
-                // right side bottom → up → over the top → down the left → back under: 12 points
-                rings.Add(new[]
-                {
-                    new Vector3(hw - 0.12f, s.Bottom, s.Z),
-                    new Vector3(hw, s.Bottom + 0.14f, s.Z),
-                    new Vector3(hw + 0.01f, (s.Bottom + s.Belt) * 0.5f, s.Z),
-                    new Vector3(hw - 0.03f, s.Belt, s.Z),
-                    new Vector3(roofW, top - 0.04f, s.Z),
-                    new Vector3(roofW * 0.6f, top, s.Z),
-                    new Vector3(-roofW * 0.6f, top, s.Z),
-                    new Vector3(-roofW, top - 0.04f, s.Z),
-                    new Vector3(-hw + 0.03f, s.Belt, s.Z),
-                    new Vector3(-hw - 0.01f, (s.Bottom + s.Belt) * 0.5f, s.Z),
-                    new Vector3(-hw, s.Bottom + 0.14f, s.Z),
-                    new Vector3(-hw + 0.12f, s.Bottom, s.Z),
-                });
-            }
-            var bv = new List<Vector3>(); var bt = new List<int>();
-            var gv = new List<Vector3>(); var gt = new List<int>();
-            var bIdx = new Dictionary<int, int>(); var gIdx = new Dictionary<int, int>();
-            int nPts = rings[0].Length;
-            // a ring point's index in the body or glass mesh, added the first time it's used there (shared, so the skin is smooth)
-            int Vtx(bool glass, int r, int i)
-            {
-                var v = glass ? gv : bv; var idx = glass ? gIdx : bIdx;
-                int key = r * 64 + i;
-                if (!idx.TryGetValue(key, out int k)) { k = v.Count; v.Add(rings[r][i]); idx[key] = k; }
-                return k;
-            }
-            for (int r = 0; r + 1 < rings.Count; r++)
-            {
-                bool cabinA = st[r].Roof > st[r].Belt + 0.02f, cabinC = st[r + 1].Roof > st[r + 1].Belt + 0.02f;
-                for (int i = 0; i < nPts; i++)
-                {
-                    int j = (i + 1) % nPts;
-                    // the glass band: from the belt up to the roof edge (points 3-4 and 7-8), and over the top where the roof slopes
-                    bool sideGlass = (i == 3 || i == 7) && (cabinA || cabinC);
-                    bool slope = (i >= 4 && i <= 6) && Mathf.Abs(st[r + 1].Roof - st[r].Roof) > 0.15f && (cabinA || cabinC);
-                    bool glass = sideGlass || slope;
-                    var t = glass ? gt : bt;
-                    int ai = Vtx(glass, r, i), aj = Vtx(glass, r, j), cj = Vtx(glass, r + 1, j), ci = Vtx(glass, r + 1, i);
-                    // wound to face outward
-                    t.Add(ai); t.Add(aj); t.Add(cj);
-                    t.Add(ai); t.Add(cj); t.Add(ci);
-                }
-            }
-            // end caps
-            for (int e = 0; e < 2; e++)
-            {
-                Vector3[] ring = rings[e == 0 ? 0 : rings.Count - 1];
-                Vector3 centre = Vector3.zero;
-                foreach (var p in ring) centre += p;
-                centre /= ring.Length;
-                for (int i = 0; i < nPts; i++)
-                {
-                    int j = (i + 1) % nPts, s0 = bv.Count;
-                    bv.Add(centre); bv.Add(ring[i]); bv.Add(ring[j]);
-                    if (e == 0) { bt.Add(s0); bt.Add(s0 + 2); bt.Add(s0 + 1); }
-                    else { bt.Add(s0); bt.Add(s0 + 1); bt.Add(s0 + 2); }
-                }
-            }
-            return (Finish("Car body", bv, bt), Finish("Car glass", gv, gt));
-        }
-
-        static Mesh Finish(string name, List<Vector3> v, List<int> t)
-        {
-            var mesh = new Mesh { name = name };
-            mesh.SetVertices(v);
-            mesh.SetTriangles(t, 0);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            return mesh;
+            // a car's paint is glossy (clear coat); the greys and silvers are metallic
+            float metal = Mathf.Abs(paint.r - paint.b) < 0.04f && paint.r > 0.25f && paint.r < 0.75f ? 0.45f : 0f;
+            d.Add(model.Paint, m, Palette.Get(paint, 0.8f, metal));
+            d.Add(model.Glass, m, Palette.Get(Palette.Glass, 0.93f));
+            d.Add(model.Trim, m, Palette.Get(Palette.CarTrim, 0.3f));
+            d.Add(model.HeadLights, m, Palette.Get(Palette.HeadLens, 0.95f, 0.6f));
+            d.Add(model.TailLights, m, Palette.Get(Palette.TailLight, 0.85f));
+            d.Add(model.Plates, m, Palette.Get(Palette.SignWhite, 0.4f));
+            d.Add(model.Tyres, m, Palette.Get(Palette.Rubber, 0.15f));
+            d.Add(model.Rims, m, Palette.Get(Palette.Alloy, 0.65f, 0.9f));
         }
 
         // ------------------------------------------------------------------ helpers

@@ -68,6 +68,9 @@ namespace FlickCity
         public static readonly Color Chrome = new Color(0.80f, 0.81f, 0.82f);
         public static readonly Color HeadLight = new Color(0.95f, 0.95f, 0.92f);
         public static readonly Color TailLight = new Color(0.65f, 0.05f, 0.05f);
+        public static readonly Color CarTrim = new Color(0.045f, 0.045f, 0.05f);
+        public static readonly Color HeadLens = new Color(0.7f, 0.72f, 0.75f);
+        public static readonly Color Alloy = new Color(0.62f, 0.63f, 0.65f);
         public static readonly Color HydrantRed = new Color(0.72f, 0.10f, 0.08f);
         public static readonly Color SignGreen = new Color(0.05f, 0.38f, 0.20f);
         public static readonly Color SignWhite = new Color(0.92f, 0.92f, 0.90f);
@@ -88,11 +91,13 @@ namespace FlickCity
             new Color(0.74f, 0.82f, 0.68f), new Color(0.90f, 0.88f, 0.84f),
         };
 
+        // what's parked in a real street: mostly white, black, silver and grey, then dark blues and reds, the odd bright one
         public static readonly Color[] Cars =
         {
-            new Color(0.70f, 0.12f, 0.12f), new Color(0.15f, 0.30f, 0.60f), new Color(0.85f, 0.85f, 0.85f),
-            new Color(0.12f, 0.12f, 0.13f), new Color(0.85f, 0.65f, 0.15f), new Color(0.45f, 0.47f, 0.50f),
-            new Color(0.20f, 0.24f, 0.22f), new Color(0.92f, 0.92f, 0.90f),
+            new Color(0.86f, 0.86f, 0.85f), new Color(0.07f, 0.07f, 0.08f), new Color(0.6f, 0.61f, 0.62f), new Color(0.35f, 0.36f, 0.38f),
+            new Color(0.12f, 0.18f, 0.32f), new Color(0.45f, 0.07f, 0.08f), new Color(0.9f, 0.9f, 0.89f), new Color(0.06f, 0.065f, 0.07f),
+            new Color(0.55f, 0.56f, 0.57f), new Color(0.62f, 0.1f, 0.08f), new Color(0.6f, 0.55f, 0.46f), new Color(0.14f, 0.22f, 0.18f),
+            new Color(0.38f, 0.5f, 0.62f), new Color(0.27f, 0.28f, 0.3f),
         };
 
         // Shop signs and awnings
@@ -162,6 +167,12 @@ namespace FlickCity
         static readonly int GrimeId = Shader.PropertyToID("_Grime");
         static readonly int FacadeId = Shader.PropertyToID("_Facade");
         static readonly int MacroTexId = Shader.PropertyToID("_FlickMacro");
+        static readonly int RoomId = Shader.PropertyToID("_Room");
+        static readonly int RoomKindId = Shader.PropertyToID("_RoomKind");
+        static readonly int RoomPadId = Shader.PropertyToID("_RoomPad");
+        static readonly int RoomCellId = Shader.PropertyToID("_RoomCell");
+        static readonly int RoomGridId = Shader.PropertyToID("_RoomGrid");
+        static readonly int RoomLightId = Shader.PropertyToID("_RoomLight");
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
@@ -170,6 +181,7 @@ namespace FlickCity
             photos.Clear();
             surfaces.Clear();
             facades.Clear();
+            foreach (var p in panes) p.Clear();
             template = null;
             macro = null;
         }
@@ -364,7 +376,45 @@ namespace FlickCity
             m.SetFloat(MacroId, 0.08f);
             m.SetFloat(GrimeId, 0f);
             m.SetFloat(MetallicId, kind == FacadeKind.GlassTower ? 0.2f : 0f);
+            // rooms behind the photo's windows: flats behind brick, offices behind concrete and glass
+            bool tower = kind == FacadeKind.GlassTower;
+            m.SetFloat(RoomId, 2f);
+            m.SetFloat(RoomKindId, kind == FacadeKind.BrickGrid || kind == FacadeKind.BrickPiers ? (float)RoomKind.Home : (float)RoomKind.Office);
+            m.SetVector(RoomCellId, new Vector4(l.Columns, l.Floors, l.ColumnWidth, l.FloorHeight));
+            m.SetVector(RoomGridId, new Vector4(l.U0, l.V0, tower ? 3f : 1f, tower ? 0.8f : 0.25f));
+            m.SetVector(RoomPadId, new Vector4(tower ? 0f : kind == FacadeKind.ConcreteGrid ? 0.13f : 0.225f, 0f, 0f, tower ? 7f : 4.5f));
+            m.SetFloat(RoomLightId, tower ? 0.16f : 0.75f);
             facades[key] = m;
+            return m;
+        }
+
+        // ------------------------------------------------------------------ rooms behind window panes
+
+        public enum RoomKind { Shop, Home, Office, Lobby }
+
+        static readonly Dictionary<Vector4, Material>[] panes = { new Dictionary<Vector4, Material>(), new Dictionary<Vector4, Material>(), new Dictionary<Vector4, Material>(), new Dictionary<Vector4, Material>() };
+
+        /// <summary>
+        /// Glass with a room of this kind behind it (FlickInterior.hlsl), for a box whose +Z face is the pane. The room
+        /// reaches <paramref name="side"/> m past the pane at each side, <paramref name="below"/> m below it to its floor,
+        /// <paramref name="above"/> m above it to its ceiling, and <paramref name="depth"/> m back from it.
+        /// </summary>
+        public static Material Pane(RoomKind kind, float side, float below, float above, float depth)
+        {
+            var pad = new Vector4(side, below, above, depth);
+            var known = panes[(int)kind];
+            if (known.TryGetValue(pad, out Material m) && m != null) return m;
+            m = new Material(Template()) { name = "Pane " + kind };
+            m.SetColor(ColorId, Glass);
+            m.SetFloat(GlossId, 0.95f);
+            m.SetFloat(MetallicId, 0f);
+            m.SetFloat(PhotoId, 0f);
+            m.SetFloat(RoomId, 1f);
+            m.SetFloat(RoomKindId, (float)kind);
+            m.SetVector(RoomPadId, pad);
+            m.SetFloat(RoomLightId, 1f);
+            m.SetVector(RoomGridId, new Vector4(0f, 0f, 1f, 0.2f));
+            known[pad] = m;
             return m;
         }
 

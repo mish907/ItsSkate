@@ -240,6 +240,8 @@ namespace FlickCity
             t.SetParent(root, false);
             var r = new System.Random(4321);
             var w = new Grime.Batch();
+            var works = new System.Random(8765);
+            var cones = new Shapes.MeshBatch();
             for (int k = 0; k < 5; k++)
             {
                 float c = -120f + Pitch * k;
@@ -297,6 +299,21 @@ namespace FlickCity
                         }
                     }
                     w.Flush(t, "Road wear");
+                    // now and then road works in a lane: a patch dug up and filled, ringed with cones
+                    if (works.NextDouble() < 0.3)
+                    {
+                        float s = -90f + Pitch * works.Next(4) + R(works, -12f, 12f), across = (works.NextDouble() < 0.5 ? -1f : 1f) * 2.3f;
+                        Vector3 mid = P(across, s);
+                        w.Add(mid, yaw, 2.4f, 3.6f, Grime.Kind.Patch, 0.95f);
+                        w.Add(mid, yaw + 90f, 3.5f, 3.5f, Grime.Kind.Dust, 0.8f);
+                        for (int i = 0; i < 6; i++)
+                        {
+                            float u = i < 2 ? (i == 0 ? -1.3f : 1.3f) : (i % 2 == 0 ? -1.1f : 1.1f), v = i < 2 ? 0f : (i < 4 ? -2.6f : 2.6f);
+                            Clutter.Cone(cones, P(across + u + R(works, -0.1f, 0.1f), s + v + R(works, -0.1f, 0.1f)), R(works, 0f, 90f));
+                        }
+                        w.Flush(t, "Road works");
+                        cones.Flush(t, "Cones");
+                    }
                 }
             }
         }
@@ -431,6 +448,9 @@ namespace FlickCity
             double r = rng.NextDouble();
             Props.CarKind kind = r < 0.45 ? Props.CarKind.Sedan : r < 0.7 ? Props.CarKind.Hatch : r < 0.92 ? Props.CarKind.Suv : Props.CarKind.Van;
             Props.Car(b, Detail, pos, yaw, color, kind);
+            // the dark under it
+            Vector2 size = Props.CarSize(kind);
+            Wear.Add(pos, yaw, size.x + 0.3f, size.y + 0.4f, Grime.Kind.CarShadow, 0.9f);
         }
 
         static readonly string[] StreetNames = { "Market St", "5th Ave", "Mission St", "Ocean Blvd", "Harbor Way", "Elm St", "Grand Ave", "Pine St" };
@@ -453,7 +473,8 @@ namespace FlickCity
         }
 
         /// <param name="streetTrees">Trees in pits along each side: 0, 1 (at one end) or 2 (both ends).</param>
-        internal static void StreetFurniture(Transform b, bool parkedCars = true, int streetTrees = 0)
+        /// <param name="shops">Shopfronts along the pavement: their trash bags and sidewalk signs.</param>
+        internal static void StreetFurniture(Transform b, bool parkedCars = true, int streetTrees = 0, bool shops = false)
         {
             var d = Detail;
             for (int side = 0; side < 4; side++)
@@ -490,11 +511,34 @@ namespace FlickCity
                     Props.NewsBox(b, d, q * new Vector3(-7f, CurbH, -Half + 0.9f), outDir, Pick(Palette.ShopColours));
                 if (rng.NextDouble() < 0.2 && !bench)
                     Props.BusShelter(b, d, q * new Vector3(0f, CurbH, -Half + 1.8f), outDir);
+                SidewalkClutter(b, d, q, shops);
                 // cars parked along the curb, nose the way traffic goes on this side (it keeps right)
                 if (parkedCars)
                     for (float x = -18f; x <= 18f; x += 6.5f)
                         if (rng.NextDouble() < 0.4)
                             Car(b, q * new Vector3(x + Range(-0.6f, 0.6f), 0f, -Half - 1.25f), yaw - 90f + (rng.NextDouble() < 0.1 ? 4f : 0f), Pick(Palette.Cars));
+            }
+        }
+
+        // The small things along one side's pavement (q turns the south side to it): a utility cabinet, a bike rack or a
+        // shop's A-frame, a sign post at the corner, now and then a mailbox, and at shops their trash bags and boxes.
+        static void SidewalkClutter(Transform b, Shapes.MeshBatch d, Quaternion q, bool shops)
+        {
+            if (deco.NextDouble() < 0.4)
+                Clutter.UtilityBox(b, d, q * new Vector3(R(deco, -5.2f, -3.6f), CurbH, -Half + 3.55f), q);
+            if (deco.NextDouble() < 0.35)
+                Clutter.BikeRack(b, d, q * new Vector3(R(deco, 5.5f, 8.5f), CurbH, -Half + 3.45f), q, 2 + deco.Next(3));
+            else if (shops && deco.NextDouble() < 0.45)
+                Clutter.AFrame(d, q * new Vector3(R(deco, 5f, 9f), CurbH, -Half + 3.3f), q * Quaternion.Euler(0f, 90f, 0f));
+            if (deco.NextDouble() < 0.5)
+                Clutter.SignPost(b, d, q * new Vector3(-21f, CurbH, -Half + 0.4f), q * Quaternion.Euler(0f, deco.NextDouble() < 0.5 ? 90f : -90f, 0f));
+            if (deco.NextDouble() < 0.2)
+                Clutter.Mailbox(b, d, q * new Vector3(R(deco, 2.2f, 3.2f), CurbH, -Half + 0.75f), q);
+            if (shops && deco.NextDouble() < 0.5)
+            {
+                float x = R(deco, -17.2f, -15.4f);
+                Clutter.TrashBags(d, q * new Vector3(x, CurbH, -Half + 4.1f), deco, 2 + deco.Next(4));
+                if (deco.NextDouble() < 0.4) Clutter.Cardboard(d, q * new Vector3(x + 1.1f, CurbH, -Half + 4.05f), q, deco);
             }
         }
 
@@ -544,8 +588,21 @@ namespace FlickCity
                     float h = tall ? 30f + rng.Next(0, 8) * 5f : 9f + rng.Next(0, 7) * 3.5f;
                     Building(b, qx * 11.2f, qz * 11.2f, 16.5f, 16.5f, CurbH, h, Pick(Palette.Buildings));
                 }
-            StreetFurniture(b, true, 1);
+            StreetFurniture(b, true, 1, true);
             Entrance(b, rng.NextDouble() < 0.5 ? -11.2f : 11.2f, -19.45f);
+            // the alleys between the buildings: a dumpster against a wall, trash bags, boxes, now and then pallets
+            for (int side = 0; side < 4; side++)
+            {
+                if (deco.NextDouble() > 0.6) continue;
+                Quaternion q = Quaternion.Euler(0f, side * 90f, 0f);
+                float sx = deco.NextDouble() < 0.5 ? -1f : 1f, z = -Half + R(deco, 7.5f, 10.5f);
+                Clutter.Dumpster(b, Detail, q * new Vector3(sx * 2.33f, CurbH, z), q * Quaternion.Euler(0f, sx * 90f, 0f),
+                    deco.NextDouble() < 0.7 ? Clutter.DumpsterGreen : Clutter.DumpsterBlue);
+                Clutter.TrashBags(Detail, q * new Vector3(sx * 2.4f, CurbH, z - 1.6f), deco, 2 + deco.Next(4));
+                if (deco.NextDouble() < 0.6) Clutter.Cardboard(Detail, q * new Vector3(sx * 2.4f, CurbH, z + 1.7f), q * Quaternion.Euler(0f, sx * 90f, 0f), deco);
+                if (deco.NextDouble() < 0.3) Clutter.Pallets(Detail, q * new Vector3(-sx * 2.1f, CurbH, z + R(deco, -1f, 1f)), q * Quaternion.Euler(0f, 90f, 0f), 1 + deco.Next(3));
+                Wear.Add(q * new Vector3(sx * 2.0f, CurbH, z), R(deco, 0f, 360f), 3f, 3f, Grime.Kind.Dirt, R(deco, 0.6f, 0.9f));
+            }
         }
 
         // Steps with a handrail in front of a building's south face.
@@ -611,6 +668,15 @@ namespace FlickCity
                 from = Mathf.Max(from, g.y);
             }
             if (x + 7f - from > 0.6f) Trees.Hedge(b, new Vector3(from, CurbH, hedge), new Vector3(x + 7f, CurbH, hedge), R(deco, 0.8f, 1f), 0.6f, deco);
+            // the bins, out by the end of the driveway
+            if (deco.NextDouble() < 0.65)
+            {
+                Quaternion bq = Quaternion.Euler(0f, facesSouth ? 0f : 180f, 0f);
+                int n = 1 + deco.Next(2);
+                for (int i = 0; i < n; i++)
+                    Clutter.WheelieBin(b, Detail, new Vector3(x + 3.55f - i * 0.66f, CurbH, hedge - s * 0.95f), bq * Quaternion.Euler(0f, R(deco, -6f, 6f), 0f),
+                        Pick(deco, Clutter.BinLids));
+            }
             // shrubs at the front corners, where they're clear of the door and the driveway
             for (int c = -1; c <= 1; c += 2)
             {
@@ -806,7 +872,10 @@ namespace FlickCity
 
             FlatRail(b, new Vector3(-16f, CurbH, -10f), new Vector3(16f, CurbH, -10f), 0.5f);
             Shapes.QuarterPipe(b, "Kicker", new Vector3(-14f, CurbH, -17f), 90f, 2.6f, 3f, 30f, 0f, Palette.Ramp, Palette.RampDeck, false);
-            Shapes.Block(b, "Dumpster", -7.5f, -17f, 1.4f, 2.2f, CurbH, 1.1f, new Color(0.2f, 0.35f, 0.25f));
+            Clutter.Dumpster(b, Detail, new Vector3(-7.5f, CurbH, -17f), Quaternion.Euler(0f, 90f, 0f), Clutter.DumpsterGreen, 2.1f);
+            Clutter.TrashBags(Detail, new Vector3(-6.2f, CurbH, -18.4f), deco, 4);
+            Clutter.Pallets(Detail, new Vector3(13.4f, CurbH, -17.6f), Quaternion.Euler(0f, 8f, 0f), 3);
+            Clutter.Cardboard(Detail, new Vector3(8.4f, CurbH, -18.6f), Quaternion.identity, deco);
             for (int i = 0; i < 4; i++)
                 Shapes.Block(b, "Crate", 10f + (i % 2) * 1.3f, -17f + (i / 2) * 1.3f, 1.2f, 1.2f, CurbH, 1.2f, Palette.Wood);
             SpotWear(new Vector3(-23f, CurbH, -23f), new Vector3(23f, CurbH, -0.5f), 18, 8, 0, 6);

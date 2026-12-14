@@ -448,6 +448,8 @@ namespace FlickCity
             QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
             if (sun != null) sun.shadows = highGraphics ? LightShadows.Soft : LightShadows.Hard;
             if (post != null) post.SetHigh(highGraphics);
+            // the rooms seen through windows (FlickInterior.hlsl) are worked out per pixel: high graphics only
+            Shader.SetGlobalFloat("_FlickRooms", highGraphics ? 1f : 0f);
         }
 
         // The Skater screen pauses the game; the skater stands where they were (or at the last flat spot).

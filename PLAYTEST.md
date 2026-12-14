@@ -303,6 +303,17 @@ Menu → Learn to skate. Not in 0.18.
 - [ ] Wear on the ground (oil, cracks, skid marks, scuffs, sand, leaves) doesn't flicker or shimmer as you ride over it
 - [ ] The park editor still works and its pieces have no stray marks
 
+## 20. Cars, street clutter and rooms behind the windows (0.30)
+
+- [ ] FPS in Flick City on High compared with 0.29 on the same street, looking along a row of shops: ______ vs ______
+- [ ] Settings → Graphics → Low: windows are plain glass again and FPS is fine: ______
+- [ ] Rooms behind the windows shift as you ride past, don't flicker or swim, and fade out with distance
+- [ ] No white or black triangles in house and stone-building windows any more
+- [ ] Parked cars look right from every side (wheels on the ground, lamps in place), and riding into one stops you
+- [ ] Dumpsters, bins, cabinets, racks and mailboxes are solid; bags, boxes, cones and signs don't snag the board
+- [ ] Fire escapes, air conditioners and hanging shop signs don't block a line you used to skate
+- [ ] The park editor still works and its pieces have no stray clutter
+
 ## Already known (no need to report)
 
 - The help screen doesn't mention the park editor yet.
