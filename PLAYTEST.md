@@ -324,6 +324,19 @@ Menu → Learn to skate. Not in 0.18.
 - [ ] Parked cars face the right way (left-hand traffic in London and Osaka) and none sits in a junction or a wall
 - [ ] Cars, cabinets, bins, racks and mailboxes are solid; bags and boxes don't snag the board
 
+## 22. Trick motion capture (0.32)
+
+- [ ] FPS compared with 0.31 while doing tricks: ______ vs ______
+- [ ] Ollies and flips: the rider crouches and leans out over the board winding up, springs up, tucks the knees at
+      the top, reaches down and soaks the landing up
+- [ ] The feet stay on the board (or come back to it, flipping) through every trick
+- [ ] Nollies and nollie flips look right, popped off the nose
+- [ ] Drops and big landings: the knees bend deep, no landing on straight legs
+- [ ] The arms and head look as they did in 0.31; no hand comes up by the head
+- [ ] Goofy and switch, your own skater and every real person, in tricks
+- [ ] Grinds, manuals, grabs and body flips look as they did in 0.31, and tricks fade into and out of them smoothly
+- [ ] The replay shows the same trick motion
+
 ## Already known (no need to report)
 
 - The help screen doesn't mention the park editor yet.

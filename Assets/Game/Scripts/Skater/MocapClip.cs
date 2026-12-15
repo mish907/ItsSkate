@@ -52,6 +52,14 @@ namespace FlickCity
         /// <summary>The back foot comes off to push (Leave → Down on the ground → Lift → Back on the board, seconds).</summary>
         public bool Push;
         public float Leave, Down, Lift, Back;
+        /// <summary>
+        /// Both feet leave the ground together and come down again (a jump, or a fall that starts in the air): the knees
+        /// start to bend (Crouch), deepest (Low), the feet leave the ground (TakeOff), the knees highest (Peak), the feet
+        /// touch down (Touch) and the knees bend deepest soaking it up (Absorb), in seconds. Starting in the air, the first
+        /// four are 0.
+        /// </summary>
+        public bool Jump;
+        public float Crouch, Low, TakeOff, Peak, Touch, Absorb;
 
         public float Length => Frames > 1 ? (Frames - 1) / FrameRate : 0f;
 

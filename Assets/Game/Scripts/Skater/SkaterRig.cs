@@ -241,6 +241,7 @@ namespace FlickCity
         {
             // the knees give: the harder the landing, the deeper they bend before the legs spring back
             squashVel = Mathf.Max(squashVel, 0f) + Mathf.Clamp(impact * 3.4f, 3f, 16f);
+            TrickLanded(impact);
             tuck = Mathf.Min(tuck, 0.04f);
             tuckVel = 0f;
             landTimer = 0f;
@@ -286,6 +287,9 @@ namespace FlickCity
             popTimer = pushTimer = wobbleTimer = turnTimer = landTimer = 9f;
             setup = setupNollie = 0f;
             squash = squashVel = tuck = tuckVel = pushW = openArms = 0f;
+            mcTrickW = mcAirT = mcImpact = 0f;
+            mcTrickClip = null;
+            mcHard = mcTrickMirror = mcAirMirror = false;
             StillHands();
             pushChained = false;
             poseR = Quaternion.identity;

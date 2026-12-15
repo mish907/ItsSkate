@@ -41,7 +41,9 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.31 is built**: `Builds/Skate v0.31.apk` (85.3 MB, built 2026-12-14 in 10.9 minutes; wear at the
+- **The APK of version 0.32 is built**: `Builds/Skate v0.32.apk` (85.3 MB, built 2026-12-15 in 6.8 minutes; trick motion
+  capture tracked from a slow-motion video; tag `v0.32`, and on the GitHub release v0.32).
+  `Builds/Skate v0.31.apk` (85.3 MB, built 2026-12-14 in 10.9 minutes; wear at the
   spots on the other four maps, parked cars and clutter in MACBA's and World Streets' streets; tag `v0.31`, and on the
   GitHub release v0.31).
   `Builds/Skate v0.30.apk` (85.3 MB, built 2026-12-14 in 7.7 minutes; rooms behind
@@ -111,6 +113,68 @@ after 0.8, at the user's request.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
+
+## Version 0.32: trick motion capture (2026-12-15)
+
+Version raised to 0.32 (`ProjectSetup.cs`, version code 32). The user asked for motion capture for the tricks (ollie,
+flips, landings, drops) as the push and riding got in 0.29. Mixamo's tricks weren't good enough for them, and a
+stock video's rider was an amateur. They gave a slow-motion video of a good skater's ollie instead (240 fps played at
+30, filmed low from the front), and it was tracked on this PC. The temporary harness that took the before/after
+pictures (`Editor/RiderShots.cs`, and `Editor/ShotBuild.cs` for a Windows build) was deleted before the commit.
+
+### Tracking the video (outside the repo)
+
+- MediaPipe's Pose Landmarker (the heavy model, Tasks API 1.4.0, VIDEO mode) tracked 295 of 295 frames. Its 3-D
+  landmarks (metres about the hips) agree with the picture's foreshortening: the torso's and thighs' lean within
+  about 10°.
+- A throwaway converter (Python, in the session's scratchpad, not kept) smoothed them, took the feet's heights from the
+  image, found the jump's moments and resampled real time (8× slower than filmed: 0.525 s in the air, which fits the
+  jump's height) to 60 fps: 75 frames, 1.23 s, the 18 joints the rig uses (spine and neck between hips, shoulders and
+  ears).
+- Its output, `Assets/Game/Mocap/Tracked Ollie.json`, is git-ignored like the FBX files: the video isn't ours to hand
+  out, so only the baked joint motion is committed, and the clip isn't named after the skater.
+
+### The bake (`Editor/MocapImport.cs`, `MocapClip.cs`)
+
+- `MocapImport` also bakes `.json` files in `Assets/Game/Mocap/` (`BakeTracked`, the format is the `Tracked` class):
+  the joints per frame in rider space (metres), the frame rate, the stance, the board's line (`along`) and the jump's
+  moments (`jump`: crouch, low, takeOff, peak, touch, absorb, in seconds). The FBX and tracked paths share `Finish`
+  (facing, leg lengths, goofy mirrored to regular). Rebaking only added the new fields to the two Mixamo clips.
+- `MocapClip` has `Jump` and `Crouch, Low, TakeOff, Peak, Touch, Absorb`. A clip with a take-off is a jump; one that
+  starts in the air (`TakeOff` 0) is a fall, for drops and hard landings (there's none yet).
+- The result is `Resources/Mocap/Tracked Ollie.asset`.
+
+### Tricks (`SkaterRig.Mocap.cs`, `TrickClip`)
+
+- Winding up, the clip's crouch fades in as deep as the wind-up (this clip starts already crouched); popping, its
+  spring off the ground is squeezed into 0.05-0.1 s; in the air, `AirClipTime` rises at the clip's pace to the knees'
+  highest, holds there through a long air and reaches for the ground as `LandIn` runs out; landing, the clip's touch
+  down and soak at its own pace, then it fades out. Nollies play it mirrored front to back.
+- It moves the hips, back and knees only, anchored between the feet (the hips come down if the legs can't reach the
+  board): the feet stay on the board and **the arms and head are the rig's own**. The chest leans and bends with the
+  recording but faces the way the rig's does: the tracker sees the shoulders' twist worst from the front, and the
+  recording's shrugged shoulder had tipped one hand up by the head.
+- Landing harder than an ollie (2.5 m/s up to `HardLanding`, 4.6), the rig's own knee spring sinks the body further,
+  so drops don't land on straight legs.
+- Grinds, manuals, wall rides, grabs, body flips, powerslides and turns fade back to the rig's own pose, as before.
+  `SetTrickMocap(jump, fall)` swaps the clips, for tests.
+
+### A trap in the harness's pictures
+
+- In `-batchmode -executeMethod`, the GPU skins a `SkinnedMeshRenderer` from stale bone matrices: only the pelvis
+  follows. Earlier rider pictures showed the legs wrong because of it (0.29's too); the harness now renders a
+  `BakeMesh` copy. The game itself was never affected.
+
+### Verification that was done (0.32)
+
+- Bakes and renders in batch mode with no compile errors or exceptions. The harness's before/after pictures of the
+  ollie (front and back), a kickflip, a nollie and a drop: the feet on the board through each, a deep soak after the
+  drop, the arms as in 0.31 relative to the body. A Windows build and the APK built with no errors.
+
+### Not verified yet (0.32)
+
+- On a phone, and how the tricks feel to play: goofy and switch, every person, the replay.
+- Every flip uses the one ollie, and drops use it with the rig's spring (no recorded fall yet).
 
 ## Version 0.31: wear, parked cars and clutter on the other maps (2026-12-14)
 

@@ -642,3 +642,10 @@ MonoBehaviour:
   Down: 0
   Lift: 0
   Back: 0
+  Jump: 0
+  Crouch: 0
+  Low: 0
+  TakeOff: 0
+  Peak: 0
+  Touch: 0
+  Absorb: 0

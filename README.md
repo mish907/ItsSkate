@@ -362,8 +362,8 @@ so rename it if you like (see `ProjectSetup.cs`).
   and stance; "Build your own" brings back the built skater and all its options.
 - **Your own skater**: a modelled person (one smooth skinned body with a face,
   eyes, hair and clothes) who rides like a real skater (the posture was
-  compared frame by frame with EA's *Skate 3*; riding along and pushing, the
-  body follows **motion capture** of a real skater): knees bent with the hips back
+  compared frame by frame with EA's *Skate 3*; riding along, pushing and in
+  ollies and flips, the body follows **motion capture** of real skaters): knees bent with the hips back
   over the heels, front foot angled over the front bolts, hips and shoulders
   open toward the nose, looking ahead, arms loose. Pushes properly: the body
   turns to face straight ahead, the foot on the board points along it and the
@@ -393,7 +393,11 @@ so rename it if you like (see `ProjectSetup.cs`).
   kickflip is flicked off the heel-side corner of the nose (the board's toe
   edge comes up first), a heelflip with the heel off the toe side, a shove-it
   scooped round with the back foot, an impossible wrapped round it; the feet
-  come back down to catch the board.
+  come back down to catch the board. The body follows a **recorded ollie** (a
+  real skater's, tracked from slow-motion video): it crouches and leans out over
+  the board winding up, springs up tall off the tail, tucks the knees at the top,
+  reaches down and soaks the landing up, deep after a big drop; a nollie plays it
+  the other way round.
   **Arms and hands** move like a skater's too: setting up an ollie the rider
   folds deep over the knees with the arms hanging in front of them, and when
   you jump they open out wide (the pop throws the front one up toward the
@@ -652,13 +656,14 @@ Assets/Game/Shaders          FlickWorld.shader (city surfaces), FlickFoliage.sha
                              FlickSky.shader (sky and clouds), FlickDecal.shader (wear on the ground),
                              FlickAtmosphere.hlsl (the haze), FlickInterior.hlsl (rooms behind windows); all URP shaders
 Assets/Game/Resources/Skaters the nine real people (Rocketbox: model, 1024² textures, 2048² faces, MIT licence)
-Assets/Game/Resources/Mocap  the baked motion capture (the FBX files it comes from stay in Assets/Game/Mocap, git-ignored)
+Assets/Game/Resources/Mocap  the baked motion capture (the FBX files and tracked clips it comes from stay in
+                             Assets/Game/Mocap, git-ignored)
 Assets/Game/Resources/Surfaces the photo surfaces (ambientCG, CC0): <id>_c colour + smoothness, <id>_n normal, AO, height
 Assets/Game/Settings         the URP pipeline asset and its High/Low renderers (made by ProjectSetup)
 Assets/Game/Editor           ProjectSetup.cs (first-time setup, URP settings, version), BuildTools.cs (APK build),
                              ParkShots.cs (renders every park piece), ParkEditorTests.cs (plays the park editor),
                              HumanImport.cs (import settings for the real people), SurfaceImport.cs (the photo surfaces),
-                             MocapImport.cs (bakes motion capture FBX files)
+                             MocapImport.cs (bakes motion capture: FBX files and clips tracked from video)
 ```
 
 Tuning values (push speed, gravity, pop height, spin speed ...) are at the top
