@@ -260,6 +260,10 @@ so rename it if you like (see `ProjectSetup.cs`).
   approached from. Hold another way mid-rail to change grind for extra combo
   points, or push the same way again for that grind's other version: smith
   becomes a **salad grind**, willy an **overwilly**, feeble a **suski**.
+  The body follows **recorded grinds** (real skaters' 50-50, 5-0 and boardslide,
+  tracked from video): it lands on the rail, soaks it up and holds steady, the
+  back upright and the hips over the board; nose grinds play the 5-0 the other
+  way round, and the slides the boardslide.
 - **Wall rides**: going along a wall, jump and push the stick toward it, and
   the board goes up onto it. Real gravity: nothing holds you up but your speed,
   so you ride a curve up the wall and back down, and come off when it's too
@@ -271,7 +275,8 @@ so rename it if you like (see `ProjectSetup.cs`).
   air, coffin, cross bone, rocket air, no-foot air and the FS/BS shifty nose
   and tail grabs. The **Trick list** shows each one.
 - **Manuals** and nose manuals (hold the stick half way, or land with it held
-  back or up, however far; flick from there for a trick out of it), and
+  back or up, however far; flick from there for a trick out of it), the body
+  following a **recorded manual** (a nose manual plays it the other way round), and
   **powerslides** (brake at speed).
 - **Physics**, at real-life scale: real gravity, an ollie gets the wheels
   about half a metre up (0.6–0.7 s in the air; about 1 m with the tail held
@@ -362,8 +367,8 @@ so rename it if you like (see `ProjectSetup.cs`).
   and stance; "Build your own" brings back the built skater and all its options.
 - **Your own skater**: a modelled person (one smooth skinned body with a face,
   eyes, hair and clothes) who rides like a real skater (the posture was
-  compared frame by frame with EA's *Skate 3*; riding along, pushing and in
-  ollies and flips, the body follows **motion capture** of real skaters): knees bent with the hips back
+  compared frame by frame with EA's *Skate 3*; riding along, pushing, in
+  ollies and flips, grinds, slides and manuals, the body follows **motion capture** of real skaters): knees bent with the hips back
   over the heels, front foot angled over the front bolts, hips and shoulders
   open toward the nose, looking ahead, arms loose. Pushes properly: the body
   turns to face straight ahead, the foot on the board points along it and the
@@ -397,7 +402,8 @@ so rename it if you like (see `ProjectSetup.cs`).
   real skater's, tracked from slow-motion video): it crouches and leans out over
   the board winding up, springs up tall off the tail, tucks the knees at the top,
   reaches down and soaks the landing up, deep after a big drop; a nollie plays it
-  the other way round.
+  the other way round. Seen from behind, it stays upright over the board. The
+  front foot squares up across the board setting up and drags up it at an angle.
   **Arms and hands** move like a skater's too: setting up an ollie the rider
   folds deep over the knees with the arms hanging in front of them, and when
   you jump they open out wide (the pop throws the front one up toward the

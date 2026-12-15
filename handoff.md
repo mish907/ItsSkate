@@ -1,6 +1,6 @@
 # Flick City handoff
 
-Written 2026-10-29, updated 2026-12-14. Everything was done on the branch
+Written 2026-10-29, updated 2026-12-15. Everything was done on the branch
 `realism-update` (made from `main` at `c28dff5`) and was **merged into `main` on 2026-12-06** (a
 fast-forward, no merge commit), so `main` now has all of it and is the branch to work on. On GitHub as
 `mish907/ItsSkate` (remote `origin`, https://github.com/mish907/ItsSkate), **public since 2026-12-08**. Before it went
@@ -41,7 +41,9 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.32 is built**: `Builds/Skate v0.32.apk` (85.3 MB, built 2026-12-15 in 6.8 minutes; trick motion
+- **The APK of version 0.33 is built**: `Builds/Skate v0.33.apk` (85.4 MB, built 2026-12-15 in 5.0 minutes; motion
+  capture for grinds and manuals, upright jumps, the feet in ollies and pushing; tag `v0.33`, and on the GitHub
+  release v0.33). `Builds/Skate v0.32.apk` (85.3 MB, built 2026-12-15 in 6.8 minutes; trick motion
   capture tracked from a slow-motion video; tag `v0.32`, and on the GitHub release v0.32).
   `Builds/Skate v0.31.apk` (85.3 MB, built 2026-12-14 in 10.9 minutes; wear at the
   spots on the other four maps, parked cars and clutter in MACBA's and World Streets' streets; tag `v0.31`, and on the
@@ -113,6 +115,73 @@ after 0.8, at the user's request.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
+
+## Version 0.33: grind and manual motion capture, upright jumps, feet (2026-12-15)
+
+Version raised to 0.33 (`ProjectSetup.cs`, version code 33). The user asked for grinds and manuals from motion capture
+like the tricks, then judged everything from the game's low camera behind the rider: the grinds looked "very off and
+weird" from there, then the jumps, then the feet in the ollie and in pushing. Each was fixed and checked in frame
+sequences from that camera, the way the user judges motion. The temporary harness
+(`Editor/RiderShots.cs`, `Editor/ShotBuild.cs`) was deleted before the commit, as in 0.32.
+
+### Held clips (outside the repo, then `Editor/MocapImport.cs`, `MocapClip.cs`)
+
+- Four clips were tracked with MediaPipe from short videos the user downloaded: a 50-50, a 5-0, a boardslide and a
+  manual. The tracking scripts are in `Assets/Game/Mocap/Tracking~/` (git-ignored with the videos and the tracked
+  JSON; its `README.txt` says how, `tohold.py` cuts a held clip out of a tracked video). Only the bakes are committed:
+  `Resources/Mocap/Tracked 50-50`, `Tracked 5-0`, `Tracked Boardslide` and `Tracked Manual`. They're not named after
+  the skaters.
+- A tracked JSON can give `hold` (touch, absorb, holdFrom, holdTo, in seconds) instead of `jump`: `MocapClip` has
+  `Hold, HoldFrom, HoldTo` (and uses `Touch`, `Absorb`).
+- `SettleHeld`: filmed with one camera, a grind's back came out bent 25-40° toward the toes (the riding clip's 8°), the
+  hips out behind the heels and the body rocking through the loop: from behind, hunched over and falling off the rail.
+  The back's lean is cut to `KeepLean` (0.4), the hips are put back over the feet, and the steady stretch is calmed to
+  `Calm` (0.35) of its way from its average pose.
+
+### Grinds and manuals (`SkaterRig.Mocap.cs`)
+
+- `HoldClip` picks the clip: the 50-50 for a 50-50; the 5-0 for 5-0, smith, feeble, willy, salad and overwilly; the
+  5-0 mirrored front to back for nosegrind, crooked, overcrook and suski; the boardslide for every slide; the manual
+  for a manual and mirrored for a nose manual. `HoldClipTime` plays its landing and soak when you land on it from the
+  air, then goes to and fro over its steady stretch. Wall rides, grabs, body flips and turning round stay the rig's.
+- Like the tricks, it moves the hips, back and knees; the feet stay on the board and the arms and head are the rig's.
+  Its hips are turned square with the rig's (`YawOf`, the clip's average yaw). `SetHoldMocap` swaps the clips, for tests.
+- The knees bend the recording's way turned with the body, feet and all, in every trick clip (they were turned without
+  the feet, which pointed a nearly straight leg's knee out over the heels).
+
+### Upright jumps (`MocapImport.FlattenDepth`, `EaseTuck`)
+
+- The ollie was filmed from in front, so its toe-to-heel lean was the camera's depth, which the tracker overdoes: the
+  back bent 40-60° over the toes winding up and the hips sat a quarter of a leg out over the heels in the air. From
+  behind that looked folded over and sitting off the board. Along whichever of the rider's ways pointed into the
+  camera, the lean and the hips' way off the feet are cut to `KeepDepth` (0.4): the ollie's worst lean went from 60°
+  to 24°. Every tracked trick clip gets this when it's baked.
+- At the top the hips came down to a fifth of a leg over the feet (the tracker lost the feet behind the bar jumped
+  onto); below `TuckFloor` (half a leg) they only go a quarter as far down again.
+
+### Feet (`SkaterRig.cs`, `SkaterRig.Mocap.cs`, `MocapImport.FootTurn`)
+
+- Ollie set-up: the front foot turned 50° toward the nose (`OllieFrontYaw`), which from the side looked like standing
+  along the board; it's 20° now. Popping, the dragging foot turned 72° (`DragYaw`, now 42°). Nollies mirror it.
+- Pushing, the foot in the air takes its turn from the push clip, baked from the ankle-to-toe line only, with the top
+  of the foot facing as near the sky as it could. Once the heel kicked up behind, toes down and back, that turned the
+  foot right round (heel forward). `FootTurn` now takes the top of the foot up the shin, rolling a flat-ish foot only
+  a third as far as the shin leans. The clip's foot then hung nearly straight down on its toes after the push;
+  `ToesDownAtMost` keeps it to `PushToesDown` (50°), about the rig's own heel kick. Rebaking changed only the feet in
+  the other clips, which don't use them.
+
+### Verification that was done (0.33)
+
+- Bakes, renders and builds in batch mode with no compile errors. Frame sequences from the game's low camera (and
+  close from the side for the feet), before and after: 50-50, 5-0, nosegrind, boardslide, manual and nose manual;
+  ollie, kickflip, nollie and drop; slow and fast pushes. The user played Windows builds and said the grinds and the
+  push looked better. The APK built with no errors.
+
+### Not verified yet (0.33)
+
+- On a phone. Goofy and switch, every real person and the replay in grinds and manuals. Changing grind mid-rail.
+- The other grinds and slides borrow the 50-50, 5-0 and boardslide (there's no recording of a feeble, a crooked, a
+  tailslide, etc.).
 
 ## Version 0.32: trick motion capture (2026-12-15)
 

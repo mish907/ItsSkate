@@ -337,6 +337,20 @@ Menu → Learn to skate. Not in 0.18.
 - [ ] Grinds, manuals, grabs and body flips look as they did in 0.31, and tricks fade into and out of them smoothly
 - [ ] The replay shows the same trick motion
 
+## 23. Grind and manual motion capture, upright jumps, feet (0.33)
+
+- [ ] FPS compared with 0.32 while grinding and manualling: ______ vs ______
+- [ ] 50-50, 5-0 and boardslide from the low camera: the rider lands on the rail, soaks it up and holds steady, the back
+      upright and the hips over the board, no rocking or bending far over
+- [ ] Nosegrind, crooked, smith, feeble, willy and the slides look right too, and changing grind mid-rail is smooth
+- [ ] Manuals and nose manuals: balanced over the back (front) wheels, not leaning way back
+- [ ] The knees bend over the toes in grinds, manuals and tricks, never out over the heels
+- [ ] Ollies and flips from the low camera: upright over the board, not folded over the toes or sitting off the heels
+- [ ] Setting up an ollie the front foot is across the board, and it drags up it at an angle, not along it
+- [ ] Pushing: the pushing foot lifts heel first and swings back toes down a little; it never twists round in the air
+- [ ] The arms and head look as they did in 0.32
+- [ ] Goofy and switch, your own skater and every real person, in grinds, manuals and tricks; the replay
+
 ## Already known (no need to report)
 
 - The help screen doesn't mention the park editor yet.

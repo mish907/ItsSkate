@@ -60,6 +60,12 @@ namespace FlickCity
         /// </summary>
         public bool Jump;
         public float Crouch, Low, TakeOff, Peak, Touch, Absorb;
+        /// <summary>
+        /// A grind or a manual: the trucks land on it at Touch and the knees soak that up by Absorb (as a jump's do), then
+        /// HoldFrom to HoldTo is a steady stretch that's looped for as long as it's held (seconds).
+        /// </summary>
+        public bool Hold;
+        public float HoldFrom, HoldTo;
 
         public float Length => Frames > 1 ? (Frames - 1) / FrameRate : 0f;
 

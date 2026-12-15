@@ -67,11 +67,15 @@ namespace FlickCity
         static readonly Vector3 FrontFoot = new Vector3(-0.045f, GripTop, 0.19f);
         static readonly Vector3 BackFoot = new Vector3(-0.04f, GripTop, -0.2f);
         const float FrontYaw = -32f, BackYaw = 4f;
-        // set up for an ollie: the ball of the back foot on the tail, the front foot just behind the front bolts
-        // (a nollie the other way round)
+        // set up for an ollie: the ball of the back foot on the tail, the front foot just behind the front bolts and
+        // squared up across the board more than riding, ready to drag (a nollie the other way round). At 50° toward the
+        // nose the front foot looked, from the side, to be standing along the board.
         static readonly Vector3 OllieFront = new Vector3(-0.035f, GripTop, 0.09f);
         static readonly Vector3 OllieBack = new Vector3(-0.025f, GripTop + BoardBuilder.Kick(0.3f), -0.3f);
-        const float OllieFrontYaw = -50f, OllieBackYaw = -8f;
+        const float OllieFrontYaw = -20f, OllieBackYaw = -8f;
+        // popping, how far the dragging foot turns toward the nose (the tail, a nollie) as it slides up on the side of
+        // the shoe: a rider's drags across the board at about 40-45°, not along it (72° looked like it was)
+        const float DragYaw = 42f;
         // popping, the other foot slides up the board to just short of the kick
         const float SlideZ = 0.25f;
         // in the air the board comes up under the feet (m); flipping, the feet also lift clear of it
@@ -290,6 +294,8 @@ namespace FlickCity
             mcTrickW = mcAirT = mcImpact = 0f;
             mcTrickClip = null;
             mcHard = mcTrickMirror = mcAirMirror = false;
+            mcHoldT = 0f;
+            mcHolding = mcHoldFromAir = mcWasAir = false;
             StillHands();
             pushChained = false;
             poseR = Quaternion.identity;
@@ -817,21 +823,21 @@ namespace FlickCity
             float frontYaw = Mathf.Lerp(Mathf.Lerp(FrontYaw, OllieFrontYaw, su), -OllieBackYaw, sn);
             float backYaw = Mathf.Lerp(Mathf.Lerp(BackYaw, OllieBackYaw, su), -OllieFrontYaw, sn);
             float frontPitch = 0f, backPitch = 0f, frontRoll = 0f, backRoll = 0f;
-            // Popping, the other foot slides up the board on the side of the shoe, turning along it, to level the nose
+            // Popping, the other foot slides up the board on the side of the shoe, turning toward the nose, to level the nose
             // (the tail for a nollie), while the popping foot's ankle snaps the kick down.
             float slide = Smooth(0.02f, 0.13f, popTimer) * (1f - Smooth(0.24f, 0.5f, popTimer));
             float snap = Bump(popTimer, 0f, 0.03f, 0.12f);
             if (nollieFlip)
             {
                 backSpot = Vector3.Lerp(backSpot, new Vector3(-0.03f, GripTop, -SlideZ), slide);
-                backYaw = Mathf.Lerp(backYaw, 72f, slide);
+                backYaw = Mathf.Lerp(backYaw, DragYaw, slide);
                 backRoll = -28f * slide;
                 frontPitch = -14f * snap;
             }
             else
             {
                 frontSpot = Vector3.Lerp(frontSpot, new Vector3(-0.03f, GripTop, SlideZ), slide);
-                frontYaw = Mathf.Lerp(frontYaw, -72f, slide);
+                frontYaw = Mathf.Lerp(frontYaw, -DragYaw, slide);
                 frontRoll = 28f * slide;
                 backPitch = -14f * snap;
             }

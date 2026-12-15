@@ -78,6 +78,8 @@ namespace FlickCity.EditorTools
         /// video's camera follows the skater, so it can't say which way the board travels: `along` gives the board's line
         /// toward the left foot. `jump`, if there's one, gives its moments (seconds), found where the video shows them
         /// (the feet over the board as the picture has them), since the tracker's own heights are only about the hips.
+        /// `hold`, for a grind or a manual, gives when the trucks land on it, the knees deepest soaking that up, and a
+        /// steady stretch the game loops for as long as it's held (seconds).
         /// </summary>
         [System.Serializable]
         class Tracked
@@ -87,7 +89,14 @@ namespace FlickCity.EditorTools
             public bool goofy;
             public float[] along;
             public TrackedJump jump;
+            public TrackedHold hold;
             public float[] points;
+        }
+
+        [System.Serializable]
+        class TrackedHold
+        {
+            public float touch, absorb, holdFrom, holdTo;
         }
 
         [System.Serializable]
@@ -121,8 +130,9 @@ namespace FlickCity.EditorTools
             }
             Vector3 along = t.along != null && t.along.Length == 3 ? new Vector3(t.along[0], 0f, t.along[2]) : Vector3.zero;
             TrackedJump j = t.jump != null && t.jump.touch > 0f ? t.jump : null;
+            TrackedHold h = t.hold != null && t.hold.holdTo > t.hold.holdFrom ? t.hold : null;
             Finish(name, world, t.frames, t.fps, leg / t.frames, arm / t.frames, false, t.goofy || name.ToLowerInvariant().Contains("goofy"),
-                   along, j, "tracked");
+                   along, j, h, "tracked");
         }
 
         // the joints by the names the common skeletons give them (Mixamo, Reallusion CC / ActorCore, 3ds Max biped,
@@ -240,7 +250,7 @@ namespace FlickCity.EditorTools
                             + Vector3.Distance(R[Arm].position, R[ForeArm].position) + Vector3.Distance(R[ForeArm].position, R[Hand].position)) * 0.5f;
                 }
                 Finish(name, world, frames, Fps, leg / frames, arm / frames, true, name.ToLowerInvariant().Contains("goofy"),
-                       Vector3.zero, null, null);
+                       Vector3.zero, null, null, null);
             }
             finally
             {
@@ -251,9 +261,10 @@ namespace FlickCity.EditorTools
         // The joints of a clip (world: frames × MocapJoint.Count, the F slots the left side, B the right, metres, +Y up)
         // into a MocapClip in rider space, saved in Resources/Mocap. mayPush: look for a push (an FBX; a tracked clip says
         // what it is). along: the board's line toward the left foot, if the clip says (else the way it travels, or across
-        // the hips). events: a jump's moments, if the clip says (else they're looked for). from: what it was, for the log.
+        // the hips). events: a jump's moments, if the clip says (else they're looked for). hold: a grind's or a manual's,
+        // if it's one. from: what it was, for the log.
         static void Finish(string name, Vector3[] world, int frames, float fps, float leg, float arm, bool mayPush, bool goofyName,
-                           Vector3 along, TrackedJump events, string from)
+                           Vector3 along, TrackedJump events, TrackedHold hold, string from)
         {
             const int J = MocapJoint.Count;
             Vector3 facing = Vector3.zero;
@@ -306,6 +317,8 @@ namespace FlickCity.EditorTools
                     mc.Points[f * J + j] = p;
                 }
             }
+            string settled = hold != null && hold.holdTo > hold.holdFrom ? SettleHeld(mc, hold)
+                             : from == "tracked" ? FlattenDepth(mc, toRider, mirror) + EaseTuck(mc) : "";
             // The ankle sits higher than the ball of the foot, so a foot flat on the board already points its ankle-to-
             // toe line down (some 40° on Mixamo's skeleton): that much is taken as flat, measured on the front foot,
             // which is flat on the board all through. Without it a flat foot came out tipped onto its toes, and one
@@ -321,14 +334,16 @@ namespace FlickCity.EditorTools
             for (int f = 0; f < frames; f++)
             {
                 int o = f * J;
-                mc.Feet[f * 2] = FootTurn(mc.Points[o + MocapJoint.ToeF] - mc.Points[o + MocapJoint.AnkleF]) * level;
-                mc.Feet[f * 2 + 1] = FootTurn(mc.Points[o + MocapJoint.ToeB] - mc.Points[o + MocapJoint.AnkleB]) * level;
+                mc.Feet[f * 2] = FootTurn(mc.Points[o + MocapJoint.ToeF] - mc.Points[o + MocapJoint.AnkleF],
+                    mc.Points[o + MocapJoint.KneeF] - mc.Points[o + MocapJoint.AnkleF]) * level;
+                mc.Feet[f * 2 + 1] = FootTurn(mc.Points[o + MocapJoint.ToeB] - mc.Points[o + MocapJoint.AnkleB],
+                    mc.Points[o + MocapJoint.KneeB] - mc.Points[o + MocapJoint.AnkleB]) * level;
             }
 
             string pushed = "";
             if (push) pushed = FindPush(mc);
             mc.Push = push && mc.Down > mc.Leave && mc.Lift > mc.Down;
-            string jump = push ? "" : events != null ? SetJump(mc, events) : FindJump(mc);
+            string jump = push ? "" : hold != null ? SetHold(mc, hold) : events != null ? SetJump(mc, events) : FindJump(mc);
 
             if (!AssetDatabase.IsValidFolder(Out)) AssetDatabase.CreateFolder("Assets/Game/Resources", "Mocap");
             string outPath = Out + "/" + name + ".asset";
@@ -344,11 +359,155 @@ namespace FlickCity.EditorTools
             AssetDatabase.SaveAssets();
             Debug.Log("[Mocap] " + name + ": " + frames + " frames (" + ((frames - 1) / fps).ToString("0.00") + " s"
                       + (from != null ? ", " + from + " at " + fps.ToString("0") + " fps" : "") + "), leg " + leg.ToString("0.00")
-                      + " m, " + (mirror ? "goofy, mirrored" : "regular") + (push ? ", push " + pushed : mc.Jump ? ", jump: " + jump : ", no push" + jump)
+                      + " m, " + (mirror ? "goofy, mirrored" : "regular") + (push ? ", push " + pushed : mc.Hold ? ", held: " + jump + settled : mc.Jump ? ", jump: " + jump + settled : ", no push" + jump)
                       + (given ? ", the board along the line given, " + turned.ToString("0") + "° off the hips' line"
                          : rolls ? ", the board " + turned.ToString("0") + "° off the hips' line" : ", stays put (the board along the hips)")
                       + ", the hips turned " + (-mc.HipYaw()).ToString("0") + "° toward the nose on average, a flat foot's ankle-to-toe line "
                       + flat.ToString("0") + "° down");
+        }
+
+        // A held clip's back stood up to KeepLean of its tracked lean, its hips put back over the feet, and its steady stretch
+        // calmed to Calm of its way from its own average pose. Filmed with one camera, a grind's back came out bent 25-40°
+        // toward the toes (the riding clip's: 8°), with the hips out behind the heels and the whole body rocking through
+        // the loop: seen from behind, the way the game's camera sees it, the rider was hunched over and falling off the rail.
+        const float KeepLean = 0.4f, Calm = 0.35f;
+
+        static readonly int[] Upper =
+        {
+            MocapJoint.Spine, MocapJoint.Neck, MocapJoint.ShF, MocapJoint.ShB, MocapJoint.ElF, MocapJoint.ElB,
+            MocapJoint.WrF, MocapJoint.WrB, MocapJoint.Head,
+        };
+
+        // Tracked from one camera, a clip's depth (toward or away from the camera) is what the tracker sees worst, and it
+        // overdoes it: the ollie, filmed from in front, bent its back 40-60° toward the toes (into the camera) and sat its
+        // hips a quarter of a leg out over the heels in the air, which the game's camera, behind the rider, sees side on:
+        // folded over and sitting off the board. Along whichever of the rider's ways (toward the toes, toward the nose)
+        // pointed into the camera, the back's lean and the hips' way off the middle of the feet are cut to KeepDepth.
+        const float KeepDepth = 0.4f;
+
+        static string FlattenDepth(MocapClip mc, Quaternion toRider, bool mirror)
+        {
+            const int J = MocapJoint.Count;
+            Vector3 cam = toRider * Vector3.forward;
+            if (mirror) cam.z = -cam.z;
+            float kx = Mathf.Lerp(1f, KeepDepth, Mathf.Abs(cam.x)), kz = Mathf.Lerp(1f, KeepDepth, Mathf.Abs(cam.z));
+            if (kx > 0.99f && kz > 0.99f) return "";
+            int n = mc.Frames;
+            Vector3[] p = mc.Points;
+            Vector3 Mid(int f, int a, int b) => (p[f * J + a] + p[f * J + b]) * 0.5f;
+            float leanBefore = 0f, leanAfter = 0f, outBefore = 0f, outAfter = 0f;
+            for (int f = 0; f < n; f++)
+            {
+                Vector3 hips = Mid(f, MocapJoint.HipF, MocapJoint.HipB);
+                Vector3 v = Mid(f, MocapJoint.ShF, MocapJoint.ShB) - hips;
+                float toes = Mathf.Atan2(v.x, v.y), nose = Mathf.Atan2(v.z, v.y);
+                Quaternion q = Quaternion.FromToRotation(v, new Vector3(Mathf.Tan(toes * kx), 1f, Mathf.Tan(nose * kz)));
+                foreach (int j in Upper) p[f * J + j] = hips + q * (p[f * J + j] - hips);
+                Vector3 off = hips - Mid(f, MocapJoint.AnkleF, MocapJoint.AnkleB);
+                Vector3 move = new Vector3(off.x * (kx - 1f), 0f, off.z * (kz - 1f));
+                for (int j = 0; j < J; j++)
+                {
+                    if (j == MocapJoint.AnkleF || j == MocapJoint.AnkleB || j == MocapJoint.ToeF || j == MocapJoint.ToeB) continue;
+                    p[f * J + j] += j == MocapJoint.KneeF || j == MocapJoint.KneeB ? move * 0.5f : move;
+                }
+                v = Mid(f, MocapJoint.ShF, MocapJoint.ShB) - Mid(f, MocapJoint.HipF, MocapJoint.HipB);
+                leanBefore = Mathf.Max(leanBefore, Mathf.Abs(toes) * Mathf.Rad2Deg);
+                leanAfter = Mathf.Max(leanAfter, Mathf.Abs(Mathf.Atan2(v.x, v.y)) * Mathf.Rad2Deg);
+                outBefore = Mathf.Max(outBefore, Mathf.Abs(off.x));
+                outAfter = Mathf.Max(outAfter, Mathf.Abs(off.x * kx));
+            }
+            return ", the camera's depth cut to " + kx.ToString("0.00") + " toward the toes and " + kz.ToString("0.00")
+                   + " toward the nose (the back's lean at most " + leanBefore.ToString("0") + "° → " + leanAfter.ToString("0")
+                   + "°, the hips off the feet at most " + outBefore.ToString("0.00") + " → " + outAfter.ToString("0.00") + " of a leg)";
+        }
+
+        // At the top of the tracked ollie the hips came down to a fifth of a leg over the feet with the back knee folded
+        // shut (15°), the tracker losing the feet behind the bar it was jumping onto: from behind, the rider squatted on
+        // his heels in the air. Below TuckFloor (leg lengths over the middle of the feet) the hips only go a quarter as far
+        // down again; the knees come up half as far as the hips.
+        const float TuckFloor = 0.5f;
+
+        static string EaseTuck(MocapClip mc)
+        {
+            const int J = MocapJoint.Count;
+            Vector3[] p = mc.Points;
+            float lowest = float.MaxValue, lifted = float.MaxValue;
+            for (int f = 0; f < mc.Frames; f++)
+            {
+                int o = f * J;
+                float h = (p[o + MocapJoint.HipF].y + p[o + MocapJoint.HipB].y - p[o + MocapJoint.AnkleF].y - p[o + MocapJoint.AnkleB].y) * 0.5f;
+                lowest = Mathf.Min(lowest, h);
+                float lift = h < TuckFloor ? (TuckFloor - h) * 0.75f : 0f;
+                lifted = Mathf.Min(lifted, h + lift);
+                if (lift <= 0f) continue;
+                for (int j = 0; j < J; j++)
+                {
+                    if (j == MocapJoint.AnkleF || j == MocapJoint.AnkleB || j == MocapJoint.ToeF || j == MocapJoint.ToeB) continue;
+                    p[o + j].y += j == MocapJoint.KneeF || j == MocapJoint.KneeB ? lift * 0.5f : lift;
+                }
+            }
+            return lowest < TuckFloor ? ", the deepest tuck eased from " + lowest.ToString("0.00") + " to " + lifted.ToString("0.00") + " of a leg over the feet" : "";
+        }
+
+        static string SettleHeld(MocapClip mc, TrackedHold e)
+        {
+            const int J = MocapJoint.Count;
+            int n = mc.Frames;
+            Vector3[] p = mc.Points;
+            Vector3 Mid(int f, int a, int b) => (p[f * J + a] + p[f * J + b]) * 0.5f;
+            float leanBefore = 0f, leanAfter = 0f, hipsOut = 0f;
+            for (int f = 0; f < n; f++)
+            {
+                Vector3 hips = Mid(f, MocapJoint.HipF, MocapJoint.HipB);
+                Vector3 v = Mid(f, MocapJoint.ShF, MocapJoint.ShB) - hips;
+                float toes = Mathf.Atan2(v.x, v.y), nose = Mathf.Atan2(v.z, v.y);
+                leanBefore += toes * Mathf.Rad2Deg / n;
+                Vector3 want = new Vector3(Mathf.Tan(toes * KeepLean), 1f, Mathf.Tan(nose * KeepLean));
+                Quaternion q = Quaternion.FromToRotation(v, want);
+                foreach (int j in Upper) p[f * J + j] = hips + q * (p[f * J + j] - hips);
+                v = Mid(f, MocapJoint.ShF, MocapJoint.ShB) - hips;
+                leanAfter += Mathf.Atan2(v.x, v.y) * Mathf.Rad2Deg / n;
+                hipsOut += (hips - Mid(f, MocapJoint.AnkleF, MocapJoint.AnkleB)).x / n;
+            }
+            // over the feet, side to side (a rail is no wider than the board's middle): the knees go half as far
+            for (int f = 0; f < n; f++)
+                for (int j = 0; j < J; j++)
+                {
+                    if (j == MocapJoint.AnkleF || j == MocapJoint.AnkleB || j == MocapJoint.ToeF || j == MocapJoint.ToeB) continue;
+                    float k = j == MocapJoint.KneeF || j == MocapJoint.KneeB ? 0.5f : 1f;
+                    p[f * J + j].x -= hipsOut * k;
+                }
+            // the steady stretch, about its own average (each frame's joints from the middle of its feet, where the rig
+            // holds the clip), coming in over a fifth of a second before it starts
+            int a = Mathf.Clamp(Mathf.RoundToInt(e.holdFrom * mc.FrameRate), 0, n - 1);
+            int b = Mathf.Clamp(Mathf.RoundToInt(e.holdTo * mc.FrameRate), a, n - 1);
+            int ramp = Mathf.Max(1, Mathf.RoundToInt(0.2f * mc.FrameRate));
+            var avg = new Vector3[J];
+            for (int f = a; f <= b; f++)
+            {
+                Vector3 feet = Mid(f, MocapJoint.AnkleF, MocapJoint.AnkleB);
+                for (int j = 0; j < J; j++) avg[j] += (p[f * J + j] - feet) / (b - a + 1);
+            }
+            for (int f = Mathf.Max(0, a - ramp); f < n; f++)
+            {
+                float w = f >= a ? 1f - Calm : (1f - Calm) * Mathf.SmoothStep(0f, 1f, (f - (a - ramp)) / (float)ramp);
+                Vector3 feet = Mid(f, MocapJoint.AnkleF, MocapJoint.AnkleB);
+                for (int j = 0; j < J; j++) p[f * J + j] = Vector3.Lerp(p[f * J + j], feet + avg[j], w);
+            }
+            return ", the back stood up from " + leanBefore.ToString("0") + "° to " + leanAfter.ToString("0") + "° toward the toes, the hips moved "
+                   + Mathf.Abs(hipsOut * 100f).ToString("0") + "% of a leg toward the " + (hipsOut < 0f ? "toes" : "heels") + ", over the feet, the steady stretch calmed to " + Calm.ToString("0.##");
+        }
+
+        // a grind's or a manual's moments as the clip gives them
+        static string SetHold(MocapClip mc, TrackedHold e)
+        {
+            mc.Hold = true;
+            mc.Touch = e.touch;
+            mc.Absorb = Mathf.Max(e.absorb, e.touch);
+            mc.HoldFrom = Mathf.Clamp(e.holdFrom, mc.Absorb, mc.Length);
+            mc.HoldTo = Mathf.Clamp(e.holdTo, mc.HoldFrom, mc.Length);
+            return "lands on it " + mc.Touch.ToString("0.00") + " s, soaks it up " + mc.Absorb.ToString("0.00") + ", held steady "
+                   + mc.HoldFrom.ToString("0.00") + " to " + mc.HoldTo.ToString("0.00") + ", ends " + mc.Length.ToString("0.00");
         }
 
         // a jump's moments as the clip gives them
@@ -413,14 +572,20 @@ namespace FlickCity.EditorTools
                    + Over(absorb).ToString("0.00") + " leg over the feet), ends " + ((n - 1) / r).ToString("0.00");
         }
 
-        // a foot's turn in rider space from its ankle to its toe: toes along +X and sole down when it's 1 (no roll)
-        static Quaternion FootTurn(Vector3 toe)
+        // a foot's turn in rider space from its ankle to its toe and up its shin: toes along +X and sole down when it's 1.
+        // The top of the foot faces up the shin, the way an ankle bends. Taking it as facing as near the sky as it could
+        // instead turned a pushing foot right round once its heel kicked up behind, toes pointing down and back: its top
+        // faced the sky, its heel forward. Flat-ish, the foot rolls only a third as far as the shin leans sideways.
+        static Quaternion FootTurn(Vector3 toe, Vector3 shin)
         {
             if (toe.sqrMagnitude < 1e-8f) return Quaternion.identity;
             Vector3 x = toe.normalized;
-            Vector3 y = Vector3.up - x * Vector3.Dot(x, Vector3.up);
-            if (y.sqrMagnitude < 1e-6f) return Quaternion.identity;
-            y.Normalize();
+            Vector3 top = shin - x * Vector3.Dot(x, shin), sky = Vector3.up - x * Vector3.Dot(x, Vector3.up);
+            if (top.sqrMagnitude < 1e-8f) top = sky;
+            if (top.sqrMagnitude < 1e-8f) return Quaternion.identity;
+            top.Normalize();
+            // toward the sky as much as the foot is level and already faces it (the same either way the foot's turned)
+            Vector3 y = (top + 2f * Vector3.Dot(top, sky) * sky).normalized;
             return Quaternion.LookRotation(Vector3.Cross(x, y), y);
         }
 

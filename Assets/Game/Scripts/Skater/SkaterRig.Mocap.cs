@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace FlickCity
@@ -10,8 +11,11 @@ namespace FlickCity
     /// on the ground the rig's (planted where it touched down, so it doesn't slide). Tricks: a recorded jump's crouch,
     /// spring, knees coming up and landing, stretched over the rig's own wind-up, pop, air time and landing (and a fall's
     /// over a drop rolled off or a hard landing), for the hips, back and knees only: the feet stay on the board and the
-    /// arms and head stay the rig's. Anything else (a grind, a manual, a grab, a body flip, a mongo push, standing with a
-    /// foot down) fades back to the rig's own pose.
+    /// arms and head stay the rig's. Grinds and manuals the same way: a recorded one's landing on it, then its steady
+    /// stretch looped for as long as it's held (a 50-50 for the grinds on both trucks, a 5-0 for those on one, played
+    /// front to back for those on the front truck, a manual for both manuals, a boardslide for the slides). Anything else
+    /// (a grab, a body flip, a mongo push, standing with a foot down, a grind or slide with no clip) fades back to the
+    /// rig's own pose.
     /// </summary>
     public partial class SkaterRig
     {
@@ -20,8 +24,11 @@ namespace FlickCity
 
         static bool mocapLoaded;
         static MocapClip mocapPush, mocapRide, mocapJump, mocapFall;
+        // held: a 50-50, a 5-0, a manual, a boardslide
+        static MocapClip mocapFifty, mocapFiveO, mocapManual, mocapSlide;
         // how far each clip's hips are turned toward the nose on average (MocapClip.HipYaw)
-        static float yawPush, yawRide, yawJump, yawFall;
+        static float yawPush, yawRide;
+        static readonly Dictionary<MocapClip, float> mocapYaw = new Dictionary<MocapClip, float>();
         /// <summary>Coming down faster than this (m/s), the landing is the fall clip's (a big drop), not the jump's.</summary>
         public const float HardLanding = 4.6f;
         /// <summary>
@@ -43,6 +50,9 @@ namespace FlickCity
         bool mcTrickFresh = true, mcHard, mcTrickMirror, mcAirMirror;
         MocapClip mcTrickClip;
         float mcTrickT;
+        // a grind or a manual: how long it's been held, whether it was landed on from the air (else rolled into)
+        float mcHoldT;
+        bool mcHolding, mcHoldFromAir, mcWasAir;
 
         /// <summary>Whether any clip was found.</summary>
         public static bool HasMocap
@@ -68,8 +78,25 @@ namespace FlickCity
             yawPush = mocapPush != null ? mocapPush.HipYaw() : 0f;
             yawRide = mocapRide != null ? mocapRide.HipYaw() : yawPush;
             if (mocapPush == null) yawPush = yawRide;
-            yawJump = mocapJump != null ? mocapJump.HipYaw() : 0f;
-            yawFall = mocapFall != null ? mocapFall.HipYaw() : yawJump;
+            mocapYaw.Clear();
+        }
+
+        static float YawOf(MocapClip c)
+        {
+            if (c == null) return 0f;
+            if (!mocapYaw.TryGetValue(c, out float y)) mocapYaw[c] = y = c.HipYaw();
+            return y;
+        }
+
+        /// <summary>Plays these clips for grinds and manuals instead of the ones in Resources/Mocap (any may be null).</summary>
+        public static void SetHoldMocap(MocapClip fifty, MocapClip fiveO, MocapClip manual, MocapClip slide)
+        {
+            LoadMocap();
+            mocapFifty = fifty;
+            mocapFiveO = fiveO;
+            mocapManual = manual;
+            mocapSlide = slide;
+            MeasureMocap();
         }
 
         /// <summary>Plays these jump and fall clips for tricks instead of the ones in Resources/Mocap (either may be null).</summary>
@@ -101,11 +128,21 @@ namespace FlickCity
                 if (c.TakeOff > 0f && c.Peak > c.TakeOff && c.Touch > c.Peak) { if (mocapJump == null) mocapJump = c; }
                 else if (c.TakeOff <= 0f && mocapFall == null) mocapFall = c;
             }
+            // grinds and manuals, by name
+            foreach (MocapClip c in all)
+            {
+                if (!c.Hold || c.Frames < 2) continue;
+                string n = c.name.ToLowerInvariant();
+                if (n.Contains("manual")) { if (mocapManual == null) mocapManual = c; }
+                else if (n.Contains("slide")) { if (mocapSlide == null) mocapSlide = c; }
+                else if (n.Contains("5-0") && !n.Contains("50-50")) { if (mocapFiveO == null) mocapFiveO = c; }
+                else if (mocapFifty == null) mocapFifty = c;
+            }
             // riding along: one named for it, else any that isn't a push
             foreach (MocapClip c in all)
             {
                 string n = c.name.ToLowerInvariant();
-                if (!c.Push && !c.Jump && c.Frames > 1 && (n.Contains("ride") || n.Contains("cruis") || n.Contains("idle") || n.Contains("skating")))
+                if (!c.Push && !c.Jump && !c.Hold && c.Frames > 1 && (n.Contains("ride") || n.Contains("cruis") || n.Contains("idle") || n.Contains("skating")))
                 {
                     mocapRide = c;
                     break;
@@ -113,12 +150,29 @@ namespace FlickCity
             }
             if (mocapRide == null)
                 foreach (MocapClip c in all)
-                    if (!c.Push && !c.Jump && c.Frames > 1)
+                    if (!c.Push && !c.Jump && !c.Hold && c.Frames > 1)
                     {
                         mocapRide = c;
                         break;
                     }
             MeasureMocap();
+        }
+
+        // Off the ground, the pushing foot's toes point down no further than this (degrees): the recording's hang nearly
+        // straight down as the heel kicks up after the push, on tiptoe.
+        const float PushToesDown = 50f;
+
+        // A foot (rider space, toes along +X) with its toes pointing down at most `most` degrees, the same way round.
+        static Quaternion ToesDownAtMost(Quaternion q, float most)
+        {
+            Vector3 toe = q * Vector3.right;
+            if (-toe.y <= Mathf.Sin(most * Mathf.Deg2Rad)) return q;
+            Vector3 way = new Vector3(toe.x, 0f, toe.z);
+            // straight down: the toes come up the way the top of the foot faces
+            if (way.sqrMagnitude < 1e-6f) way = Vector3.ProjectOnPlane(q * Vector3.up, Vector3.up);
+            if (way.sqrMagnitude < 1e-8f) return q;
+            Vector3 to = way.normalized * Mathf.Cos(most * Mathf.Deg2Rad) + Vector3.down * Mathf.Sin(most * Mathf.Deg2Rad);
+            return Quaternion.FromToRotation(toe, to) * q;
         }
 
         // Where in the push clip the rig's push is: each of its parts (reaching down, on the ground, coming back) stretched
@@ -198,6 +252,41 @@ namespace FlickCity
             return c.TakeOff + Mathf.Clamp01(air / Mathf.Max(total, 0.01f)) * (rise + fall);
         }
 
+        // The held clip for the grind or manual on, and whether it's played front to back (a nose manual, a grind on the
+        // front truck): null if there's none for it.
+        MocapClip HoldClip(out bool mirror)
+        {
+            mirror = false;
+            if (last.Manual != 0)
+            {
+                mirror = last.Manual == 2;
+                return mocapManual;
+            }
+            switch ((GrindId)last.Grind)
+            {
+                case GrindId.FiftyFifty:
+                    return mocapFifty != null ? mocapFifty : mocapFiveO;
+                case GrindId.FiveO: case GrindId.Smith: case GrindId.Feeble: case GrindId.Willy: case GrindId.Salad: case GrindId.Overwilly:
+                    return mocapFiveO != null ? mocapFiveO : mocapFifty;
+                case GrindId.Nosegrind: case GrindId.Crooked: case GrindId.Overcrook: case GrindId.Suski:
+                    mirror = mocapFiveO != null;
+                    return mocapFiveO != null ? mocapFiveO : mocapFifty;
+                default:
+                    return mocapSlide;
+            }
+        }
+
+        // Where in a held clip the rig is, `held` seconds in: landed on from the air, its landing on it and soaking that up
+        // at its own pace; then (or straight away, rolled into) to and fro over its steady stretch.
+        static float HoldClipTime(MocapClip c, float held, bool fromAir)
+        {
+            float u = (fromAir ? c.Touch : c.HoldFrom) + held;
+            if (u < c.HoldFrom) return u;
+            float len = Mathf.Max(c.HoldTo - c.HoldFrom, 0.05f);
+            float m = Mathf.Repeat(u - c.HoldFrom, 2f * len);
+            return c.HoldFrom + (m < len ? m : 2f * len - m);
+        }
+
         // The trick clip and where in it the rig is (null: none; want: how much of the body it should have). Winding up,
         // the clip's crouch as deep as the wind-up's gone; popping, its spring off the ground squeezed into a tenth of a
         // second (the tail snaps fast); in the air AirClipTime; landing, its own pace from touching down. Rolling off a
@@ -207,6 +296,16 @@ namespace FlickCity
             t = 0f;
             want = 0f;
             mirror = false;
+            if (last.Grind >= 0 || last.Manual != 0)
+            {
+                if (!UseMocap || last.WallRide || last.Grab != 0 || last.Showroom != 0 || Mathf.Abs(last.BodyFlip) >= 0.01f
+                    || turnTimer < TurnTime) return null;
+                MocapClip h = HoldClip(out mirror);
+                if (h == null) return null;
+                t = HoldClipTime(h, mcHoldT, mcHoldFromAir);
+                want = 1f;
+                return h;
+            }
             MocapClip j = mocapJump;
             bool ok = UseMocap && j != null && last.Grind < 0 && last.Manual == 0 && !last.WallRide && last.Grab == 0
                       && last.Showroom == 0 && Mathf.Abs(last.BodyFlip) < 0.01f && last.Powerslide == 0f && turnTimer >= TurnTime;
@@ -277,6 +376,15 @@ namespace FlickCity
 
             // tricks: a fresh sample where there's a trick on, else the last one held while it fades
             mcAirT = !last.Rolling && last.Grind < 0 ? mcAirT + dt : 0f;
+            bool holding = last.Grind >= 0 || last.Manual != 0;
+            if (holding && !mcHolding)
+            {
+                mcHoldT = 0f;
+                mcHoldFromAir = mcWasAir || landTimer < 0.15f;
+            }
+            else if (holding) mcHoldT += dt;
+            mcHolding = holding;
+            mcWasAir = !last.Rolling && last.Grind < 0;
             MocapClip tc = TrickClip(out float tt, out float trickWant, out bool trickMirror);
             if (tc != null)
             {
@@ -353,7 +461,7 @@ namespace FlickCity
                 }
                 float settle = mcTrickFresh || dt <= 0f ? 1f : 1f - Mathf.Exp(-dt * 30f);
                 for (int j = 0; j < MocapJoint.Count; j++) mcTrickPose[j] = Vector3.Lerp(mcTrickPose[j], mcTrick[j], settle);
-                float yaw = (mcTrickClip == mocapFall ? yawFall : yawJump) * (mcTrickMirror ? -1f : 1f);
+                float yaw = YawOf(mcTrickClip) * (mcTrickMirror ? -1f : 1f);
                 mcTrickYaw = mcTrickFresh ? yaw : Mathf.Lerp(mcTrickYaw, yaw, settle);
                 mcTrickFresh = false;
             }
@@ -445,12 +553,12 @@ namespace FlickCity
                 if (pf)
                 {
                     ankFW = Vector3.Lerp(ankFW, MocapAnkle(MocapJoint.AnkleF), footW);
-                    rotF = Quaternion.Slerp(rotF, root * mcFootF, footW);
+                    rotF = Quaternion.Slerp(rotF, root * ToesDownAtMost(mcFootF, PushToesDown), footW);
                 }
                 else
                 {
                     ankBW = Vector3.Lerp(ankBW, MocapAnkle(MocapJoint.AnkleB), footW);
-                    rotB = Quaternion.Slerp(rotB, root * mcFootB, footW);
+                    rotB = Quaternion.Slerp(rotB, root * ToesDownAtMost(mcFootB, PushToesDown), footW);
                 }
             }
             if (tw >= 0.001f)
@@ -469,6 +577,26 @@ namespace FlickCity
             }
             Vector3 mKneeF = transform.TransformDirection(Bend(P(MocapJoint.HipF), P(MocapJoint.KneeF), P(MocapJoint.AnkleF)));
             Vector3 mKneeB = transform.TransformDirection(Bend(P(MocapJoint.HipB), P(MocapJoint.KneeB), P(MocapJoint.AnkleB)));
+            // A trick's, grind's or manual's knees turn with its body, feet and all: a grind's hips sit as much as 40° off
+            // the rig's across the board, and turning the hips and knees round without the feet pointed a nearly straight
+            // leg's knee out over the heels. And a leg that's nearly straight in the recording bends the rig's way, its
+            // recorded bend too slight to say which way it goes.
+            if (share > 0f && mcTrickClip != null)
+            {
+                Vector3 Held(int h, int k, int a, Vector3 rig)
+                {
+                    Vector3 hp = mcTrickPose[h], ap = mcTrickPose[a];
+                    Vector3 off = Vector3.ProjectOnPlane(mcTrickPose[k] - (hp + ap) * 0.5f, ap - hp);
+                    float sure = Smooth(0.03f, 0.1f, off.magnitude / Mathf.Max(dims.LegLength, 0.01f));
+                    if (sure <= 0f) return rig;
+                    Vector3 d = transform.TransformDirection(tip * (turnT * off.normalized));
+                    return Vector3.Slerp(rig.sqrMagnitude > 1e-6f ? rig.normalized : d, d, sure);
+                }
+                Vector3 heldF = Held(MocapJoint.HipF, MocapJoint.KneeF, MocapJoint.AnkleF, kneeF);
+                Vector3 heldB = Held(MocapJoint.HipB, MocapJoint.KneeB, MocapJoint.AnkleB, kneeB);
+                mKneeF = mKneeF == Vector3.zero ? heldF : Vector3.Slerp(mKneeF, heldF, share);
+                mKneeB = mKneeB == Vector3.zero ? heldB : Vector3.Slerp(mKneeB, heldB, share);
+            }
             Vector3 hipF = hips.TransformPoint(new Vector3(0f, -dims.HipsUp, dims.HipHalf));
             Vector3 hipB = hips.TransformPoint(new Vector3(0f, -dims.HipsUp, -dims.HipHalf));
             SolveLimb(thighF, shinF, hipF, ankFW, dims.Thigh, dims.Shin, BendBlend(kneeF, mKneeF, bw));
