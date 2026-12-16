@@ -110,6 +110,8 @@ namespace FlickCity
             // Learn to skate: a coach shows each of the basics, then it's your go
             tutorial = gameObject.AddComponent<Tutorial>();
             tutorial.Init(this, skater, score, controls, hud, skateCam, look);
+            // the career: the player's name, rank and bests (Main menu → Career)
+            gameObject.AddComponent<Career>().Init(hud, skater, score);
             // your own park on this map, from the park editor
             parkEditor = gameObject.AddComponent<ParkEditor>();
             parkEditor.Init(this);
@@ -221,7 +223,13 @@ namespace FlickCity
 
         // ------------------------------------------------------------------ maps
 
-        static City BuildMap(int m) => m == 4 ? WorldStreets.Build() : m == 3 ? WorldParks.Build() : m == 2 ? Macba.Build() : m == 1 ? WorldSpots.Build() : CityBuilder.Build();
+        /// <summary>Builds a map, with the extra pieces to skate round its spots (SpotExtras).</summary>
+        public static City BuildMap(int m)
+        {
+            City c = m == 4 ? WorldStreets.Build() : m == 3 ? WorldParks.Build() : m == 2 ? Macba.Build() : m == 1 ? WorldSpots.Build() : CityBuilder.Build();
+            SpotExtras.Add(c, m);
+            return c;
+        }
 
         public void LoadMap(int m)
         {
@@ -272,11 +280,14 @@ namespace FlickCity
         /// <summary>False on the title screen, until the player first skates.</summary>
         public bool Started { get; private set; }
 
-        void OpenGameMenu()
+        // the pause menu at the top, or (back from the help, the Skater screen, the park editor or the replay) the page
+        // it was opened from
+        void OpenGameMenu(bool back = false)
         {
             hud.MenuVisible = true;
             skateCam.attract = true;
-            gameMenu.Open();
+            if (back) gameMenu.Reopen();
+            else gameMenu.Open();
         }
 
         public void Resume()
@@ -345,7 +356,7 @@ namespace FlickCity
             replayRec.Clear();       // a replay from before would ride through pieces that have moved
             if (!skate)
             {
-                OpenGameMenu();
+                OpenGameMenu(true);
                 return;
             }
             skater.Respawn(at, yaw);
@@ -381,7 +392,7 @@ namespace FlickCity
             replayRec.Paused = false;
             if (replayFromMenu)
             {
-                OpenGameMenu();
+                OpenGameMenu(true);
                 return;
             }
             hud.MenuVisible = false;
@@ -467,7 +478,7 @@ namespace FlickCity
             if (skaterFromMenu)
             {
                 skaterFromMenu = false;
-                OpenGameMenu();
+                OpenGameMenu(true);
             }
         }
 
@@ -487,7 +498,7 @@ namespace FlickCity
             if (helpFromMenu)
             {
                 helpFromMenu = false;
-                OpenGameMenu();
+                OpenGameMenu(true);
             }
         }
 

@@ -231,7 +231,9 @@ namespace FlickCity
         {
             Physics.SyncTransforms();
             if (!Physics.Raycast(PointerRay(screen), out RaycastHit hit, 500f, WorldMask, QueryTriggerInteraction.Ignore)) return null;
-            return hit.collider.GetComponentInParent<ParkPiece>();
+            // only the park's own pieces (the spots' extra pieces are part of the map)
+            ParkPiece p = hit.collider.GetComponentInParent<ParkPiece>();
+            return p != null && pieces.Contains(p) ? p : null;
         }
 
         // ------------------------------------------------------------------ what the buttons do

@@ -50,6 +50,12 @@ namespace FlickCity
             string saved = PlayerPrefs.GetString("goals" + m, "");
             foreach (string id in saved.Split('\n'))
                 if (id.Length > 0) done.Add(id);
+            // how many goals this map has, for the career's totals
+            if (c != null && PlayerPrefs.GetInt("goalTotal" + m, -1) != c.Goals.Count)
+            {
+                PlayerPrefs.SetInt("goalTotal" + m, c.Goals.Count);
+                PlayerPrefs.Save();
+            }
         }
 
         /// <summary>"2 of 4 goals here" for a spot, or null if it has none.</summary>
@@ -75,6 +81,7 @@ namespace FlickCity
             done.Add(g.Id);
             PlayerPrefs.SetString("goals" + map, string.Join("\n", done));
             PlayerPrefs.Save();
+            Career.Changed();
             int total = city.Goals.Count, n = DoneCount;
             hud.Flash(Loc.T("Goal!"), Loc.T(g.Text) + "  ·  " + n + " / " + total, Ui.Accent);
         }

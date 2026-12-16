@@ -442,6 +442,7 @@ namespace FlickCity
             phase = Phase.Passed;
             timer = 2.6f;
             DoneMask |= 1 << index;
+            Career.Changed();
             hud.LessonButtons = 0;
         }
 

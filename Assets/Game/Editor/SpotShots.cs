@@ -40,7 +40,10 @@ namespace FlickCity.EditorTools
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             string mapName = System.Environment.GetEnvironmentVariable("FLICK_SHOTS_MAP");
             bool macba = mapName == "macba", parks = mapName == "parks", streets = mapName == "streets";
-            City city = macba ? Macba.Build() : parks ? WorldParks.Build() : streets ? WorldStreets.Build() : WorldSpots.Build();
+            bool flick = mapName == "flick";
+            City city = flick ? CityBuilder.Build() : macba ? Macba.Build() : parks ? WorldParks.Build() : streets ? WorldStreets.Build() : WorldSpots.Build();
+            SpotExtras.Add(city, flick ? 0 : macba ? 2 : parks ? 3 : streets ? 4 : 1);
+            Transform extras = city.Root.Find("Spot extras");
 
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
@@ -66,7 +69,7 @@ namespace FlickCity.EditorTools
             Shoot(cam, rt, tex, null);
 
             var sb = new StringBuilder("[Flick City] Spot shots in " + dir + "\n");
-            if (macba)
+            if (macba && string.IsNullOrEmpty(only))
             {
                 void View(string name, Vector3 from, Vector3 at)
                 {
@@ -84,7 +87,7 @@ namespace FlickCity.EditorTools
                 Vector3 bf = Quaternion.Euler(0f, bt.Yaw, 0f) * Vector3.forward;
                 View("battle", bt.Position + Vector3.up * 2.2f - bf * 4f, bt.Position + bf * 40f);
             }
-            if (parks)
+            if (parks && string.IsNullOrEmpty(only))
             {
                 void View(string name, Vector3 from, Vector3 at)
                 {
@@ -103,7 +106,7 @@ namespace FlickCity.EditorTools
                 View("in prado", new Vector3(68f - 10f, 1.2f, -1f), new Vector3(68f - 22f, -1.5f, 4f));
                 View("in double", new Vector3(68f - 3f, 1.2f, -8f), new Vector3(68f + 8f, -1f, 2f));
             }
-            if (streets)
+            if (streets && string.IsNullOrEmpty(only))
             {
                 void View(string name, Vector3 from, Vector3 at)
                 {
@@ -162,6 +165,24 @@ namespace FlickCity.EditorTools
                 cam.transform.position = s.Position + Vector3.up * 2.2f - fwd * 4f;
                 cam.transform.rotation = Quaternion.LookRotation(fwd * 10f - Vector3.up * 1.5f);
                 Shoot(cam, rt, tex, Path.Combine(dir, file + " - start.png"));
+
+                // round the start, where the extra pieces go (SpotExtras): from high in front, looking back over it
+                cam.transform.position = s.Position + Vector3.up * 26f + fwd * 14f;
+                cam.transform.LookAt(s.Position - fwd * 5f);
+                Shoot(cam, rt, tex, Path.Combine(dir, file + " - around.png"));
+                // and each extra piece near it from rider height, from its run-in
+                if (extras != null)
+                {
+                    int n = 0;
+                    foreach (Transform piece in extras)
+                    {
+                        if ((piece.position - s.Position).magnitude > 22f) continue;
+                        Vector3 along = piece.forward;
+                        cam.transform.position = piece.position - along * 9f + Vector3.up * 1.6f;
+                        cam.transform.LookAt(piece.position + Vector3.up * 0.4f);
+                        Shoot(cam, rt, tex, Path.Combine(dir, file + " - piece " + (++n) + " " + Safe(piece.name) + ".png"));
+                    }
+                }
                 sb.AppendLine(file);
             }
             Object.DestroyImmediate(tex);

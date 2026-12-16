@@ -28,6 +28,7 @@ namespace FlickCity
         public static City Build()
         {
             Seed(8001);
+            SpotExtras.ClearStreets();
             var city = new City();
             var root = new GameObject("MACBA Barcelona").transform;
             city.Root = root;
@@ -77,6 +78,7 @@ namespace FlickCity
                 var line = new List<Vector2>();
                 for (int i = 1; i + 1 < s.Length; i += 2) line.Add(new Vector2(s[i], s[i + 1]));
                 Detail.Add(Footprints.Strip(line, s[0], 0.012f), Matrix4x4.identity, Palette.Asphalt, 0.05f);
+                SpotExtras.Street(line, s[0], Matrix4x4.identity);
             }
             float e = HalfX + 1f, n = HalfZ + 1f, h = 4f;
             Shapes.Box(root, "Wall W", new Vector3(-e, h * 0.5f, 0f), new Vector3(1f, h, n * 2f), Palette.Concrete);

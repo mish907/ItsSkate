@@ -41,7 +41,12 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.35 is built**: `Builds/Skate v0.35.apk` (85.4 MB, built 2026-12-16 in 5.3 minutes; the
+- **The APK of version 0.36 is built**: `Builds/Skate v0.36.apk` (85.4 MB, built 2026-12-16 in 17.4 minutes, longer
+  than usual because the project had been switched to Windows for screenshots and back; the menu by categories, the
+  career, the extra pieces at the spots; signed with the same debug key). Another session was writing a balance meter
+  in the same folder during the build; the APK's IL2CPP metadata has none of it (no BalanceMeter, no balanceOn). Tag
+  `v0.36`, and on the GitHub release v0.36.
+  **The APK of version 0.35**: `Builds/Skate v0.35.apk` (85.4 MB, built 2026-12-16 in 5.3 minutes; the
   no comply, the darkslide and the primo, and the trick board drawn darker; tag `v0.35`, and on the GitHub release
   v0.35. Unity's batch build ended with exit code 21, a d3d12 "device removed" crash in the performance-testing
   package's post-build refresh, after Gradle had finished and the APK was copied out; the APK verifies with
@@ -102,13 +107,19 @@ after 0.8, at the user's request.
   the first build after the URP switch took 15 while it compiled the shaders):
 
   ```bash
-  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Unity.exe" -batchmode -quit -projectPath "M:/Git/MyProjects/Skate3" -buildTarget Android -executeMethod FlickCity.EditorTools.BuildTools.BuildApkBatch -logFile build.log
+  "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Unity.exe" -batchmode -nographics -quit -projectPath "M:/Git/MyProjects/Skate3" -buildTarget Android -executeMethod FlickCity.EditorTools.BuildTools.BuildApkBatch -logFile build.log
   ```
 
 - `BuildTools` runs `ProjectSetup` first, then writes
   `Builds/Skate v<version>.apk`. **For a new release, raise `Version` and
   `VersionCode` in `ProjectSetup.cs`** (they're applied on every setup run),
   or the build overwrites that version's APK.
+- **Keep `-nographics`** in every batch build or test. Without it the batch editor opens a D3D12 device on this
+  PC's GTX 1050, and the NVIDIA driver has reset mid-build several times (Windows logs "Display driver nvlddmkm
+  stopped responding and has successfully recovered", event 4101): Unity crashes with "device removed", and a game
+  window open at the time freezes for good (the Windows player can't carry on after a driver reset). It happened
+  on 2026-12-08, 12-10, 12-14 and with the 0.35 build on 12-16, which froze the user's game window. Only the editor
+  render harnesses need graphics, and they should not run while a game window is open.
 - Look for `[Flick City] APK built:` in the log. The size printed there is
   Unity's uncompressed total (hundreds of MB), not the APK file size.
 - The APK is ARM64 / IL2CPP, app id `com.misha.flickcity`, version `0.21`
@@ -121,6 +132,61 @@ after 0.8, at the user's request.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
+
+## Version 0.36: the menu by categories, more to skate at the spots, the career (2026-12-16)
+
+Version raised to 0.36 (`ProjectSetup.cs`, version code 36). Asked for by the user. Committed on main as "Version
+0.36: the menu by categories, the career, more to skate at the spots", tagged `v0.36`, and on the GitHub release v0.36.
+The balance meter another session was writing at the same time (in Hud.cs, Challenges.cs, Tutorial.cs, the language
+tables, README and PLAYTEST) was left out of this commit.
+
+- **The menu by categories** (`GameMenu.cs`). Main: Skate / Resume, Replay, **Career**, **Free ride**, Skater, Music,
+  Settings, Quit. Career: the career card (below), then Name, **Challenges** (the map's spot goals, the old Spot goals
+  page), **Games** (S.K.A.T.E., 1-Up, Score Attack and the opponent, the old Challenges page) and **How to** (Learn to
+  skate, the trick list, How to play). Free ride: Skate (out of a game or lesson, back to the spot), Map (‹ › still
+  changes the map), Games, Park editor. BACK goes up one level (`Parent`); Games goes back to whichever of Career and
+  Free ride it came from (`gamesFrom`). Coming back from the help, the Skater screen, the park editor or the replay
+  opens the page they were left from (`Reopen`, `closedOn`; `Game.OpenGameMenu(true)`). Russian "CHALLENGES" is now
+  ИСПЫТАНИЯ (it was СОСТЯЗАНИЯ, for the games).
+- **The career** (`Career.cs`, a component on Game). The player's name (`PlayerPrefs "playerName"`, 16 characters:
+  letters of any alphabet, digits, space, - _ . '), typed on Career → Name with the phone's keyboard
+  (`TouchScreenKeyboard`) or keys on a computer (read in `OnGUI`; Enter keeps it, Esc cancels, a click elsewhere
+  keeps it). XP is worked out from what's saved, so earlier progress counts: 150 a lesson, 100 a spot goal on any map,
+  and 150 / 300 / 600 for a game won against the easy / medium / hard computer (`"wins0".."wins2"`, `"games"`, from
+  `Challenges.GameOver` and `EndAttackRun`). Ranks: Rookie 0, Local 800, Am 2,400, Sponsored 5,000, Pro 9,000, Legend
+  14,000. A new rank flashes "Rank up!" on the HUD after any goal message (`Hud.Flashing`); the first run of this
+  version stores the current rank without a flash (`"careerRank"`). Bests: combo, grind (m), manual (s). The goal
+  totals per map are kept as `"goalTotal<map>"` by `GoalTracker.SetMap` (maps not played yet count only what's done).
+  With two players, player 1 goes by the career name.
+- **More to skate at every spot** (`World/SpotExtras.cs`, called from `Game.BuildMap`, which is now public). After a
+  map is built, up to three park editor pieces go round each spot: ledges, benches, rails, manual pads, kickers and
+  funboxes on the street maps, ramps (quarter, bank, spine, funbox, kicker) on World Parks. Only on flat ground at the
+  spot's level, 6.5-25 m behind or beside the start (never in the 12 m ahead of any start, in a goal's boxes or on the
+  challenges' stretch), with 1 m clear round it and a clear, rideable 4 m run-in and roll-away, open sky above, and not
+  in a street: Flick City's and World Spots' streets by their grid, MACBA's and World Streets' by the asphalt strips
+  they draw (`SpotExtras.Street`, cleared with `ClearStreets`). Turned so riding away from the start goes along it.
+  Seeded by the map and spot name, so the same every time. 119 pieces: Flick City 10, World Spots 58, MACBA 9, World
+  Parks 24, World Streets 18; placing them takes under 0.1 s a map on this PC. Flick City's skatepark, ditch and
+  hilltop have no clear flat ground near them and get none. The park editor only picks its own pieces now
+  (`ParkEditor.PickAt`); a saved park could overlap a new piece.
+- **A fix found by the map checks**: `Clutter.Bags()` kept trash bag meshes Unity had unloaded between maps, so
+  building MACBA or World Streets after another map threw (in the editor checks; likely also on a map change in game).
+- Map checks build the extras too and list each piece and what it stands on; SpotShots also renders `FLICK_SHOTS_MAP =
+  flick`, a view round each start and each piece from its run-in.
+
+### Verification that was done
+
+- Map checks: 0 FAIL on all five maps (the 6 WARNs were there before). Language test passes.
+- SpotShots pictures of every map's spots and pieces, looked at: on plazas, pavements, lots and park decks, none in a
+  street after the street rules.
+- A Windows build with a temporary screenshot harness (since deleted): Main, Career (the card, typing the name),
+  How to, Free ride, Games, Challenges, Settings, and Main and Career in Hebrew and Russian. It saved nothing of its
+  own (the language was put back).
+
+### Not verified yet
+
+- On a phone: typing the name with the phone's keyboard, the rank-up message, a game win counting, the extra pieces
+  ridden (grinds, ramps), the time a map takes to load with them.
 
 ## Version 0.35: no comply, darkslide, primo, the trick board (2026-12-16)
 
@@ -1989,7 +2055,7 @@ customisable skater and make it more lifelike (not import a scanned model).
 4. Build and run:
 
    ```bash
-   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Unity.exe" -batchmode -projectPath "M:/Git/MyProjects/Skate3" -buildTarget Win64 -executeMethod <YourBuildMethod> -logFile build.log
+   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Unity.exe" -batchmode -nographics -projectPath "M:/Git/MyProjects/Skate3" -buildTarget Win64 -executeMethod <YourBuildMethod> -logFile build.log
    ```
 
    ```bash
@@ -1999,7 +2065,7 @@ customisable skater and make it more lifelike (not import a scanned model).
 5. Afterwards, delete the harness and switch back to Android:
 
    ```bash
-   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Unity.exe" -batchmode -quit -projectPath "M:/Git/MyProjects/Skate3" -buildTarget Android -executeMethod FlickCity.EditorTools.ProjectSetup.RunBatch -logFile android.log
+   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Unity.exe" -batchmode -nographics -quit -projectPath "M:/Git/MyProjects/Skate3" -buildTarget Android -executeMethod FlickCity.EditorTools.ProjectSetup.RunBatch -logFile android.log
    ```
 
 ## Not verified yet

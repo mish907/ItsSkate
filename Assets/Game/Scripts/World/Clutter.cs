@@ -282,7 +282,7 @@ namespace FlickCity
         // Three lumpy sacks, gathered and tied at the top.
         static Mesh[] Bags()
         {
-            if (bagMeshes != null) return bagMeshes;
+            if (bagMeshes != null && bagMeshes[0] != null) return bagMeshes;   // (Unity can unload them between maps)
             bagMeshes = new Mesh[3];
             var rng = new System.Random(99);
             var prof = new[] { new Vector2(0.0f, 0.0f), new Vector2(0.2f, 0.01f), new Vector2(0.26f, 0.12f), new Vector2(0.27f, 0.26f), new Vector2(0.21f, 0.4f), new Vector2(0.08f, 0.5f), new Vector2(0.03f, 0.55f), new Vector2(0.05f, 0.62f), new Vector2(0.0f, 0.64f) };

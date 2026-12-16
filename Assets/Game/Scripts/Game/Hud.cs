@@ -75,6 +75,9 @@ namespace FlickCity
             endTimer = 0f;
         }
 
+        /// <summary>A Flash message is still up.</summary>
+        public bool Flashing => flashTimer > 0f;
+
         public void Flash(string bigText, string smallText, Color color)
         {
             flashBig = bigText;

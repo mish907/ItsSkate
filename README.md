@@ -32,7 +32,7 @@ so rename it if you like (see `ProjectSetup.cs`).
 
 ## What's in it
 
-- **Learn to skate** (Menu → Learn to skate): nine lessons, from pushing to a
+- **Learn to skate** (Menu → Career → How to → Learn to skate): nine lessons, from pushing to a
   50-50 grind: push, ollie, kickflip, heelflip, pop shove-it, manual, grab (off a
   big kicker), 180, and 50-50 (on a long rail). In each one a coach (one of the
   real people, riding your stance) first **shows** the move in slow motion while
@@ -44,9 +44,9 @@ so rename it if you like (see `ProjectSetup.cs`).
   the demo, **WATCH AGAIN** shows it again, **SKIP** goes to the next lesson,
   **RESET** puts you back on the line. The text says how to do it on whichever
   controls you use (board, tilt, stick or PC keys). Lessons done are saved; the
-  menu shows how many (5 / 9) and the lessons page marks them DONE. Played on
+  How to page shows how many (5 / 9) and the lessons page marks them DONE. Played on
   the flat stretch of Main Street where the challenges are.
-- **Challenges** (Menu → Challenges), against the **computer** (a rival who is
+- **Games** (Menu → Career → Games, or Free ride → Games), against the **computer** (a rival who is
   one of the real people, Easy, Medium or Hard) or **2 players** passing the
   phone:
   - **Game of S.K.A.T.E.**: one sets a flatground trick, the other has to land
@@ -67,9 +67,18 @@ so rename it if you like (see `ProjectSetup.cs`).
 - **Spot goals**: 59 goals at the spots of both maps ("Kickflip down the
   7-stair", "Boardslide the Hubba", "Ollie the Carlsbad gap", "Bomb the hill at
   40 km/h", "Manual the whole manual pad", "Bank a 10,000 point combo here").
-  Menu → Challenges → Spot goals lists them by spot (with **Skate here**), the
+  Menu → Career → Challenges lists them by spot (with **Skate here**), the
   spot's banner says how many you've done, and they're saved on the phone.
-- **Park editor** (Menu → Park editor): build your own spot anywhere on the map
+- **Career** (Menu → Career): your **name** (typed with the phone's keyboard), your **rank** and XP with a bar to
+  the next one, and your bests (combo, longest grind, longest manual). XP comes from lessons (150 each), spot goals
+  on every map (100 each) and games won against the computer (150 / 300 / 600 for Easy / Medium / Hard); what you
+  did before 0.36 counts. Ranks: Rookie, Local, Am, Sponsored, Pro, Legend, with a "Rank up!" when you reach one.
+  With 2 players, player 1 goes by your name.
+- **More to skate at every spot**: two or three extra pieces round each spot of every map (119 in all): ledges,
+  benches, rails, manual pads, kickers and funboxes on the street maps, quarter pipes, banks and spines in World
+  Parks. They stand on clear, flat paving behind or beside where you start, out of the streets, the spot's own line
+  and its goals, with room to ride in and out.
+- **Park editor** (Menu → Free ride → Park editor): build your own spot anywhere on the map
   and skate it. 18 pieces at real sizes: kicker, big kicker, quarter pipe, big
   quarter, spine, bank, funbox, ledge, tall ledge, bench, manual pad, flat
   rail, long rail, stairs with a handrail, stairs with a hubba, a wall for
@@ -81,13 +90,14 @@ so rename it if you like (see `ProjectSetup.cs`).
   so you can drag a ledge onto a platform. **SKATE** drops you at the cursor.
   Each map keeps its own park (up to 150 pieces), saved on the phone.
 - **Menu**: the title screen when the game starts and the pause menu after
-  (**MENU** button, `Esc`, controller Start). Skate / Resume, **Learn to skate**, **Challenges**, **Map** (a tab per map
-  along the top, and every spot of the map below in cards grouped by city or park: tap one to start there),
-  **Music**, **Park editor**, **Trick list**, **Skater**, **Settings** (graphics, camera, **Sound**: a volume each
-  for all sound, the skateboard, the city and the music, controls, **Show FPS**: a
+  (**MENU** button, `Esc`, controller Start), by categories: Skate / Resume, Replay, **Career** (your name, rank
+  and bests; **Challenges**: the spot goals; **Games**; **How to**: Learn to skate, the trick list, How to play),
+  **Free ride** (Skate, **Map**: a tab per map along the top, and every spot of the map below in cards grouped by
+  city or park, tap one to start there; **Games**; **Park editor**), **Skater**, **Music**, **Settings** (graphics,
+  camera, **Sound**: a volume each for all sound, the skateboard, the city and the music, controls, **Show FPS**: a
   frame-rate readout under the speed for testing, white / gold / red for smooth / dropping / slow, and
-  **Language**), **How to play**, Quit. The camera circles the skater behind it. Every page but the main one has a gold **BACK**
-  button at the bottom left.
+  **Language**), Quit. The camera circles the skater behind it. Every page but the main one has a gold **BACK**
+  button at the bottom left, one level up.
 - **Music** (Menu → Music): **My music** plays your own songs (MP3, OGG, WAV) from a folder with songs in it under
   the phone's Music or Download folder (a computer's Music or Downloads), or all of them, in order or shuffled, with
   play / pause, next, previous and its own volume; the song's name shows under the score when it starts, and it's
@@ -98,7 +108,7 @@ so rename it if you like (see `ProjectSetup.cs`).
   the park editor, challenges, goals and bails. Trick, grind and grab names, spots and people's names stay in
   English, the way skaters say them. Hebrew reads right to left, with the English trick names inside it the right
   way round.
-- **Trick list** (in the menu): every move with a picture of how to do it on
+- **Trick list** (Menu → Career → How to): every move with a picture of how to do it on
   the trick stick, like a game guide: a ring, a dot where your thumb starts and
   a gold arrow where it goes (or a big dot to hold the stick at). Tabs for flip
   tricks, shove-it + flip, nollie and late tricks, grabs, grinds and wall rides,
@@ -134,7 +144,7 @@ so rename it if you like (see `ProjectSetup.cs`).
     handrails, the river wall, the old customs house; the far bank's towers
     across the water) and the **Lujiazui** ring footbridge high over the
     crossroads among the towers, with stairs down from it.
-- **MACBA Barcelona** (Menu → Map): a third map, one real place at its real size: the Museu d'Art Contemporani
+- **MACBA Barcelona** (Menu → Free ride → Map): a third map, one real place at its real size: the Museu d'Art Contemporani
   and the Plaça dels Àngels in Barcelona's Raval, with about 250 × 280 m of the real streets around them. Every
   street, square, tree and building outline and height comes from **OpenStreetMap**, so the Convent dels Àngels,
   the CCCB, Carrer de Montalegre and the rest stand where they really are. The skate spot is built on OpenStreetMap's
@@ -142,7 +152,7 @@ so rename it if you like (see `ProjectSetup.cs`).
   end to 1 m at the north-east end, as the square falls away), the **big three** off the south-west end, the glass
   front with its white fins and the curved white tower. Heights were read off photos of the plaza, so they are
   close, not measured. The square is the one skaters know, before the 2025 extension works fenced off its east side.
-- **World Parks** (Menu → Map): three famous concrete parks by the sea, each at real size and with north up, on one
+- **World Parks** (Menu → Free ride → Map): three famous concrete parks by the sea, each at real size and with north up, on one
   promenade: **Venice Beach** (Los Angeles: the 9-foot clover bowl, the snake run from its 3-foot basin to the 7-foot
   kidney, the street section's ledges and rail), **Bondi** (Sydney: the tiled pool, 3 m at the deep end and 1.5 m at
   the shallow end, and the street bowl beside it) and the **Bowl du Prado** (Marseille: the clover of three bowls,
@@ -151,7 +161,7 @@ so rename it if you like (see `ProjectSetup.cs`).
   their depths come from what the parks and skaters publish, so the shapes are close; the curves inside are made by
   the game from the coping line (pool coping and a band of tile where the real ones have them), and every coping is
   one long grind round the bowl.
-- **World Streets** (Menu → Map): nine famous street spots, each at real size among its own real streets and
+- **World Streets** (Menu → Free ride → Map): nine famous street spots, each at real size among its own real streets and
   buildings, north up, side by side in two rows: the **Place de la République** (Paris: the monument's stone rim round its ring
   of water, the seven steps down from the trees at the south-east end, the open square), **Dizengoff Square** (Tel
   Aviv: Agam's Fire and Water fountain and its round rim), **Sankaku Koen**, Triangle Park (Osaka's Amerikamura: the
@@ -465,7 +475,7 @@ With the phone plugged in by USB and **USB debugging** on, use
 From the command line:
 
 ```bash
-"M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Unity.exe" -batchmode -quit -projectPath "M:/Git/MyProjects/Skate3" -buildTarget Android -executeMethod FlickCity.EditorTools.BuildTools.BuildApkBatch -logFile build.log
+"M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Unity.exe" -batchmode -nographics -quit -projectPath "M:/Git/MyProjects/Skate3" -buildTarget Android -executeMethod FlickCity.EditorTools.BuildTools.BuildApkBatch -logFile build.log
 ```
 
 ## Controls

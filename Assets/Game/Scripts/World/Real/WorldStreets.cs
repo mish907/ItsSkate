@@ -39,6 +39,7 @@ namespace FlickCity
         public static City Build()
         {
             Seed(9104);
+            SpotExtras.ClearStreets();
             var city = new City();
             root = new GameObject("World Streets").transform;
             city.Root = root;
@@ -76,7 +77,10 @@ namespace FlickCity
                 var line = new List<Vector2>();
                 for (int i = 1; i + 1 < s.Length; i += 2) line.Add(new Vector2(s[i], s[i + 1]));
                 foreach (List<Vector2> piece in ClipLine(line, d.HalfX, d.HalfZ))
+                {
                     Detail.Add(Footprints.Strip(piece, s[0], 0.012f), m, Palette.Asphalt, 0.05f);
+                    SpotExtras.Street(piece, s[0], m);
+                }
             }
             Color paving = look == Look.Paris ? Palette.LightGranite : look == Look.Osaka || look == Look.London ? Palette.ParkConcrete
                 : look == Look.NewYork ? Palette.BrickPaving : look == Look.Berlin || look == Look.Prague ? Palette.Granite

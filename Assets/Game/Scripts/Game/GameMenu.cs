@@ -7,11 +7,14 @@ namespace FlickCity
     /// <summary>
     /// The menu: the title screen when the game starts and the pause menu after. A list down the left in the HUD's
     /// condensed capitals over a dark fade, the skater framed on the right while the camera circles them.
-    /// Main: skate (or resume), the map and its spots, music, the trick list, the Skater screen, settings, how to play,
-    /// quit. Map: the whole screen, a tab per map along the top and every spot of the map below, in cards grouped by
-    /// city or park (the part of a spot's name that repeats, "EMB · SF" under SF), flowed into columns. Music: your
-    /// own songs, or Spotify or YouTube Music (MusicPlayer). Trick list: every move with a picture of how to do it on
-    /// the trick board or stick (TrickList), a tab per kind. Settings: graphics, camera, sound (a volume each for all
+    /// Main: skate (or resume), the replay, Career, Free ride, the Skater screen, music, settings, quit.
+    /// Career: the player's name, rank, XP and bests (Career) over its rows: the name, Challenges (the map's spot goals),
+    /// Games (S.K.A.T.E., 1-Up, Score Attack against the computer or a friend) and How to (Learn to skate, the trick
+    /// list, How to play). Free ride: skate, the map and its spots, Games, the park editor. BACK goes up a level; Games
+    /// goes back to whichever of Career and Free ride it came from. Map: the whole screen, a tab per map along the top
+    /// and every spot of the map below, in cards grouped by city or park (the part of a spot's name that repeats,
+    /// "EMB · SF" under SF), flowed into columns. Music: your own songs, or Spotify or YouTube Music (MusicPlayer).
+    /// Trick list: every move with a picture of how to do it on the trick board or stick (TrickList), a tab per kind. Settings: graphics, camera, sound (a volume each for all
     /// sound, the board, the city and the music: Volumes), controls (tilt or thumb steering with the trick board, or
     /// the trick stick), tilt sensitivity and centring, and the language (Loc: every label is translated as it's
     /// added, so changing it rebuilds the page in the new language). BACK is a gold button at the bottom left of
@@ -21,7 +24,7 @@ namespace FlickCity
     /// </summary>
     public class GameMenu : MonoBehaviour
     {
-        enum Page { Main, Maps, Settings, Tricks, Challenges, Goals, SpotGoals, Lessons, Sound, Music }
+        enum Page { Main, Maps, Settings, Tricks, Challenges, Goals, SpotGoals, Lessons, Sound, Music, Career, FreeRide, HowTo }
 
         struct Item
         {
@@ -52,22 +55,59 @@ namespace FlickCity
         int musicVersion;
         readonly List<(string text, Rect r)> headers = new List<(string, Rect)>();
 
-        static readonly string[] PageNames = { "", "MAP", "SETTINGS", "TRICK LIST", "CHALLENGES", "SPOT GOALS", "SPOT GOALS", "LEARN TO SKATE", "SOUND", "MUSIC" };
+        static readonly string[] PageNames = { "", "MAP", "SETTINGS", "TRICK LIST", "GAMES", "CHALLENGES", "SPOT GOALS", "LEARN TO SKATE", "SOUND", "MUSIC", "CAREER", "FREE RIDE", "HOW TO" };
+
+        Page gamesFrom = Page.Career;   // Games is under both Career and Free ride: BACK goes to the one it came from
+        Page closedOn = Page.Main;      // where the menu was left for the help, the Skater screen, the editor, the replay
+
+        // typing the player's name (Career → Name): the phone's keyboard, or keys on a computer
+        bool editing;
+        string editText = "";
+        TouchScreenKeyboard keyboard;
+        int nameRow = -1;
+        int cardXp, cardGoals, cardGoalTotal;   // the career card's numbers, read when the page is built
 
         public void Init(Game g) => game = g;
 
-        public void Open()
+        public void Open() => OpenAt(Page.Main);
+
+        /// <summary>Back from the help, the Skater screen, the park editor or the replay: the page they were opened from.</summary>
+        public void Reopen() => OpenAt(closedOn);
+
+        void OpenAt(Page p)
         {
             Visible = true;
             openedFrame = Time.frameCount;
             shown = 0f;
-            Go(Page.Main);
+            Go(p);
         }
 
-        public void Close() => Visible = false;
+        public void Close()
+        {
+            StopEditing(false);
+            closedOn = page;
+            Visible = false;
+        }
+
+        // the page BACK goes to
+        Page Parent(Page p)
+        {
+            switch (p)
+            {
+                case Page.HowTo: case Page.Goals: return Page.Career;
+                case Page.Lessons: case Page.Tricks: return Page.HowTo;
+                case Page.Maps: return Page.FreeRide;
+                case Page.Challenges: return gamesFrom;
+                case Page.SpotGoals: return Page.Goals;
+                case Page.Sound: return Page.Settings;
+                default: return Page.Main;
+            }
+        }
 
         void Go(Page p)
         {
+            StopEditing(false);
+            if (p == Page.Challenges && (page == Page.Career || page == Page.FreeRide)) gamesFrom = page;
             page = p;
             selected = 0;
             Build();
@@ -162,11 +202,42 @@ namespace FlickCity
                 case Page.Main:
                     Add(Loc.T(game.Started ? "RESUME" : "SKATE"), null, d => { if (d == 0) game.Resume(); });
                     if (game.Started && game.CanReplay) Add(Loc.T("REPLAY"), null, d => { if (d == 0) game.OpenReplay(); });
+                    Add(Loc.T("CAREER"), game.Challenges.Active || game.Tutorial.Active ? Loc.T("PLAYING") : Career.RankName(Career.Rank),
+                        d => { if (d == 0) Go(Page.Career); });
+                    Add(Loc.T("FREE RIDE"), MapName(game.Map) + "  ·  " + Short(game.Spots[game.SpotIndex].Name), d => { if (d == 0) Go(Page.FreeRide); });
+                    Add(Loc.T("SKATER"), null, d => { if (d == 0) game.OpenSkaterFromMenu(); });
+                    Add(Loc.T("MUSIC"), MusicValue(), d => { if (d == 0) Go(Page.Music); });
+                    Add(Loc.T("SETTINGS"), null, d => { if (d == 0) Go(Page.Settings); });
+                    Add(Loc.T("QUIT"), null, d => { if (d == 0) game.Quit(); });
+                    break;
+                case Page.Career:
+                {
+                    cardXp = Career.Xp;
+                    Career.GoalCounts(out cardGoals, out cardGoalTotal);
+                    nameRow = items.Count;
+                    Add(Loc.T("NAME"), Career.HasName ? Career.Name.ToUpperInvariant() : Loc.T("TAP TO SET"), d => { if (d == 0) StartEditing(); });
+                    Add(Loc.T("CHALLENGES"), game.Goals.DoneCount + " / " + game.Goals.Goals.Count, d => { if (d == 0) Go(Page.Goals); });
+                    Add(Loc.T("GAMES"), game.Challenges.Active ? Loc.T("PLAYING") : null, d => { if (d == 0) Go(Page.Challenges); });
+                    Add(Loc.T("HOW TO"), game.Tutorial.Active ? Loc.T("PLAYING") : null, d => { if (d == 0) Go(Page.HowTo); });
+                    AddBack(Page.Main);
+                    break;
+                }
+                case Page.HowTo:
                     Add(Loc.T("LEARN TO SKATE"), game.Tutorial.Active ? Loc.T("PLAYING")
                         : Tutorial.DoneCount == Tutorial.Count ? Loc.T("DONE") : Tutorial.DoneCount + " / " + Tutorial.Count,
                         d => { if (d == 0) Go(Page.Lessons); });
-                    Add(Loc.T("CHALLENGES"), game.Challenges.Active ? Loc.T("PLAYING") : null,
-                        d => { if (d == 0) Go(Page.Challenges); });
+                    Add(Loc.T("TRICK LIST"), null, d => { if (d == 0) Go(Page.Tricks); });
+                    Add(Loc.T("HOW TO PLAY"), null, d => { if (d == 0) game.OpenHelpFromMenu(); });
+                    AddBack(Page.Career);
+                    break;
+                case Page.FreeRide:
+                    // skating on your own: out of a game or a lesson, back to the spot
+                    Add(Loc.T("SKATE"), null, d =>
+                    {
+                        if (d != 0) return;
+                        if (game.Challenges.Active || game.Tutorial.Active) game.GoToSpot(game.SpotIndex);
+                        else game.Resume();
+                    });
                     Add(Loc.T("MAP"), MapName(game.Map) + "  ·  " + Short(game.Spots[game.SpotIndex].Name), d =>
                     {
                         if (d == 0) Go(Page.Maps);
@@ -176,13 +247,9 @@ namespace FlickCity
                             Build();
                         }
                     });
-                    Add(Loc.T("MUSIC"), MusicValue(), d => { if (d == 0) Go(Page.Music); });
+                    Add(Loc.T("GAMES"), game.Challenges.Active ? Loc.T("PLAYING") : null, d => { if (d == 0) Go(Page.Challenges); });
                     Add(Loc.T("PARK EDITOR"), game.ParkPieces > 0 ? Loc.Count(game.ParkPieces, "{0} piece", "{0} pieces").ToUpperInvariant() : null, d => { if (d == 0) game.OpenParkEditor(); });
-                    Add(Loc.T("TRICK LIST"), null, d => { if (d == 0) Go(Page.Tricks); });
-                    Add(Loc.T("SKATER"), null, d => { if (d == 0) game.OpenSkaterFromMenu(); });
-                    Add(Loc.T("SETTINGS"), null, d => { if (d == 0) Go(Page.Settings); });
-                    Add(Loc.T("HOW TO PLAY"), null, d => { if (d == 0) game.OpenHelpFromMenu(); });
-                    Add(Loc.T("QUIT"), null, d => { if (d == 0) game.Quit(); });
+                    AddBack(Page.Main);
                     break;
                 case Page.Maps:
                 {
@@ -209,7 +276,7 @@ namespace FlickCity
                             Here = i == game.SpotIndex, Act = d => { if (d == 0) game.GoToSpot(s); },
                         });
                     }
-                    AddBack(Page.Main);
+                    AddBack(Page.FreeRide);
                     break;
                 }
                 case Page.Music:
@@ -253,7 +320,7 @@ namespace FlickCity
                         int c = i;
                         Add(Loc.T(TrickList.Categories[i].Name), null, d => { if (d == 0) trickCat = c; });
                     }
-                    AddBack(Page.Main);
+                    AddBack(Page.HowTo);
                     break;
                 case Page.Challenges:
                 {
@@ -274,8 +341,7 @@ namespace FlickCity
                         ch.Opponent = (ch.Opponent + (d == 0 ? 1 : d) + n) % n;
                         Build();
                     });
-                    Add(Loc.T("SPOT GOALS"), game.Goals.DoneCount + " / " + game.Goals.Goals.Count, d => { if (d == 0) Go(Page.Goals); });
-                    AddBack(Page.Main);
+                    AddBack(gamesFrom);
                     break;
                 }
                 case Page.Lessons:
@@ -294,7 +360,7 @@ namespace FlickCity
                         Add((i + 1) + "  " + Tutorial.TitleOf(i), Tutorial.IsDone(i) ? Loc.T("DONE") : null,
                             d => { if (d == 0) game.StartTutorial(k); });
                     }
-                    AddBack(Page.Main);
+                    AddBack(Page.HowTo);
                     break;
                 }
                 case Page.Goals:
@@ -318,7 +384,7 @@ namespace FlickCity
                             Go(Page.SpotGoals);
                         });
                     }
-                    AddBack(Page.Challenges);
+                    AddBack(Page.Career);
                     break;
                 }
                 case Page.SpotGoals:
@@ -406,11 +472,79 @@ namespace FlickCity
 
         void Back()
         {
-            if (page == Page.SpotGoals) Go(Page.Goals);
-            else if (page == Page.Goals) Go(Page.Challenges);
-            else if (page == Page.Sound) Go(Page.Settings);
-            else if (page != Page.Main) Go(Page.Main);
+            if (editing) StopEditing(false);
+            else if (page != Page.Main) Go(Parent(page));
             else if (game.Started) game.Resume();
+        }
+
+        // ------------------------------------------------------------------ the name
+
+        void StartEditing()
+        {
+            editing = true;
+            editText = Career.Name;
+            keyboard = null;
+            // a phone types with its own keyboard; a computer with keys (read in OnGUI)
+            if (Application.isMobilePlatform && TouchScreenKeyboard.isSupported)
+            {
+                keyboard = TouchScreenKeyboard.Open(editText, TouchScreenKeyboardType.Default, false, false, false, false, "", Career.MaxName);
+                if (keyboard != null) keyboard.characterLimit = Career.MaxName;
+            }
+            Build();
+        }
+
+        void StopEditing(bool keep)
+        {
+            if (!editing) return;
+            editing = false;
+            if (keyboard != null)
+            {
+                if (keyboard.active) keyboard.active = false;
+                keyboard = null;
+            }
+            if (keep) Career.Name = editText;
+            Build();
+        }
+
+        // the phone's keyboard: follow what's typed, and keep it when it's closed with Done (or tapped away from)
+        void PollKeyboard()
+        {
+            if (keyboard == null) return;
+            editText = Filter(keyboard.text);
+            switch (keyboard.status)
+            {
+                case TouchScreenKeyboard.Status.Done:
+                case TouchScreenKeyboard.Status.LostFocus:
+                    StopEditing(true);
+                    break;
+                case TouchScreenKeyboard.Status.Canceled:
+                    StopEditing(false);
+                    break;
+            }
+        }
+
+        static string Filter(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            var sb = new System.Text.StringBuilder();
+            foreach (char c in s)
+                if (Career.Allowed(c) && sb.Length < Career.MaxName) sb.Append(c);
+            return sb.ToString();
+        }
+
+        // keys typed on a computer, while the name is being typed
+        void TypeKeys(Event e)
+        {
+            if (!editing || keyboard != null || e.type != EventType.KeyDown) return;
+            if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) StopEditing(true);
+            else if (e.keyCode == KeyCode.Escape) StopEditing(false);
+            else if (e.keyCode == KeyCode.Backspace)
+            {
+                if (editText.Length > 0) editText = editText.Substring(0, editText.Length - 1);
+            }
+            else if (e.character != '\0' && Career.Allowed(e.character) && editText.Length < Career.MaxName) editText += e.character;
+            else return;
+            e.Use();
         }
 
         void Act(int index, int d)
@@ -432,6 +566,16 @@ namespace FlickCity
             if (!Visible) return;
             shown += Time.unscaledDeltaTime;
             if (Time.frameCount == openedFrame) return;   // the press that opened it
+            if (editing)
+            {
+                PollKeyboard();
+                // a tap or click anywhere else keeps the name
+                RawInput.GetTouches(touches);
+                bool tapped = false;
+                foreach (TouchPoint t in touches) tapped |= t.Began;
+                if (keyboard == null && (tapped || (RawInput.HasMouse && RawInput.MouseDown(0)))) StopEditing(true);
+                return;
+            }
             // the music page (and the main menu's music line) follow the player: a scan ending, a song starting
             if ((page == Page.Music || page == Page.Main) && game.Music != null && game.Music.Version != musicVersion) Build();
             Layout();
@@ -570,7 +714,10 @@ namespace FlickCity
         int PerColumn => Mathf.Max(1, Mathf.CeilToInt(ListCount / (float)Columns));
         // (a long list squeezes its rows to fit between the title and BACK)
         float RowHeight => Mathf.Min(Ui.Unit * (Columns > 1 ? 1.05f : 1.3f),
-            (Ui.SafeRect().height - Ui.Unit * (backIndex >= 0 ? 6.9f : 6.0f)) / PerColumn);
+            (Ui.SafeRect().height - Ui.Unit * ((backIndex >= 0 ? 6.9f : 6.0f) + (page == Page.Career ? CardBottom - 4.6f : 0f))) / PerColumn);
+
+        // the career card, between the title and Career's rows (in units from the top of the safe area)
+        const float CardTop = 4.2f, CardBottom = 10.6f;
 
         Rect Panel()
         {
@@ -615,7 +762,7 @@ namespace FlickCity
             float rowH = RowHeight;
             int per = PerColumn, n = ListCount;
             float colW = panel.width / Columns;
-            float top = panel.y + u * 4.6f;
+            float top = panel.y + u * (page == Page.Career ? CardBottom : 4.6f);
             for (int i = 0; i < items.Count; i++)
             {
                 if (i == backIndex) rects.Add(BackRect(safe, u, panel.x));
@@ -725,6 +872,7 @@ namespace FlickCity
         void OnGUI()
         {
             if (!Visible) return;
+            TypeKeys(Event.current);
             EnsureStyles();
             Layout();
             float u = Ui.Unit;
@@ -753,6 +901,7 @@ namespace FlickCity
             string sub = page == Page.Main ? MapName(game.Map) + (game.Map >= 2 ? "  ·  © OPENSTREETMAP" : "")
                 : page == Page.SpotGoals ? Short(goalSpot) : Loc.T(PageNames[(int)page]);
             Ui.Text(new Rect(panel.x + dx + u * 2.9f, head.yMax - u * 0.25f, panel.width, u * 0.7f), sub, small, Ui.Accent);
+            if (page == Page.Career) DrawCareer(new Rect(panel.x + dx, safe.y + u * CardTop, panel.width - u * 0.4f, u * (CardBottom - CardTop - 0.5f)), u, slide);
 
             bool items2 = Columns > 1 || page == Page.SpotGoals;
             GUIStyle itemStyle = item;
@@ -778,11 +927,20 @@ namespace FlickCity
                     continue;
                 }
                 Ui.Text(r, items[i].Label, itemStyle, labelColor, on ? 1.08f : 1f);
+                if (editing && i == nameRow && page == Page.Career)
+                {
+                    // the name being typed, with a blinking caret
+                    string typed = editText.ToUpperInvariant() + (Mathf.Repeat(Time.unscaledTime, 1f) < 0.55f ? "|" : " ");
+                    Ui.Fill(new Rect(r.xMax - u * 7.6f, r.y + r.height * 0.12f, u * 7.4f, r.height * 0.76f), new Color(0f, 0f, 0f, 0.45f));
+                    Ui.Text(new Rect(r.x, r.y, r.width - u * 0.35f, r.height), typed, value, Ui.Accent, Ui.Fit(typed, value, u * 7f));
+                    continue;
+                }
                 if (items[i].Value != null)
                 {
                     string v = items[i].Value;
                     bool arrows = page == Page.Settings ? items[i].Label != Loc.T("CENTER TILT")
                         : page == Page.Challenges ? items[i].Label == Loc.T("OPPONENT")
+                        : page == Page.FreeRide ? items[i].Label == Loc.T("MAP")
                         : page == Page.Music && (items[i].Label == Loc.T("SOURCE") || items[i].Label == Loc.T("FOLDER") || items[i].Label == Loc.T("SHUFFLE"));
                     if (arrows) v = "‹  " + v + "  ›";
                     // a long value (a folder's name) shrinks to fit beside its label
@@ -796,6 +954,7 @@ namespace FlickCity
 
             bool keys = RawInput.HasKeyboard && !Application.isMobilePlatform;
             string hint = Loc.T(keys ? "ARROWS CHOOSE · ENTER SELECT · ESC BACK" : "TAP TO CHOOSE");
+            if (editing) hint = Loc.T(keys ? "TYPE YOUR NAME · ENTER KEEP · ESC CANCEL" : "TYPE YOUR NAME");
             if (backIndex >= 0 && backIndex < rects.Count)
             {
                 Rect b = rects[backIndex];
@@ -804,6 +963,46 @@ namespace FlickCity
                 Ui.Text(new Rect(b.xMax + u * 0.6f, b.y, panel.width, b.height), hint, small, new Color(1f, 1f, 1f, 0.55f));
             }
             else Ui.Text(new Rect(panel.x + dx, safe.yMax - u * 1.2f, panel.width, u * 0.8f), hint, small, new Color(1f, 1f, 1f, 0.55f));
+        }
+
+        // Career's card: the name, the rank and XP with a bar to the next rank, and what's been done
+        void DrawCareer(Rect r, float u, float a)
+        {
+            Ui.Pill(r, new Color(1f, 1f, 1f, 0.06f * a));
+            float x = r.x + u * 0.45f, w = r.width - u * 0.9f, y = r.y + u * 0.3f;
+            var white = new Color(1f, 1f, 1f, a);
+            var dim = new Color(1f, 1f, 1f, 0.65f * a);
+            var gold = new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, a);
+
+            string name = Career.HasName ? Career.Name.ToUpperInvariant() : Loc.T("NO NAME YET");
+            Ui.Text(new Rect(x, y, w, u * 1.1f), name, item, Career.HasName ? white : dim, Ui.Fit(name, item, w));
+            y += u * 1.15f;
+
+            int xp = cardXp, rank = Career.RankOf(xp);
+            float t = Career.RankProgress(xp, out int nextXp);
+            string rankLine = Career.RankName(rank) + "   " + xp.ToString("N0") + " XP";
+            Ui.Text(new Rect(x, y, w, u * 0.8f), rankLine, value, gold, Ui.Fit(rankLine, value, w));
+            small.alignment = TextAnchor.MiddleLeft;
+            Ui.Text(new Rect(x, y, w, u * 0.8f), Loc.T("RANK"), small, dim);
+            y += u * 0.95f;
+
+            // the bar to the next rank
+            var bar = new Rect(x, y, w, u * 0.28f);
+            Ui.Fill(bar, new Color(1f, 1f, 1f, 0.14f * a));
+            Ui.Fill(new Rect(bar.x, bar.y, bar.width * t, bar.height), gold);
+            y += u * 0.4f;
+            string next = rank >= Career.Ranks.Length - 1 ? Loc.T("TOP RANK")
+                : Loc.F("{0} AT {1} XP", Career.RankName(rank + 1), nextXp.ToString("N0"));
+            Ui.Text(new Rect(x, y, w, u * 0.6f), next, small, dim, Ui.Fit(next, small, w));
+            y += u * 0.8f;
+
+            string done = Loc.F("LESSONS {0}/{1}", Tutorial.DoneCount, Tutorial.Count) + "  ·  "
+                + Loc.F("GOALS {0}/{1}", cardGoals, cardGoalTotal) + "  ·  " + Loc.F("WINS {0}/{1}", Career.WinCount, Career.Games);
+            Ui.Text(new Rect(x, y, w, u * 0.6f), done, small, white, Ui.Fit(done, small, w));
+            y += u * 0.65f;
+            string bests = Loc.F("BEST COMBO {0}", Career.BestCombo.ToString("N0")) + "  ·  "
+                + Loc.F("GRIND {0} M", Career.BestGrind.ToString("0.0")) + "  ·  " + Loc.F("MANUAL {0} S", Career.BestManual.ToString("0.0"));
+            Ui.Text(new Rect(x, y, w, u * 0.6f), bests, small, white, Ui.Fit(bests, small, w));
         }
 
         // BACK: a gold pill with a dark arrow and word, ringed in white while it's the one picked

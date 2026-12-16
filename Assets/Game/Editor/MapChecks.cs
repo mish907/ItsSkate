@@ -43,8 +43,10 @@ namespace FlickCity.EditorTools
                 ("World Parks", WorldParks.Build), ("World Streets", WorldStreets.Build),
             };
             string only = System.Environment.GetEnvironmentVariable("FLICK_CHECK_MAP");
+            int index = -1;
             foreach (var (name, build) in builders)
             {
+                index++;
                 if (!string.IsNullOrEmpty(only) && name.IndexOf(only, System.StringComparison.OrdinalIgnoreCase) < 0) continue;
                 map = name;
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -57,13 +59,23 @@ namespace FlickCity.EditorTools
                 }
                 Application.logMessageReceived += OnLog;
                 City city;
-                try { city = build(); }
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                long extrasMs;
+                try
+                {
+                    city = build();
+                    Physics.SyncTransforms();
+                    watch.Restart();
+                    SpotExtras.Add(city, index);   // as the game does (Game.BuildMap)
+                    extrasMs = watch.ElapsedMilliseconds;
+                }
                 catch (System.Exception e) { Fail("building threw " + e.GetType().Name + ": " + e.Message); continue; }
                 finally { Application.logMessageReceived -= OnLog; }
                 Physics.SyncTransforms();
                 foreach (string l in logged) Fail("logged while building: " + l);
                 var rails = new List<GrindRail>(Object.FindObjectsByType<GrindRail>(FindObjectsSortMode.None));
-                report.AppendLine($"[{name}] {city.Spots.Count} spots, {city.Goals.Count} goals, {rails.Count} grind lines");
+                report.AppendLine($"[{name}] {city.Spots.Count} spots, {city.Goals.Count} goals, {rails.Count} grind lines, {SpotExtras.LastCount} extra pieces placed in {extrasMs} ms");
+                foreach (string l in SpotExtras.LastLog) report.AppendLine("  extra: " + l);
                 CheckSpots(city);
                 CheckGoals(city, rails);
                 CheckRails(rails);

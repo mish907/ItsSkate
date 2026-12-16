@@ -412,6 +412,7 @@ namespace FlickCity
             if (!TwoPlayers)
             {
                 bool won = p.RunScore > rivalTarget;
+                Career.GameEnded(Opponent, won);
                 string sc = Loc.F("{0} vs {1}", p.RunScore.ToString("N0"), rivalTarget.ToString("N0"));
                 Over(won ? Loc.F("You beat {0}!", Name(players[1])) : Loc.F("{0} wins", Name(players[1])), sc, won ? Ui.Accent : Ui.BailRed);
                 return;
@@ -427,7 +428,8 @@ namespace FlickCity
         }
 
         // "You", "Player 1" and the rivals' names, in the current language
-        static string Name(Player p) => Loc.T(p.Name);
+        // (with two players, player 1 goes by the name they gave in the career)
+        string Name(Player p) => p.Main && TwoPlayers && Career.HasName ? Career.Name.ToUpperInvariant() : Loc.T(p.Name);
 
         // The player against the computer is "you": "You set Kickflip" but "Tal set Kickflip". Whole sentences, so
         // each language can say them its own way: {0} is the skater's name (unused in the "you" one), {1}... the rest.
@@ -444,6 +446,7 @@ namespace FlickCity
         void GameOver(Player winner, string how)
         {
             bool youWon = winner.Main;
+            if (!TwoPlayers) Career.GameEnded(Opponent, youWon);
             string title = TwoPlayers ? Loc.F("{0} wins!", Name(winner)) : youWon ? Loc.T("You win!") : Loc.F("{0} wins", Name(winner));
             Over(title, how + "  ·  " + LettersLine(), youWon || TwoPlayers ? Ui.Accent : Ui.BailRed);
         }
