@@ -507,6 +507,7 @@ namespace FlickCity
                 "<b>Faster</b>: keep holding push: after a second the pushes get stronger, up to about 32 km/h.",
                 "Hold it halfway back / up on the ground = manual / nose manual (or land with it held). Flick from " +
                 "there for a trick out of it.",
+                "Hold it halfway left / right on the ground = <b>Primo</b>: the board tips up onto that edge and slides.",
                 "<b>SWITCH</b> (right, above the stick): turn round and ride with the other foot forward. Rolling " +
                 "fakie, it turns you to face the way you're going.",
                 "",
@@ -516,6 +517,7 @@ namespace FlickCity
                 "Space J L K I U O N M: ollie, kickflip, heelflip, shove-its, varials, 360 flip, laser flip",
                 "G hardflip · V inward heel · B impossible · Y double kickflip · P 360 shove-it",
                 "Ctrl + key = nollie · Z/X manuals · E/Q/Shift/F grabs (+ arrows to tweak) · W/S in the air = flips",
+                "S + Space = no comply · , / . = primo",
                 "1 drop a marker · 2 back to it · R reset · T spot · C camera · F2 graphics · Tab skater · H help · Esc menu",
                 "",
                 Head("MENU") + " " + Loc.T("(top right): maps, spots, your skater (a real person or your own), stance, board and settings"));
@@ -526,6 +528,7 @@ namespace FlickCity
                 "Round to the right: <b>BS Shove-it</b> · to the left: <b>FS Shove-it</b>",
                 "From the left, round the bottom to the right: <b>BS 360 Shove-it</b> (from the right: <b>FS</b>)",
                 "Up, then straight back down: <b>Impossible</b>",
+                "Brake while you hold it back, then up: <b>No Comply</b> (the front foot steps off)",
                 Head("SHOVE-IT + FLIP"),
                 "Do the shove-it part round the edge, then flick the flip: up-right kickflip, up-left heelflip.",
                 "Back, a little right: up-right <b>Varial Kickflip</b>, up-left <b>Inward Heelflip</b>",
@@ -544,6 +547,8 @@ namespace FlickCity
                 "<b>Sideways</b>: toward Boardslide (Lipslide if the tail went over) · down + toward Tailslide · " +
                 "up + toward Noseslide · down Bluntslide · up Nosebluntslide",
                 "Hold another way to change it. Flick to pop off with a trick; jump off and leave the stick and you're off.",
+                "Boardslide, then push toward the rail again: <b>Darkslide</b> (the board upside down). Or come onto it " +
+                "sideways half way through a kickflip or heelflip.",
                 "",
                 Head("WALL RIDES"),
                 "Going along a wall, jump and push the stick toward it. Real gravity: you ride up it and back down. " +
@@ -645,6 +650,7 @@ namespace FlickCity
                 "<b>Higher</b>: rest your thumb on the tail a moment before you swipe (the POP meter fills): up to about twice as high, and spins go round faster: fully charged, steer the whole way for a 360.",
                 "<b>Manual</b>: tap the tail, then hold it. <b>Nose manual</b>: tap the nose, then hold it. Or land " +
                 "with your thumb on the tail / nose. Swipe from there for a trick out of it.",
+                "<b>Primo</b>: tap an edge, then hold it: the board tips up onto that edge and slides.",
                 "<b>SWITCH</b> (beside the board's nose): ride with the other foot forward.",
                 "Menu → Settings → Controls: tilt or thumb steering, or the trick stick instead of the board.");
             cols[1] = Column(
@@ -655,6 +661,7 @@ namespace FlickCity
                 "Round the right edge: <b>BS Shove-it</b> · the left edge: <b>FS Shove-it</b>",
                 "From the left edge, round the tail to the right edge: <b>BS 360 Shove-it</b> (from the right: <b>FS</b>)",
                 "Up, then straight back down: <b>Impossible</b>",
+                "Brake with your thumb on the tail, then straight up: <b>No Comply</b> (the front foot steps off)",
                 Head("SHOVE-IT + FLIP"),
                 "Slide along the tail out to its edge first (a clear corner, not a curve), then flick out past a " +
                 "corner of the nose.",
@@ -673,6 +680,8 @@ namespace FlickCity
                 "<b>Sideways</b>: tail corner toward Tailslide · nose corner toward Noseslide · tail Bluntslide · nose " +
                 "Nosebluntslide",
                 "Press somewhere else to change it. Swipe to pop off with a trick.",
+                "Boardslide, then press the middle again: <b>Darkslide</b> (the board upside down). Or come onto it " +
+                "sideways half way through a kickflip or heelflip.",
                 "",
                 Head("WALL RIDES"),
                 "Going along a wall, jump and press the board's edge on the wall's side.",

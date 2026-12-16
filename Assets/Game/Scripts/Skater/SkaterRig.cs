@@ -47,6 +47,8 @@ namespace FlickCity
             public float LandIn;      // in the air: seconds until the wheels come down (about), 9 if nothing's below
             public bool WallRide;     // the board's on a wall (the whole rig is turned up onto it)
             public float BodyFlip;    // a backflip (-) or frontflip (+) in progress: how far round, degrees
+            public int Primo;         // the board up on its edge (a primo): +1 rolled over onto its rig +X side, -1 its -X side
+            public bool NoComplySet;  // set for a no comply: the front foot stepped off onto the ground, the tail held down
         }
 
         /// <summary>From tapping push to the pushing foot touching down; the board speeds up while it's down.</summary>
@@ -80,6 +82,10 @@ namespace FlickCity
         const float SlideZ = 0.25f;
         // in the air the board comes up under the feet (m); flipping, the feet also lift clear of it
         const float OllieTuck = 0.2f, FlipClear = 0.1f;
+        // A no comply's front foot steps off the heel side onto the ground beside the front of the board, turned toward
+        // the nose; upside down in a darkslide the feet stand inboard of the trucks (sticking up), nearly straight across.
+        static readonly Vector3 NoComplyFoot = new Vector3(-0.25f, 0f, 0.13f);
+        const float NoComplyYaw = -62f, DarkFootZ = 0.085f;
         // the ball and heel of the foot, ahead of and behind the ankle (× BodyDims.Foot), and half the sole's width
         const float BallX = 0.14f, HeelX = -0.06f, SoleHalf = 0.045f;
 
@@ -169,6 +175,14 @@ namespace FlickCity
         // the ollie's tail snap, pivoting on the back (or front) wheels
         Quaternion popQ = Quaternion.identity;
         Vector3 popPivot;
+        // The board turned about its long axis on its own, the feet staying level: upside down for a darkslide (darkRoll,
+        // degrees), up on its edge for a primo (primoW 0..1, onto the rider-space side primoSide). flipRollNow: how far a
+        // flip has rolled the board right now (a flip caught half way onto a rail goes on into a darkslide from there).
+        float darkRoll, primoW, primoSide = 1f, flipRollNow;
+        // A no comply: the front foot stepped off onto the ground (footDownW 0..1, set up for it), and the pop off it
+        // (noComply, timed by popTimer; ncDown: how far down the foot already was).
+        float footDownW, ncDown;
+        bool noComply;
 
         public static SkaterRig Build(Transform skater, SkaterLook look)
         {
@@ -214,6 +228,23 @@ namespace FlickCity
         }
 
         public void EndFlip() => flipping = false;
+
+        /// <summary>The flip in progress has the board about upside down (grip toward the ground).</summary>
+        public bool BoardUpsideDown => flipping && Mathf.Abs(Mathf.DeltaAngle(flipRollNow, 180f)) < 90f;
+
+        /// <summary>Caught onto a rail half way through a flip: the board turns on over from where the flip had it.</summary>
+        public void RollFromFlip() => darkRoll = 180f + Mathf.DeltaAngle(180f, flipRollNow);
+
+        /// <summary>
+        /// A no comply's pop (just after StartFlip): the front foot pushes off the ground it stepped onto and comes back
+        /// onto the board as the back foot pops it up.
+        /// </summary>
+        public void StartNoComply()
+        {
+            noComply = true;
+            ncDown = footDownW;
+            footDownW = 0f;
+        }
 
         /// <summary>
         /// The pushing foot (rider space): the rider's own pushing foot in every stance. That's the back foot riding
@@ -288,6 +319,8 @@ namespace FlickCity
         {
             flipping = false;
             grabBlend = 0f;
+            darkRoll = primoW = footDownW = ncDown = flipRollNow = 0f;
+            noComply = false;
             popTimer = pushTimer = wobbleTimer = turnTimer = landTimer = 9f;
             setup = setupNollie = 0f;
             squash = squashVel = tuck = tuckVel = pushW = openArms = 0f;
@@ -674,6 +707,14 @@ namespace FlickCity
             setupNollie = dt <= 0f ? (nollieSet ? 1f : 0f) : Mathf.MoveTowards(setupNollie, nollieSet ? 1f : 0f, dt * (nollieSet ? 6f : 3f));
             if (s.Grab > 0) grab = s.Grab;
             grabBlend = dt <= 0f ? (s.Grab > 0 ? 1f : 0f) : Mathf.MoveTowards(grabBlend, s.Grab > 0 ? 1f : 0f, dt * 7f);
+            // the board rolled over on its own: upside down (a darkslide), up on its edge (a primo); the front foot down
+            // on the ground set for a no comply
+            float darkWant = s.Grind == (int)GrindId.Darkslide ? 180f : 0f;
+            darkRoll = dt <= 0f ? darkWant : Mathf.MoveTowards(darkRoll, darkWant, dt * 800f);
+            if (s.Primo != 0) primoSide = s.Primo * st;
+            primoW = dt <= 0f ? (s.Primo != 0 ? 1f : 0f) : Mathf.MoveTowards(primoW, s.Primo != 0 ? 1f : 0f, dt * 6.5f);
+            footDownW = dt <= 0f ? (s.NoComplySet ? 1f : 0f) : Mathf.MoveTowards(footDownW, s.NoComplySet ? 1f : 0f, dt * 6f);
+            if (noComply && (popTimer > 0.6f || s.Grind >= 0 || s.WallRide)) noComply = false;
 
             popTimer += dt;
             pushTimer += dt;
@@ -682,7 +723,8 @@ namespace FlickCity
             landTimer += dt;
 
             // stopped for a moment, the pushing foot steps off onto the ground
-            bool still = s.Rolling && Mathf.Abs(s.WheelSpeed) < 0.15f && s.Grind < 0 && s.Manual == 0 && s.Showroom != 2;
+            bool still = s.Rolling && Mathf.Abs(s.WheelSpeed) < 0.15f && s.Grind < 0 && s.Manual == 0 && s.Primo == 0 && !s.NoComplySet
+                         && s.Showroom != 2;
             idleTime = still ? idleTime + dt : 0f;
             float idleWant = idleTime > 0.7f ? 1f : 0f;
             idle = dt <= 0f ? idleWant : Mathf.MoveTowards(idle, idleWant, dt * 2.5f);
@@ -692,7 +734,8 @@ namespace FlickCity
             float fidgetSpeed = dt > 0f ? (fidget - fidgetWas) / dt : 0f;
 
             // ----- wheels roll, trucks steer (the board's own frame, physical) -----
-            wheelSpeed = s.Rolling ? s.WheelSpeed : Mathf.MoveTowards(wheelSpeed, 0f, dt * 1.5f);
+            // (up on its edge for a primo, the wheels are off the ground too)
+            wheelSpeed = s.Rolling && s.Primo == 0 ? s.WheelSpeed : Mathf.MoveTowards(wheelSpeed, 0f, dt * 1.5f);
             SpinWheels(dt, lean * st, fidgetSpeed);
 
             // ----- the board's pose: manual, grind or grab tweak -----
@@ -779,6 +822,14 @@ namespace FlickCity
             // ----- board -----
             // the ollie: the back foot snaps the tail down so the nose comes up, then the front foot levels it
             float popPitch = (nollieFlip ? 1f : -1f) * 24f * Smooth(0f, 0.06f, popTimer) * (1f - Smooth(0.11f, 0.28f, popTimer));
+            // a no comply's: with no front foot on it to level it, the board comes up steeper and stays up longer, up
+            // toward the front knee
+            float ncLift = 0f;
+            if (noComply)
+            {
+                popPitch = -38f * Smooth(0f, 0.07f, popTimer) * (1f - Smooth(0.16f, 0.4f, popTimer));
+                ncLift = 0.1f * Bump(popTimer, 0.03f, 0.15f, 0.42f);
+            }
             popQ = Quaternion.Euler(popPitch, 0f, 0f);
             popPivot = new Vector3(0f, 0f, nollieFlip ? AxleZ : -AxleZ);
             float flipP = 0f, flipE = 0f;
@@ -796,7 +847,7 @@ namespace FlickCity
                 }
             }
             float grabLift = grabBlend * 0.42f;
-            float lift = Mathf.Max(tuck, grabLift);
+            float lift = Mathf.Max(tuck, grabLift) + ncLift;
 
             Quaternion leanQ = Quaternion.Euler(0f, 0f, -bodyLean * 9f + swayFast * buzz * 0.6f - pushSide * 3.5f * shoveW);
             Quaternion flipQ = Quaternion.identity;
@@ -810,22 +861,47 @@ namespace FlickCity
                 var around = new Vector3(0f, GripTop, nollieFlip ? -BackFoot.z : BackFoot.z);
                 wrapShift = around - wrapQ * around;
             }
+            flipRollNow = flipAmount * flipE;
             Quaternion poseQ = poseR * popQ;
-            Vector3 boardPos = Posed(new Vector3(0f, PivotY + lift + jitter, fidget)) + poseQ * (leanQ * wrapShift);
-            Quaternion boardRot = poseQ * leanQ * flipQ;
+            // Rolled over on its own (darkslide, primo): about the middle of the deck's thickness, so upside down the grip
+            // lies where the underside was. Up on its edge it stands on that side's wheels, which stick out a little past
+            // the deck, and the edge on top comes under the middle of the feet.
+            float pe = Ease(primoW);
+            float halfW = look != null ? Wardrobe.DeckWidthMetres[look.DeckWidth] * 0.5f : 0.105f;
+            Quaternion boardRollQ = Quaternion.AngleAxis(darkRoll - 90f * primoSide * pe, Vector3.forward);
+            var deckMid = new Vector3(0f, BoardBuilder.DeckBottom + BoardBuilder.DeckThick * 0.5f, 0f);
+            float onEdge = halfW + 0.006f - deckMid.y;   // the board's origin above the ground, up on its edge
+            // rolling over into a darkslide (or back out) it goes over on its edge, not through the rail, and the feet ride
+            // up on the edge on top
+            float darkA = darkRoll * Mathf.Deg2Rad;
+            float darkEdge = halfW * Mathf.Abs(Mathf.Sin(darkA)) + BoardBuilder.DeckThick * 0.5f * (Mathf.Abs(Mathf.Cos(darkA)) - 1f);
+            Vector3 rollShift = deckMid - boardRollQ * deckMid + Vector3.up * ((onEdge - PivotY) * pe + darkEdge);
+            float feetUp = (onEdge + deckMid.y + halfW - PivotY - GripTop) * pe + 2f * darkEdge;   // the feet up on the edge on top
+            Vector3 boardPos = Posed(new Vector3(0f, PivotY + lift + jitter, fidget)) + poseQ * (leanQ * (wrapShift + rollShift));
+            Quaternion boardRot = poseQ * leanQ * flipQ * boardRollQ;
             SetBoard(boardPos, boardRot);
 
             // ----- feet follow the board's pop, tilt and grind angle, not its flips -----
-            Vector3 feetRest = new Vector3(0f, PivotY + lift + jitter, fidget);
+            Vector3 feetRest = new Vector3(0f, PivotY + lift + jitter + feetUp, fidget);
             float su = Ease(setup), sn = Ease(setupNollie);
             Vector3 frontSpot = Vector3.Lerp(Vector3.Lerp(FrontFoot, OllieFront, su), ZMirror(OllieBack), sn);
             Vector3 backSpot = Vector3.Lerp(Vector3.Lerp(BackFoot, OllieBack, su), ZMirror(OllieFront), sn);
             float frontYaw = Mathf.Lerp(Mathf.Lerp(FrontYaw, OllieFrontYaw, su), -OllieBackYaw, sn);
             float backYaw = Mathf.Lerp(Mathf.Lerp(BackYaw, OllieBackYaw, su), -OllieFrontYaw, sn);
             float frontPitch = 0f, backPitch = 0f, frontRoll = 0f, backRoll = 0f;
+            // upside down, the feet stand inboard of the trucks sticking up, nearly straight across
+            float dw = Ease(Mathf.Clamp01(Mathf.Abs(darkRoll) / 180f));
+            if (dw > 0.001f)
+            {
+                frontSpot = Vector3.Lerp(frontSpot, new Vector3(FrontFoot.x, GripTop, DarkFootZ), dw);
+                backSpot = Vector3.Lerp(backSpot, new Vector3(BackFoot.x, GripTop, -DarkFootZ), dw);
+                frontYaw = Mathf.Lerp(frontYaw, -10f, dw);
+                backYaw = Mathf.Lerp(backYaw, 6f, dw);
+            }
             // Popping, the other foot slides up the board on the side of the shoe, turning toward the nose, to level the nose
             // (the tail for a nollie), while the popping foot's ankle snaps the kick down.
-            float slide = Smooth(0.02f, 0.13f, popTimer) * (1f - Smooth(0.24f, 0.5f, popTimer));
+            // (a no comply's front foot is down on the ground: no slide)
+            float slide = noComply ? 0f : Smooth(0.02f, 0.13f, popTimer) * (1f - Smooth(0.24f, 0.5f, popTimer));
             float snap = Bump(popTimer, 0f, 0.03f, 0.12f);
             if (nollieFlip)
             {
@@ -897,6 +973,19 @@ namespace FlickCity
                 }
             }
 
+            // ----- a no comply: the front foot down on the ground beside the board, then back up onto it -----
+            // Set up for it, the front foot steps off the heel side onto the ground. Popped, it pushes off the ground (the
+            // body rising away from it) and comes back up onto the board as the back foot pops it up toward the knee.
+            float ncW = Ease(footDownW);
+            if (noComply)
+                ncW = Mathf.Max(ncW, Mathf.Lerp(ncDown, 1f, Smooth(0f, 0.04f, popTimer)) * (1f - Smooth(0.07f, 0.3f, popTimer)));
+            if (ncW > 0.001f)
+            {
+                // stepping off (and back on), the foot comes up over the board's edge
+                front = Vector3.Lerp(front, NoComplyFoot, ncW) + Vector3.up * (Mathf.Sin(ncW * Mathf.PI) * 0.08f);
+                frontYaw = Mathf.Lerp(frontYaw, NoComplyYaw, ncW);
+            }
+
             // ----- standing still and pushing -----
             // Both are the rider's own pushing foot, whichever way they ride (PushesWithFront). With the foot at the back
             // of the way you're rolling (the back foot rolling forward, the front one fakie) it's an ordinary push from
@@ -905,7 +994,7 @@ namespace FlickCity
             float pushEnd = PushReach + pushContact + PushRecover;
             // the board leaving the ground (or a manual, or a powerslide) cuts a push short: the foot goes straight back
             // on (pushW fades it out)
-            if (pushTimer < pushEnd && !(s.Rolling && s.Grind < 0 && s.Manual == 0 && s.Powerslide == 0f)) pushTimer = 9f;
+            if (pushTimer < pushEnd && !(s.Rolling && s.Grind < 0 && s.Manual == 0 && s.Powerslide == 0f && s.Primo == 0)) pushTimer = 9f;
             bool pushing = pushTimer < pushEnd;
             pushW = pushing ? 1f : dt <= 0f ? 0f : Mathf.MoveTowards(pushW, 0f, dt * 9f);
             bool pf = pushing || pushW > 0f ? pushFront : PushesWithFront;
@@ -1020,6 +1109,7 @@ namespace FlickCity
                 back = pFoot; backYaw = pYaw; backGround = pGround; backPitch += pPitch;
                 front = stFoot; frontYaw = stYawNow;
             }
+            frontGround = Mathf.Max(frontGround, ncW);
 
             // carving: heel-side the rider sits back into it, toe-side the knees drive forward
             float carveCrouch = Mathf.Max(0f, -bodyLean) * 0.16f + Mathf.Max(0f, bodyLean) * 0.08f;
@@ -1029,7 +1119,7 @@ namespace FlickCity
             // ----- body: the hips ride over wherever the board has been posed -----
             Vector3 boardShift = Posed(feetRest) - feetRest;
             float noseUp = (poseR * Vector3.forward).y;   // + when the nose is up (manual, 5-0 ...)
-            float hipY = Mathf.Lerp(hipStand, hipCrouch, c) + Mathf.Max(grabLift * 0.25f, tuck * 0.15f) + boardShift.y * 0.8f
+            float hipY = Mathf.Lerp(hipStand, hipCrouch, c) + Mathf.Max(grabLift * 0.25f, tuck * 0.15f) + boardShift.y * 0.8f + feetUp
                          + breath * (0.002f + idle * 0.003f) + jitter * 0.35f;
             // Weight a touch over the back foot, more so set up for an ollie (over the front one for a nollie); with a
             // foot off the board, over the one that's on it.
@@ -1065,6 +1155,19 @@ namespace FlickCity
                     tiltAxis = Vector3.Cross(Vector3.up, toGround.normalized);   // + tips the ground side down
                     hipTilt = 5f * q;
                 }
+            }
+            // Set for a no comply, the weight goes over toward the foot on the ground, the hips down until that leg can
+            // reach it.
+            float fdw = Ease(footDownW);
+            if (fdw > 0.001f)
+            {
+                Vector3 weight = Vector3.Lerp(back, front, 0.5f);
+                hipX = Mathf.Lerp(hipX, weight.x, fdw * 0.6f);
+                hipZ = Mathf.Lerp(hipZ, weight.z, fdw * 0.5f);
+                float flat = Mathf.Max(0f, new Vector2(front.x - hipX, front.z - hipZ).magnitude - dims.HipHalf * 0.7f);
+                float reach = dims.LegLength * 0.97f;
+                float lowY = front.y + dims.Ankle + Mathf.Sqrt(Mathf.Max(reach * reach - flat * flat, 0.01f)) + dims.HipsUp;
+                hipY = Mathf.Lerp(hipY, Mathf.Min(hipY, lowY), fdw);
             }
             hipZ += inertia;
             hips.localPosition = new Vector3(hipX, hipY, hipZ);

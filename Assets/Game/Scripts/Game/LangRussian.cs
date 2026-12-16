@@ -924,6 +924,20 @@ namespace FlickCity
             "SPACE PLAY · ← → A FRAME · ↑ ↓ SPEED · I / O START / END · C CAMERA · H HIDE · ESC BACK", "ПРОБЕЛ ИГРАТЬ · ← → КАДР · ↑ ↓ СКОРОСТЬ · I / O НАЧАЛО / КОНЕЦ · C КАМЕРА · H СКРЫТЬ · ESC НАЗАД",
             "<b>REPLAY</b>: watch the last 30 seconds again from any camera, slow it down, and save a clip as a video.", "<b>ПОВТОР</b>: посмотри последние 30 секунд ещё раз с любой камеры, замедли их и сохрани клип как видео.",
             "In the menu: build your own spot anywhere on the map from ramps, rails, ledges and stairs, then tap SKATE to ride it. Each map keeps its own park.", "В меню: построй свой спот где угодно на карте из рамп, рейлов, леджей и лестниц, потом нажми КАТАТЬСЯ и катайся. У каждой карты свой парк.",
+            // 0.35: no comply, darkslide, primo
+            "Hold it halfway left / right on the ground = <b>Primo</b>: the board tips up onto that edge and slides.", "Держи наполовину влево / вправо на земле = <b>Primo</b>: доска встаёт на это ребро и скользит.",
+            "S + Space = no comply · , / . = primo", "S + пробел = no comply · , / . = primo",
+            "Brake while you hold it back, then up: <b>No Comply</b> (the front foot steps off)", "Тормози, держа стик назад, потом вверх: <b>No Comply</b> (передняя нога сходит на землю)",
+            "Boardslide, then push toward the rail again: <b>Darkslide</b> (the board upside down). Or come onto it sideways half way through a kickflip or heelflip.", "Boardslide, потом снова толкни к рейлу: <b>Darkslide</b> (доска вверх ногами). Или заезжай на него боком посреди kickflip или heelflip.",
+            "<b>Primo</b>: tap an edge, then hold it: the board tips up onto that edge and slides.", "<b>Primo</b>: коснись края, потом держи: доска встаёт на это ребро и скользит.",
+            "Brake with your thumb on the tail, then straight up: <b>No Comply</b> (the front foot steps off)", "Тормози с пальцем на хвосте, потом прямо вверх: <b>No Comply</b> (передняя нога сходит на землю)",
+            "Boardslide, then press the middle again: <b>Darkslide</b> (the board upside down). Or come onto it sideways half way through a kickflip or heelflip.", "Boardslide, потом снова нажми середину: <b>Darkslide</b> (доска вверх ногами). Или заезжай на него боком посреди kickflip или heelflip.",
+            "Brake (left thumb down) while you hold it back, then up", "Тормози (левый палец вниз), держа стик назад, потом вверх",
+            "Brake (left side down) with your thumb on the tail, then straight up", "Тормози (левая сторона вниз) с пальцем на хвосте, потом прямо вверх",
+            "Boardslide, let go, then push toward the rail again", "Boardslide, отпусти, потом снова толкни к рейлу",
+            "Boardslide, then press the middle again", "Boardslide, потом снова нажми середину",
+            "On the ground, hold halfway left or right", "На земле держи наполовину влево или вправо",
+            "Tap an edge, then hold it", "Коснись края, потом держи",
         };
     }
 }

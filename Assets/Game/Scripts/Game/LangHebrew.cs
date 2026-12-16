@@ -905,6 +905,20 @@ namespace FlickCity
             "SPACE PLAY · ← → A FRAME · ↑ ↓ SPEED · I / O START / END · C CAMERA · H HIDE · ESC BACK", "רווח ניגון · ← → פריים · ↑ ↓ מהירות · I / O התחלה / סוף · C מצלמה · H הסתרה · ESC חזרה",
             "<b>REPLAY</b>: watch the last 30 seconds again from any camera, slow it down, and save a clip as a video.", "<b>שידור חוזר</b>: לצפות שוב ב־30 השניות האחרונות מכל מצלמה, להאט אותן ולשמור קליפ כסרטון.",
             "In the menu: build your own spot anywhere on the map from ramps, rails, ledges and stairs, then tap SKATE to ride it. Each map keeps its own park.", "בתפריט: לבנות ספוט משלך בכל מקום במפה מרמפות, ריילים, לדג'ים ומדרגות, ואז להקיש על לגלוש ולגלוש בו. לכל מפה יש פארק משלה.",
+            // 0.35: no comply, darkslide, primo
+            "Hold it halfway left / right on the ground = <b>Primo</b>: the board tips up onto that edge and slides.", "להחזיק חצי שמאלה / ימינה על הקרקע = <b>Primo</b>: הקרש עולה על הקצה הזה ומחליק.",
+            "S + Space = no comply · , / . = primo", "S + רווח = no comply · , / . = primo",
+            "Brake while you hold it back, then up: <b>No Comply</b> (the front foot steps off)", "בלימה בזמן שמחזיקים אחורה, ואז למעלה: <b>No Comply</b> (הרגל הקדמית יורדת לקרקע)",
+            "Boardslide, then push toward the rail again: <b>Darkslide</b> (the board upside down). Or come onto it sideways half way through a kickflip or heelflip.", "Boardslide, ואז שוב לדחוף לכיוון הריל: <b>Darkslide</b> (הקרש הפוך). או לעלות עליו לרוחב באמצע kickflip או heelflip.",
+            "<b>Primo</b>: tap an edge, then hold it: the board tips up onto that edge and slides.", "<b>Primo</b>: הקשה על קצה, ואז להחזיק: הקרש עולה על הקצה הזה ומחליק.",
+            "Brake with your thumb on the tail, then straight up: <b>No Comply</b> (the front foot steps off)", "בלימה עם האגודל על הזנב, ואז ישר למעלה: <b>No Comply</b> (הרגל הקדמית יורדת לקרקע)",
+            "Boardslide, then press the middle again: <b>Darkslide</b> (the board upside down). Or come onto it sideways half way through a kickflip or heelflip.", "Boardslide, ואז שוב ללחוץ על האמצע: <b>Darkslide</b> (הקרש הפוך). או לעלות עליו לרוחב באמצע kickflip או heelflip.",
+            "Brake (left thumb down) while you hold it back, then up", "בלימה (אגודל שמאל למטה) בזמן שמחזיקים אחורה, ואז למעלה",
+            "Brake (left side down) with your thumb on the tail, then straight up", "בלימה (צד שמאל למטה) עם האגודל על הזנב, ואז ישר למעלה",
+            "Boardslide, let go, then push toward the rail again", "Boardslide, לעזוב, ואז שוב לדחוף לכיוון הריל",
+            "Boardslide, then press the middle again", "Boardslide, ואז שוב ללחוץ על האמצע",
+            "On the ground, hold halfway left or right", "על הקרקע, להחזיק חצי שמאלה או ימינה",
+            "Tap an edge, then hold it", "הקשה על קצה, ואז להחזיק",
         };
     }
 }

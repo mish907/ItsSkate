@@ -11,6 +11,7 @@ namespace FlickCity
         // (added later, so they go on the end: the numbers above stay the same)
         QuadKickflip, QuadHeelflip,
         BackfootKickflip, BackfootHeelflip,   // late flips flicked off the tail by the back foot
+        NoComply,   // an ollie with the front foot stepped off onto the ground: the back foot pops the board up to it
     }
 
     public struct TrickDef
@@ -58,6 +59,8 @@ namespace FlickCity
             new TrickDef("Quad Heelflip", 1500, -1440f, 0f, 0f, 0.62f, 1.10f),
             new TrickDef("Backfoot Kickflip", 400, 360f, 0f, 0f, 0.34f, 1.03f),
             new TrickDef("Backfoot Heelflip", 400, -360f, 0f, 0f, 0.34f, 1.03f),
+            // the rider jumps off the foot on the ground, not off the board: a little lower than an ollie
+            new TrickDef("No Comply", 200, 0f, 0f, 0f, 0f, 0.88f),
         };
 
         public static TrickDef Get(TrickId id) => defs[(int)id];
@@ -104,6 +107,7 @@ namespace FlickCity
         FiftyFifty, FiveO, Nosegrind, Smith, Feeble, Crooked, Overcrook, Willy, Suski,
         Boardslide, Lipslide, Noseslide, Tailslide, Bluntslide, Nosebluntslide,
         Salad, Overwilly,
+        Darkslide,   // a slide with the board upside down, grip on the rail and the feet on its underside
     }
 
     public struct GrindDef
@@ -149,14 +153,17 @@ namespace FlickCity
             new GrindDef("Nosebluntslide", 240, 300f, 2.3f, true),
             new GrindDef("Salad Grind", 190, 250f, 1.4f, false),
             new GrindDef("Overwilly", 210, 270f, 1.4f, false),
+            // grip tape on the rail drags harder than wood
+            new GrindDef("Darkslide", 320, 340f, 2.6f, true),
         };
 
         public static GrindDef Get(GrindId id) => defs[(int)id];
 
         /// <summary>
         /// Pushing the same way again in the middle of a grind turns it into its other version: a smith with the nose
-        /// lifted is a salad grind, a willy over the far side an overwilly, a feeble with the nose up a suski (and back).
-        /// Returns the grind itself when it has no other version.
+        /// lifted is a salad grind, a willy over the far side an overwilly, a feeble with the nose up a suski, a
+        /// boardslide (or lipslide) flipped over onto its grip a darkslide (and back). Returns the grind itself when it
+        /// has no other version.
         /// </summary>
         public static GrindId Variant(GrindId g)
         {
@@ -168,6 +175,8 @@ namespace FlickCity
                 case GrindId.Overwilly: return GrindId.Willy;
                 case GrindId.Feeble: return GrindId.Suski;
                 case GrindId.Suski: return GrindId.Feeble;
+                case GrindId.Boardslide: case GrindId.Lipslide: return GrindId.Darkslide;
+                case GrindId.Darkslide: return GrindId.Boardslide;
                 default: return g;
             }
         }

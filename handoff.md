@@ -41,7 +41,11 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.34 is built**: `Builds/Skate v0.34.apk` (85.4 MB, built 2026-12-16 in 4.5 minutes; the
+- **The APK of version 0.35 is built**: `Builds/Skate v0.35.apk` (85.4 MB, built 2026-12-16 in 5.3 minutes; the
+  no comply, the darkslide and the primo, and the trick board drawn darker; tag `v0.35`, and on the GitHub release
+  v0.35. Unity's batch build ended with exit code 21, a d3d12 "device removed" crash in the performance-testing
+  package's post-build refresh, after Gradle had finished and the APK was copied out; the APK verifies with
+  apksigner, same debug certificate as 0.34). `Builds/Skate v0.34.apk` (85.4 MB, built 2026-12-16 in 4.5 minutes; the
   park editor in the help, the challenge clock on real time, Shanghai's tower only in Shanghai, 360s off flat ground
   with a charged pop; tag `v0.34`, and on the GitHub release v0.34). `Builds/Skate v0.33.apk` (85.4 MB, built 2026-12-15 in 5.0 minutes; motion
   capture for grinds and manuals, upright jumps, the feet in ollies and pushing; tag `v0.33`, and on the GitHub
@@ -117,6 +121,73 @@ after 0.8, at the user's request.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
+
+## Version 0.35: no comply, darkslide, primo, the trick board (2026-12-16)
+
+Version raised to 0.35 (`ProjectSetup.cs`, version code 35). Three new moves, asked for by the user. The controls are our own
+design, kept close to what the game already does.
+
+- **No comply** (`TrickId.NoComply`, 200 points, a slightly lower pop). Brake while the tail is held (stick pulled
+  back, or the thumb on the tail of the trick board): the front foot steps off onto the ground on the heel side
+  (`Skater.footDown`, `RigState.NoComplySet`). The rider doesn't powerslide, and it brakes at half the usual rate. An
+  ollie from there, or within 0.25 s of the foot coming up (`sinceFootDown`), or an ollie while braking slowly enough
+  not to powerslide (`S` + `Space`), becomes a no comply in `TryTrick`. Once powersliding, it stays an ollie. It can't
+  be upgraded into a flip (`UpgradeTrick`). The thumb coming up from the tail passes halfway back, which starts a
+  manual for one frame; with the foot down a moment earlier that doesn't block it. The rig (`StartNoComply`,
+  `NoComplyFoot`/`NoComplyYaw`): the front foot goes to the ground beside the board and the hips shift over the
+  feet. At the pop the board pitches up against the front leg (a smaller pop pitch plus a lift bump), and the foot
+  steps back on after about 0.3 s.
+- **Darkslide** (`GrindId.Darkslide`, a slide). From a boardslide or lipslide, push the stick the same way again
+  (after letting it come back), or press the board's middle again (`pressRearmed`). It becomes a darkslide; again
+  turns it back (`GrindBook.Variant`, `Skater.VariantOf`, `SwitchGrind`). Coming onto a rail sideways while a pure
+  kickflip or heelflip has the board about upside down (`SkaterRig.BoardUpsideDown`, `SidewaysOn`) lands straight
+  in a darkslide instead of the "Landed on it mid-flip" bail. Shove-its and flips coming on straight still bail.
+  The rig rolls the board 180° about the middle of the deck (`darkRoll`, `RollFromFlip` carries on from the flip's
+  roll). It rolls over on its edge, raised by the half-width it stands up through, so it doesn't go through the
+  rail, and the feet ride up with it. Upside down, the feet stand inboard of the trucks (`DarkFootZ`). The body
+  plays the boardslide clip (`HoldClip`'s default).
+- **Primo**. On the ground, hold the stick halfway left or right (magnitude under 0.78, 0.3 s), or tap then hold an
+  edge of the trick board, or press `,` / `.` (`ControlFrame.PrimoKey`). The board tips onto that edge, as seen on
+  the screen: fakie flips it (`RigState.Primo`). It's a scored hold, "Primo" (80 + 190/s; under 0.35 s it's dropped).
+  It slows at `primoDecel` 2.6 m/s² with little steering and no pushing. It ends on letting go, under
+  `primoKeepSpeed`, or on a pop, and the stick is reset so going on to an ollie isn't read as a 360 shove-it. The rig
+  rolls the board 90° onto the edge with its wheels' outer face on the ground (`onEdge`), lifts the feet and hips
+  onto the edge on top (`feetUp`), and spins the wheels down. The arms are the rig's own (`ArmsOut` 0.7).
+- Help (`Hud.cs`, both layouts), the Trick list (`TrickList.cs`), README, PLAYTEST section 25, and 13 new texts at
+  the end of `LangHebrew` and `LangRussian`. The rival doesn't do the new moves.
+- **The trick board is drawn darker** (`SkateControls.BoardTexture`, `DrawBoard`). The user saw only its outline on a
+  light street: the grip was a see-through dark fill (0.55 × 0.55 on screen), and the UI blends in linear colour, which
+  washes a see-through dark layer out to almost nothing over bright ground (about 15% darker than the ground in their
+  screenshot). The grip is now 0.9 opaque and the board is drawn at 0.8 (0.95 while touched). Checked in a Windows
+  build with touch mode forced on, at all seven Flick City spots: a dark deck on light concrete, tiles and asphalt.
+
+### Verification that was done (0.35)
+
+- Compiles; `LocTests` passes (861 texts); `FlickStickTests` 123/123.
+- Rig frame sequences (an editor harness, since deleted) from the low camera behind, the heel side, the toe side and
+  at board height. The no comply's front foot is on the ground beside the board and steps back on; the primo stands
+  on its edge, mirrored left and right; the boardslide rolls over on its edge into the darkslide, feet on the deck
+  between the trucks. **Note for that kind of harness**: it renders many shots inside one editor frame, and the
+  skinned body was drawn with stale bones until `SkinnedMeshRenderer.forceMatrixRecalculationPerRender` was set:
+  feet seemed to float about 15 cm above the board on a rail.
+- A Windows build driven by a harness (since deleted) on Main Street's flat stretch, with the lessons marked done.
+  It took shots from the game camera.
+  - Primo: the stick held halfway right and left for 2.2 s started a primo after 0.37-0.40 s and banked "Primo". A
+    0.2 s nudge did nothing; the `,` key worked. From a primo, down then up gave "Primo + Ollie", not a shove-it.
+  - No comply: stick back with the brake, then up, gave "No Comply" at 2.6 and 4.9 m/s. `S` + `Space` gave
+    "No Comply". The stick without the brake, and `Space` alone, gave "Ollie". `S` + `Space` already powersliding gave
+    "FS Powerslide + Ollie".
+  - Darkslide (a test rail crossed at 55°): board press gave BS Boardslide → BS Darkslide → BS Boardslide. The stick
+    toward the rail either way gave BS Boardslide → BS Darkslide. Kickflips onto the rail 1.0-1.4 m on, and a
+    heelflip, landed in "BS Darkslide". Popped 1.6 m on, the flip was nearly round and it bailed (it was a darkslide
+    in one of two runs). A pop shove-it bailed.
+
+### Not verified yet (0.35)
+
+- On a phone: the trick board's tap-then-hold on an edge for the primo, and the brake + tail swipe for the no comply.
+- The Trick list's pictures of the three new moves weren't looked at.
+- A darkslide on the real rails and ledges of the maps (the harness used its own rail), and riding fakie or switch
+  into any of the three.
 
 ## Version 0.34: help, challenge clock, Shanghai's tower, 360s (2026-12-16)
 

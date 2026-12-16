@@ -163,6 +163,10 @@ namespace FlickCity
                 G().From(Right).Arc(Right, Left));
             Add(f, "Impossible", Say("Back, up, and straight back down", "Tail, up, and straight back down"),
                 G().From(Down).Line(Up).Then(Up, Down, new Vector2(0.16f, 0f)));
+            // the front foot steps off onto the ground: that's the brake, the left thumb's
+            Add(f, "No Comply", Say("Brake (left thumb down) while you hold it back, then up",
+                    "Brake (left side down) with your thumb on the tail, then straight up"),
+                G().From(Down).Line(Up));
 
             // A shove-it and a flip in one: the shove-it's swing, then the flip's flick (or swing on into it).
             Category v = Cat("SHOVE-IT + FLIP", Say(
@@ -325,10 +329,14 @@ namespace FlickCity
                 board ? Gesture.HoldAt(UpRight) : G().FromCenter().Line(Up, 0.6f).Line(49f, 0.92f));
             Add(s, "Bluntslide", Say("Down", "The tail"), board ? Gesture.HoldAt(Down) : G().FromCenter().Line(Down));
             Add(s, "Nosebluntslide", Say("Up", "The nose"), board ? Gesture.HoldAt(Up) : G().FromCenter().Line(Up));
+            Add(s, "Darkslide", Say("Boardslide, let go, then push toward the rail again", "Boardslide, then press the middle again"),
+                board ? Gesture.TapThenHold(0f, 0f) : G().FromCenter().Line(Right).Twice());
             Add(s, "Manual", Say("Hold halfway back", "Tap the tail, then hold it"),
                 board ? Gesture.TapThenHold(Down) : Gesture.HoldAt(Down, 0.42f));
             Add(s, "Nose Manual", Say("Hold halfway up", "Tap the nose, then hold it"),
                 board ? Gesture.TapThenHold(Up) : Gesture.HoldAt(Up, 0.42f));
+            Add(s, "Primo", Say("On the ground, hold halfway left or right", "Tap an edge, then hold it"),
+                board ? Gesture.TapThenHold(Right) : Gesture.HoldAt(Right, 0.42f));
 
             // Spins and body flips come from steering and the push / brake side, not the trick stick. (Each note is
             // whole, so it's translated whole.)

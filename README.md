@@ -492,9 +492,12 @@ board is narrow.
 | Left edge, round the tail, out past the nose's right corner | 360 flip (all the shove-it + flip moves work the same way as on the stick) |
 | Start on the **nose** instead | Nollie anything |
 | **Tap** the tail, **then hold** it (nose: nose manual) | Manual, or land with your thumb on the tail / nose; swipe from there for a trick out of it |
+| **Tap** an edge, **then hold** it, on the ground | Primo: the board tips up onto that edge and slides |
+| Brake with your thumb on the tail, then swipe straight up | No comply (the front foot steps off onto the ground) |
 | In the air, **hold** part of the board | Grab: right edge indy, left edge melon, tail / nose grabs, the corners mute, method, crail, stalefish |
 | In the air, **tap** the board | Late trick: right edge kickflip, left edge heelflip, a tail corner shove-it, nose impossible |
 | In the air at a rail, **press** the board | Grind: the middle 50-50 (boardslide sideways), the tail's corner on the rail's side 5-0, the nose's corner nosegrind, tail feeble, nose crooked, and so on. Press the edge on a wall's side for a wall ride |
+| Boardsliding, press the middle **again** | Darkslide (the board upside down); again to turn it back |
 | **Switch** button (beside the board's nose) | Ride with the other foot forward |
 
 ### Phone: trick stick
@@ -506,6 +509,8 @@ board is narrow.
 | **Right side of the screen** | Trick stick: put your thumb down, **pull back, then flick**. |
 | Drag down on the steering pad at speed | Powerslide |
 | Hold the stick halfway back / halfway up on the ground | Manual / nose manual (or land with it held back / up); flick from there for a trick |
+| Hold the stick halfway left / right on the ground | Primo: the board tips up onto that edge and slides (let go to drop back down) |
+| Brake while you hold the stick back, then flick up | No comply (the front foot steps off onto the ground) |
 | Push the stick in the air at a rail, ledge or curb | Grind or slide (see below) |
 | Push the stick toward a wall in the air | Wall ride |
 | Hold the stick in the air | Grab (see below) |
@@ -522,13 +527,14 @@ board is narrow.
 |---|---|
 | `W` / right mouse | Push |
 | `A` / `D` | Steer, spin in the air |
-| `S` | Brake (powerslide at speed) |
+| `S` | Brake (powerslide at speed; `S` + `Space` is a no comply) |
 | Hold **left mouse** and move | Trick stick |
 | Arrow keys | Trick stick (down, then up = ollie) |
 | `Space` `J` `L` `K` `I` `U` `O` `N` `M` | Ollie, kickflip, heelflip, BS/FS shove-it, varial kick/heel, 360 flip, laser flip |
 | `G` `V` `B` `Y` `P` | Hardflip, inward heelflip, impossible, double kickflip, 360 shove-it |
 | hold `Ctrl` + trick key | Nollie version |
 | `Z` / `X` | Manual / nose manual |
+| `,` / `.` | Primo onto the left / right edge |
 | `Alt` | Switch stance |
 | `E` `Q` `Shift` `F` | Indy, melon, tail grab, nose grab |
 | `Esc` | Menu (in it: arrows choose, `Enter` selects, left/right change a setting, `Esc` back) |
@@ -594,6 +600,7 @@ flip. You can flick across the middle or keep swinging round the edge into it.
 | Right, round to the bottom, then flick up-right | 360 Hardflip |
 | Right, round to the bottom, then flick up-left | Laser Flip (FS 360 shove-it + heelflip) |
 | Down, up, then straight back down | Impossible |
+| Brake, hold it down, then up | No Comply (the front foot steps off, the tail pops the board up against the front leg) |
 | Any move upside-down (push up first) | Nollie version |
 
 Riding **switch** (the Switch button), the same moves give switch tricks.
@@ -619,6 +626,15 @@ down then right is the tail grind.
 | Down, then away | Smith | Bluntslide |
 | Up, then away | Overcrook | Nosebluntslide |
 | Away | Willy | Boardslide |
+
+Boardsliding (or lipsliding), push toward the rail **again** for a
+**Darkslide**: the board rolls over and slides upside down. Again turns it
+back. Coming onto a rail sideways half way through a kickflip or heelflip,
+with the board upside down, lands you in a darkslide instead of bailing.
+
+**Primo**: on the ground, hold the stick halfway left or right (about a third
+of a second). The board tips up onto that edge and you slide on it, slowing
+down; let go, or slow right down, and it drops back onto its wheels.
 
 Without a push you don't grind: you land on a ledge, and on a rail you hang up
 and fall. Pop off a grind and leave the stick, and you come down beside it.

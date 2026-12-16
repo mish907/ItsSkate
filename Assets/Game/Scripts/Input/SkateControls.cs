@@ -19,6 +19,7 @@ namespace FlickCity
         public bool NollieKey;
         public int GrabKey;            // 0 none, else a GrabBook grab (keys: 1 indy, 2 melon, 3 tail grab, 4 nose grab)
         public int ManualKey;          // 0 none, 1 manual, 2 nose manual
+        public int PrimoKey;           // 0 none, else a primo onto the board's right (+1) or left (-1) edge
         public bool Switch;            // turn round to ride switch (or back)
         public bool Record;            // REC: start or stop recording a video
         public bool Replay;            // REPLAY: watch the last half minute again
@@ -39,7 +40,7 @@ namespace FlickCity
     /// Phone, the board schemes (the default): a skateboard drawn bottom right, seen from above with its nose up
     /// (<see cref="BoardPad"/>). Tricks are drawn on it starting where you'd put a foot: from the tail up the board is an
     /// ollie, off the nose's corner a flip, round an edge a shove-it; start on the nose for a nollie. Tap the tail (nose)
-    /// then hold it for a manual (nose manual). In the air, hold part of it to grab, tap an edge for a late flip, or
+    /// then hold it for a manual (nose manual), an edge for a primo. In the air, hold part of it to grab, tap an edge for a late flip, or
     /// press it as you reach a rail to grind. Steering is by tilting the phone like a wheel, or the left thumb.
     /// Left side of the screen: push (tap, or hold up), brake (hold down); in the thumb schemes it steers too.
     /// Phone, the stick scheme: right side = trick stick (pull back, then flick).
@@ -70,7 +71,7 @@ namespace FlickCity
         readonly BoardPad board = new BoardPad();
         float lastTapAt = -9f;
         int lastTapZone = -9;
-        bool tapHold;   // this touch came straight after a tap on the same end: a manual
+        bool tapHold;   // this touch came straight after a tap on the same end (a manual) or edge (a primo)
 
         // tilt steering, and tilting forward / back
         float tiltSteer, tiltPitch;
@@ -232,7 +233,7 @@ namespace FlickCity
             Crouch = f.Crouch, Flick = f.Flick,
             FlickActive = f.FlickActive, FlickReleased = f.FlickReleased, Board = f.Board, BoardPress = f.BoardPress,
             DirectTrick = f.DirectTrick, NollieKey = f.NollieKey, GrabKey = f.GrabKey, ManualKey = f.ManualKey,
-            Switch = f.Switch, AnyPress = f.AnyPress,
+            PrimoKey = f.PrimoKey, Switch = f.Switch, AnyPress = f.AnyPress,
         };
 
         void Update()
@@ -406,7 +407,7 @@ namespace FlickCity
                 float x = TiltSteering || Mathf.Abs(v.x) < 0.12f ? 0f : v.x;
                 f.Steer = new Vector2(x, v.y);
                 if (v.y > 0.5f) f.PushHeld = true;
-                if (v.y < -0.5f) f.Brake = true;   // fast, that's a powerslide
+                if (v.y < -0.5f) f.Brake = true;   // fast, that's a powerslide (holding the tail, a foot down for a no comply)
             }
             if (rightId >= 0)
             {
@@ -416,8 +417,14 @@ namespace FlickCity
                 {
                     float held = Time.unscaledTime - rightStart;
                     bool still = (rightPos - rightOrigin).magnitude < board.Scale * 0.35f;
-                    // tap, then hold the tail (nose): a manual (nose manual), once it's clearly a hold, until the finger flicks
-                    if (tapHold && still && held > 0.08f) f.ManualKey = board.StartZone == FlickStick.N ? 2 : 1;
+                    // tap, then hold the tail (nose): a manual (nose manual), once it's clearly a hold, until the finger
+                    // flicks; an edge: a primo onto it
+                    if (tapHold && still && held > 0.08f)
+                    {
+                        int z = board.StartZone;
+                        if (z == FlickStick.E || z == FlickStick.W) f.PrimoKey = z == FlickStick.E ? 1 : -1;
+                        else f.ManualKey = z == FlickStick.N ? 2 : 1;
+                    }
                     // held on the middle: pressing the board down (onto a rail, in the air)
                     if (board.StartZone < 0 && f.Flick.magnitude < 0.3f && held > 0.05f) f.BoardPress = true;
                 }
@@ -432,7 +439,8 @@ namespace FlickCity
         {
             board.Begin(p);
             int z = board.StartZone;
-            tapHold = (z == FlickStick.S || z == FlickStick.N) && z == lastTapZone && Time.unscaledTime - lastTapAt < 0.4f;
+            tapHold = (z == FlickStick.S || z == FlickStick.N || z == FlickStick.E || z == FlickStick.W) && z == lastTapZone
+                      && Time.unscaledTime - lastTapAt < 0.4f;
         }
 
         void EndBoard()
@@ -534,6 +542,8 @@ namespace FlickCity
             else if (RawInput.Held(Key2.F)) f.GrabKey = 4;
             if (RawInput.Held(Key2.Z)) f.ManualKey = 1;
             else if (RawInput.Held(Key2.X)) f.ManualKey = 2;
+            if (RawInput.Held(Key2.Comma)) f.PrimoKey = -1;
+            else if (RawInput.Held(Key2.Period)) f.PrimoKey = 1;
             if (RawInput.Pressed(Key2.LeftAlt)) f.Switch = true;
             if (RawInput.Pressed(Key2.Digit1)) f.MarkSet = true;
             if (RawInput.Pressed(Key2.Digit2)) f.MarkGo = true;
@@ -606,7 +616,7 @@ namespace FlickCity
         {
             Rect br = BoardGuiRect;
             bool touching = rightId >= 0;
-            GUI.color = new Color(1f, 1f, 1f, touching ? 0.85f : 0.55f);
+            GUI.color = new Color(1f, 1f, 1f, touching ? 0.95f : 0.8f);
             GUI.DrawTexture(br, boardTex);
             if (touching)
             {
@@ -679,8 +689,10 @@ namespace FlickCity
         }
 
         /// <summary>
-        /// A deck seen from above, nose up: dark see-through grip with a light outline, faint lines where the tail and
-        /// nose kick up, the two trucks' bolts, and a small chevron on the nose so you can tell which end is which.
+        /// A deck seen from above, nose up: dark grip with a light outline, faint lines where the tail and nose kick up,
+        /// the two trucks' bolts, and a small chevron on the nose so you can tell which end is which. The grip is nearly
+        /// solid: the UI blends in linear colour, which makes a see-through dark fill wash out to nothing over bright
+        /// ground (light concrete, sand), leaving only the outline.
         /// </summary>
         static Texture2D BoardTexture(int w, int h)
         {
@@ -709,7 +721,7 @@ namespace FlickCity
                     float tipY = hh * 0.86f, armX = w * 0.16f, armY = h * 0.035f;
                     float chev = Mathf.Clamp01(1.4f - Mathf.Min(SegDist(cx, cy, 0f, tipY, -armX, tipY - armY), SegDist(cx, cy, 0f, tipY, armX, tipY - armY)));
                     float light = Mathf.Max(line, Mathf.Max(kick * 0.45f, Mathf.Max(bolts * 0.7f, chev * 0.8f)));
-                    Color c = Color.Lerp(new Color(0.07f, 0.07f, 0.09f, 0.55f), new Color(0.95f, 0.95f, 0.95f, 1f), light);
+                    Color c = Color.Lerp(new Color(0.06f, 0.06f, 0.07f, 0.9f), new Color(0.95f, 0.95f, 0.95f, 1f), light);
                     c.a *= inside;
                     px[y * w + x] = c;
                 }

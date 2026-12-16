@@ -8,11 +8,11 @@ Phone: ______________________  Android version: ______  Date: __________
 
 ## Before you start
 
-- Install the newest APK, `Builds/Skate v0.34.apk` (85.4 MB, built 2026-12-16; also on GitHub as release v0.34).
+- Install the newest APK, `Builds/Skate v0.35.apk` (85.4 MB, built 2026-12-16; also on GitHub as release v0.35).
   Copy it to the phone and open it, or plug in with USB debugging on:
 
   ```powershell
-  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.34.apk"
+  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.35.apk"
   ```
 
 - Turn on Android's screen recorder (in quick settings) when something looks wrong. A 10-second clip shows more than
@@ -364,6 +364,29 @@ Menu → Learn to skate. Not in 0.18.
       ground (BS and FS), landed clean or a little sketchy
 - [ ] A quick ollie with the turn held is still about a 180, as before, and spins don't feel twitchier
 - [ ] In S.K.A.T.E., set a 360: the computer can copy it (it charges its pop first)
+
+## 25. No comply, darkslide, primo (0.35)
+
+- [ ] **No comply**: rolling slowly, hold the brake (left thumb down) and pull the stick back: the front foot steps
+      off onto the ground beside the board instead of powersliding. Flick up: the tail pops the board up against the
+      front leg, the foot steps back on, and it's called "No Comply"
+- [ ] The same with the trick board: brake with your thumb on the tail, then swipe straight up
+- [ ] An ollie without the brake is still an ollie; braking hard at speed without the stick back still powerslides
+- [ ] **Darkslide**: boardslide a rail (or a lipslide), let the stick go, then push toward the rail again: the board
+      rolls over onto its edge and slides upside down, called "Darkslide". Again turns it back into a boardslide.
+      With the trick board: press the middle again
+- [ ] Come onto a rail sideways half way through a kickflip or heelflip: you land in a darkslide instead of bailing
+      (a shove-it, or a flip coming on straight, still bails)
+- [ ] **Primo**: rolling along, hold the stick halfway left or right (not all the way): after a moment the board tips
+      up onto that edge and slides with a scraping sound, slowing down. Let go and it drops back onto its wheels and
+      scores "Primo". A quick nudge to the side does nothing
+- [ ] With the trick board: tap an edge, then hold it
+- [ ] Out of a primo, pull back and flick up: an ollie, not a 360 shove-it
+- [ ] Riding fakie or switch, the primo tips toward the side you held (as you see it on the screen)
+- [ ] The trick board (bottom right) is a dark board you can see clearly on light ground (Venice, the skatepark), not
+      just an outline
+- [ ] The Trick list (Menu → Trick list) shows No Comply under the flip tricks, and Darkslide and Primo under slides
+      and manuals; the help screen mentions all three, in English, Hebrew and Russian
 
 ## Already known (no need to report)
 
