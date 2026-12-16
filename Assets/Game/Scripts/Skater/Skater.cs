@@ -105,6 +105,19 @@ namespace FlickCity
         public float wallTilt = 70f;         // how far the board leans up onto the wall, degrees from flat
         public float wallKick = 22f;         // meeting it, the rider turns the board this far up it (the speed goes with it)
 
+        // A manual or a grind has to be balanced (the HUD's balance meter). The balance runs -1 .. 1, 0 just right: off
+        // centre it tips further by itself, bumps and wobbles push it about, both a little more each second held, and
+        // the rider leans against them. Reaching an end, it's gone. Tuned so that a second or two holds with no help at
+        // all (about 3.4 s on average for a 50-50, hardly ever under 1.5) and leaning against it keeps one going.
+        [Header("Balance (manuals and grinds)")]
+        public bool balanceOn = true;          // off: they hold as long as they're held (the rival's always do)
+        public float balanceTip = 0.9f;        // how fast it tips further, per unit off centre (1/s²), at the start
+        public float balanceTipGrow = 0.3f;    // ... and this much more for each second held, up to 8
+        public float balanceWobble = 0.6f;     // the bumps and wobbles (smooth noise, 1/s²)
+        public float balanceWobbleGrow = 0.12f;
+        public float balanceLean = 3.2f;       // the rider leaning against it, at full (1/s²)
+        public float balanceDamp = 1.6f;
+
         const int SkaterLayer = 2;   // "Ignore Raycast"
 
         /// <summary>A second skater (the rival or player 2): its bails and falls are its own, not the game's.</summary>
@@ -123,6 +136,13 @@ namespace FlickCity
 
         public bool InManual => manual;
         public bool InPrimo => primo;
+        /// <summary>The balance meter to show: 0 none, 1 a manual (forward / back), 2 a grind (left / right).</summary>
+        public int BalanceKind => !balancing ? 0 : State == SkaterState.Grind ? 2 : 1;
+        /// <summary>-1 .. 1, 0 just right: in a manual + is the weight forward, on a rail + to the right of the way you're going.</summary>
+        public float Balance => balance;
+        /// <summary>In a manual, the end that throws you if it tips that far (-1 back: a manual; +1 forward: a nose manual).
+        /// Tipping the other way only puts the wheels down.</summary>
+        public int BalanceFallSide => noseManual ? 1 : -1;
         /// <summary>How far the body has spun in this air, degrees (signed).</summary>
         public float AirSpin => airSpin;
         public float AirTime => State == SkaterState.Air ? airTime : 0f;
@@ -203,6 +223,12 @@ namespace FlickCity
         bool manual, noseManual;
         bool landedHolding;   // came down with the stick held back or up: straight into a manual, however far it's held
         float manualTime;
+        // the balance in a manual or a grind (see balanceOn): where it is, how fast it's going, how long it's been held,
+        // and how hard this manual or grind is to balance; the wobble eases from one random push to the next
+        float balance, balanceVel, balanceTime, balanceHard = 1f;
+        float wobbleFrom, wobbleTo, wobblePhase;
+        bool balancing;
+        bool manualDropped;   // the manual tipped forward onto all four wheels: not again until the thumb (key) lets go
         bool powersliding;
         float slideDir;
         // a primo: the board rolled onto its edge, the rider standing on the edge on top; side +1 the right, -1 the left
@@ -379,6 +405,7 @@ namespace FlickCity
             speed = lean = spinVel = pushLeft = pushHeldTime = windupHeld = 0f;
             pushClock = 9f;
             manual = grabbing = trickActive = powersliding = landedHolding = primo = footDown = false;
+            balancing = manualDropped = false;
             grabPlain = 0;
             grabZone = -1;
             bodyFlip = 0f;
@@ -424,7 +451,8 @@ namespace FlickCity
                 if (bailTimer <= 0f || (bailTimer < 1.8f && f.AnyPress)) FinishBail();
                 return;
             }
-            if (f.PushPressed) pushQueued = true;
+            // in a manual, up / forward is leaning onto the nose, not a push for later
+            if (f.PushPressed && !manual) pushQueued = true;
             if (f.Switch) ToggleSwitch();
             UpdateRideIntent(f, dt);
             pushHeldTime = f.PushHeld ? pushHeldTime + dt : 0f;
@@ -459,6 +487,8 @@ namespace FlickCity
             if (primo) primoTime += dt;
 
             UpdateHolds(f);
+            UpdateBalance(f, dt);
+            if (State == SkaterState.Bail) return;
             score.Tick(dt, State == SkaterState.Ground && !manual && !powersliding && !primo);
             UpdateRig(f, dt);
             bool wall = State == SkaterState.WallRide;
@@ -663,7 +693,7 @@ namespace FlickCity
             else if (!slide && powersliding) EndPowerslide();
             if (powersliding) speed = Mathf.MoveTowards(speed, 0f, powerslideDecel * dt);
             else if (primo) speed = Mathf.MoveTowards(speed, 0f, primoDecel * dt);
-            else if (f.Brake) speed = Mathf.MoveTowards(speed, 0f, (footDown ? 0.5f : 1f) * brakeDecel * dt);
+            else if (f.Brake && !manual) speed = Mathf.MoveTowards(speed, 0f, (footDown ? 0.5f : 1f) * brakeDecel * dt);   // (in a manual, down is leaning back)
 
             // rolling resistance, air drag and the scrub of carving
             float loss = (rollFriction + drag * speed * speed + Mathf.Abs(lean) * Mathf.Min(sp, 6f) * 0.05f) * dt;
@@ -1455,6 +1485,7 @@ namespace FlickCity
             score.BeginHold(grindName, gd.Points, gd.Rate);
             score.Landed();
             sfx.GrindStart(r.Kind, gd.Slide);
+            BeginBalance(GrindBook.Balance(grind));
         }
 
         // the board coming onto the rail sideways across it (a slide), not along it
@@ -1775,6 +1806,12 @@ namespace FlickCity
                     bool tail = (FlickStick.IsBack(hold) && halfway) || f.ManualKey == 1 || (held && FlickStick.IsBack(now));
                     bool nose = (FlickStick.IsTop(hold) && halfway) || f.ManualKey == 2 || (held && FlickStick.IsTop(now));
                     landedHolding = false;
+                    // a manual that tipped onto all four wheels doesn't start again while the thumb (key) still holds it
+                    if (manualDropped)
+                    {
+                        if (tail || nose) tail = nose = false;
+                        else manualDropped = false;
+                    }
                     if ((tail || nose) && !powersliding && Mathf.Abs(speed) > 0.8f && groundNormal.y > 0.85f)
                     {
                         bool isNose = nose && !tail;
@@ -1785,8 +1822,13 @@ namespace FlickCity
                             score.BeginHold(name, 50f, rate);
                             manualTime = 0f;
                             manualStart = body.position;
+                            BeginBalance(isNose ? 1.15f : 1f);
                         }
-                        else if (isNose != noseManual) score.RenameHold(name, rate);
+                        else if (isNose != noseManual)
+                        {
+                            score.RenameHold(name, rate);
+                            balanceHard = isNose ? 1.15f : 1f;
+                        }
                         manual = true;
                         noseManual = isNose;
                     }
@@ -1886,6 +1928,7 @@ namespace FlickCity
             if (score.HoldSeconds > 0.4f) score.BeginHold(grindName, gd.Points * 0.5f, gd.Rate);
             else score.RenameHold(grindName, gd.Rate);
             sfx.GrindStart(rail.Kind, gd.Slide);
+            balanceHard = GrindBook.Balance(g);   // the balance carries on where it was
         }
 
         // the grind's other version, on this rail (a darkslide turned back over is a lipslide if the tail went over)
@@ -1935,6 +1978,71 @@ namespace FlickCity
             {
                 score.EndHold();
                 ManualEnded?.Invoke(manualTime, manualStart, body.position);
+            }
+        }
+
+        // ------------------------------------------------------------------ balance
+
+        // A manual or a grind starts balanced, near enough: a little off, a little on its way.
+        void BeginBalance(float hard)
+        {
+            balancing = balanceOn;   // (off for the rival and the coach)
+            balanceHard = hard;
+            balanceTime = 0f;
+            wobbleFrom = UnityEngine.Random.Range(-1f, 1f);
+            wobbleTo = UnityEngine.Random.Range(-1f, 1f);
+            wobblePhase = 0f;
+            balance = UnityEngine.Random.Range(-0.1f, 0.1f);
+            balanceVel = UnityEngine.Random.Range(-0.12f, 0.12f);
+        }
+
+        // The balance moves on (see balanceOn), the rider leaning against it with the steering: left / right on a rail
+        // (the left thumb, tilting the phone, A / D), forward / back in a manual (the left thumb up / down, tilting the
+        // phone forward / back, W / S). At an end it's gone: off the rail to that side; in a manual, over the back
+        // (a nose manual: the front) is a fall, the other way just puts all four wheels down.
+        void UpdateBalance(ControlFrame f, float dt)
+        {
+            if (State != SkaterState.Ground) manualDropped = false;
+            if (!balancing) return;
+            bool grind = State == SkaterState.Grind;
+            if (!grind && !(manual && State == SkaterState.Ground))
+            {
+                balancing = false;
+                return;
+            }
+            balanceTime += dt;
+            float lean = grind ? f.Steer.x : Mathf.Clamp(f.Steer.y + f.Pitch, -1f, 1f);
+            float held = Mathf.Min(balanceTime, 8f);
+            // a new random push (as likely either way) every 1.25 s, eased into from the last
+            wobblePhase += dt * 0.8f;
+            while (wobblePhase >= 1f)
+            {
+                wobblePhase -= 1f;
+                wobbleFrom = wobbleTo;
+                wobbleTo = UnityEngine.Random.Range(-1f, 1f);
+            }
+            float wobble = Mathf.Lerp(wobbleFrom, wobbleTo, Mathf.SmoothStep(0f, 1f, wobblePhase));
+            balanceVel += (balanceHard * ((balanceTip + balanceTipGrow * held) * balance + (balanceWobble + balanceWobbleGrow * held) * wobble)
+                           + balanceLean * Mathf.Clamp(lean, -1f, 1f) - balanceDamp * balanceVel) * dt;
+            balance += balanceVel * dt;
+            if (Mathf.Abs(balance) < 1f) return;
+
+            int side = balance > 0f ? 1 : -1;
+            balance = side;
+            balancing = false;
+            if (grind)
+            {
+                // off the rail to that side
+                Vector3 along = new Vector3(railDir.x, 0f, railDir.z);
+                Vector3 right = along.sqrMagnitude > 0.01f ? Vector3.Cross(Vector3.up, along.normalized) : transform.right;
+                body.linearVelocity = railDir * grindSpeed + right * (side * 1.6f) + Vector3.up * 0.4f;
+                Bail(Loc.T("Lost your balance on the rail"));
+            }
+            else if (side == BalanceFallSide) Bail(Loc.T(noseManual ? "Went over the nose" : "Went over the back"));
+            else
+            {
+                manualDropped = true;
+                EndManual();
             }
         }
 

@@ -190,6 +190,7 @@ namespace FlickCity.EditorTools
             SkateControls c = Controls(s);
             c.External = true;
             c.Current = SkateControls.Idle;
+            s.balanceOn = false;   // nobody's leaning: the rides test the physics, not the balance
             ground.Clear();
             if (r.Grind)
             {

@@ -41,7 +41,10 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.36 is built**: `Builds/Skate v0.36.apk` (85.4 MB, built 2026-12-16 in 17.4 minutes, longer
+- **The APK of version 0.37 is built**: `Builds/Skate v0.37.apk` (85.4 MB, built 2026-12-16 in 5.1 minutes with
+  `-nographics`, no GPU crash; the balance meter; same debug key; its IL2CPP metadata has BalanceMeter and no test
+  harness). Tag `v0.37`, and on the GitHub release v0.37.
+  **The APK of version 0.36**: `Builds/Skate v0.36.apk` (85.4 MB, built 2026-12-16 in 17.4 minutes, longer
   than usual because the project had been switched to Windows for screenshots and back; the menu by categories, the
   career, the extra pieces at the spots; signed with the same debug key). Another session was writing a balance meter
   in the same folder during the build; the APK's IL2CPP metadata has none of it (no BalanceMeter, no balanceOn). Tag
@@ -132,6 +135,48 @@ after 0.8, at the user's request.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
+
+## Version 0.37: the balance meter (2026-12-16)
+
+Version raised to 0.37 (`ProjectSetup.cs`, version code 37). Asked for by the user ("Balance meter", from the ideas list). Manuals and grinds now have
+to be balanced; a little level by the rider shows it. Built in parallel with the 0.36 session in the same folder, which
+committed and released 0.36 without these changes.
+
+### How it works
+
+| What | Where | How |
+|---|---|---|
+| The balance | `Skater.UpdateBalance`, `BeginBalance` | `balance` runs -1 .. 1, 0 just right; `balanceVel` its speed. Each frame it tips further by itself (`balanceTip` 0.9 + `balanceTipGrow` 0.3 a second held, up to 8 s, times how far off it is), a smooth random wobble pushes it (`balanceWobble` 0.6 + `balanceWobbleGrow` 0.12; a new push as likely either way every 1.25 s, eased into: not Perlin noise, whose mean isn't quite 0), the rider's lean pushes it (`balanceLean` 3.2 at full), and `balanceDamp` 1.6 slows it. Both the tip and the wobble are scaled by `balanceHard`. It starts a little off (±0.1, ±0.12/s) |
+| The lean | same | On a rail: `Steer.x` (the left thumb, tilting the phone, A/D, the pad's left stick). In a manual: `Steer.y + Pitch` (the left thumb up / down, tilting the phone forward / back with tilt-pitch on, W/S, the pad's left stick, now read from 0.15 instead of 0.5). In a manual the brake doesn't slow you and up doesn't queue a push (they're leaning) |
+| How hard | `GrindBook.Balance` (`TrickBook.cs`) | 1 a 50-50 or boardslide, 1.1 lipslide / 5-0, 1.2 nosegrind / noseslide / tailslide, 1.3 willy / suski / smith / feeble / crooked, 1.4 overcrook / overwilly / salad, 1.5 the bluntslides and the darkslide. A manual 1, a nose manual 1.15. Switching grind keeps the balance where it is |
+| Losing it | `UpdateBalance` | On a rail: off that side, a bail "Lost your balance on the rail" (pushed 1.6 m/s sideways). In a manual: over the back (a nose manual: the front) is a bail, "Went over the back" / "Went over the nose"; the other way just ends the manual (scored as usual) and `manualDropped` stops the still-held thumb or key starting it again until it lets go |
+| Who balances | `balanceOn` | Off for the S.K.A.T.E. computer rival (`Challenges.MakeSecond`), the Learn-to-skate coach, and the bowl / quarter-air physics tests. On for a friend playing player 2 on the same phone (they're `Npc` too, so it isn't keyed on that) |
+| The meter | `Game/BalanceMeter.cs`, called from `Hud.OnGUI` | A spirit level: a dark vial, red ends, two marks round the middle and a bubble that goes white, gold, red as it nears an end. On a rail it lies across 2.05 m up (above the head); in a manual it stands up beside the body, its fall end red and its wheels-down end pale. Placed by projecting the rider into `Camera.main`, kept on the screen; it holds and fades for 0.45 s when the balance ends |
+| Help | `Hud.BalanceHelp` (both phone layouts), a PC line, 5 new texts in `LangHebrew` / `LangRussian` | |
+
+Tuned with a simulation first (a hands-off 50-50 lasts about 3.4 s on average and almost never under 1.5 s; a player
+leaning a fifth of a second late keeps an easy one going indefinitely, a bluntslide about 10 s).
+
+### Verification that was done (0.37)
+
+- A Windows build (built with `-nographics`) driven by a temporary harness on Main Street's flat stretch, lessons off:
+  - Hands off, 12 manuals lasted 2.7-5.9 s (6 went over the back, 6 put the wheels down); 4 nose manuals 2.0-5.4 s;
+    8 grinds on a 40 m test rail 2.1-4.7 s, falling off both sides.
+  - Leaning against it 0.2 s late: manuals held the whole 12 s (at most 0.38 off), grinds the whole rail (9.5 s, at
+    most 0.40 off).
+  - Leaning forward hard: the wheels came down after 0.86 s, no bail; still holding the manual key it didn't start
+    again; let go and held again, it did. Back hard: "Went over the back".
+  - The brake held in a manual: 5.72 -> 5.55 m/s in 0.6 s (rolling only; braking would be about 1.8 m/s less).
+  - Screenshots: the level across above the head on a rail, upright beside the rider in a manual, its bottom end red.
+- LocTests: all passed (884 texts). FlickStickTests: 123 pass.
+
+### Not verified yet (0.37)
+
+- On a phone: how it feels with the left thumb and with tilting, and whether it's too easy or too hard (PLAYTEST
+  section 26). The numbers are the `balance*` fields on `Skater`.
+- The bowl ride and quarter-air tests weren't rerun (their only change is the balance turned off).
+- The spot goals with long grinds or manuals (10 m) with the balance on; the Learn-to-skate manual (2 s) and grind
+  lessons for a real player.
 
 ## Version 0.36: the menu by categories, more to skate at the spots, the career (2026-12-16)
 

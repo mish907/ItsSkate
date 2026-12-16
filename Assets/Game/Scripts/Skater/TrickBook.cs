@@ -160,6 +160,24 @@ namespace FlickCity
         public static GrindDef Get(GrindId id) => defs[(int)id];
 
         /// <summary>
+        /// How hard it is to stay balanced on (Skater's balance meter): 1 for a 50-50 or a boardslide, more for a grind on
+        /// one truck or hanging off the rail, most for the bluntslides and the darkslide. It scales how fast the balance
+        /// wobbles and tips.
+        /// </summary>
+        public static float Balance(GrindId g)
+        {
+            switch (g)
+            {
+                case GrindId.FiftyFifty: case GrindId.Boardslide: return 1f;
+                case GrindId.Lipslide: case GrindId.FiveO: return 1.1f;
+                case GrindId.Nosegrind: case GrindId.Noseslide: case GrindId.Tailslide: return 1.2f;
+                case GrindId.Willy: case GrindId.Suski: case GrindId.Smith: case GrindId.Feeble: case GrindId.Crooked: return 1.3f;
+                case GrindId.Overcrook: case GrindId.Overwilly: case GrindId.Salad: return 1.4f;
+                default: return 1.5f;   // the bluntslides, the darkslide
+            }
+        }
+
+        /// <summary>
         /// Pushing the same way again in the middle of a grind turns it into its other version: a smith with the nose
         /// lifted is a salad grind, a willy over the far side an overwilly, a feeble with the nose up a suski, a
         /// boardslide (or lipslide) flipped over onto its grip a darkslide (and back). Returns the grind itself when it

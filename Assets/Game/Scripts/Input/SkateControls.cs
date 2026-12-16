@@ -564,8 +564,9 @@ namespace FlickCity
             RawInput.PadState p = RawInput.Pad();
             if (!p.Present) return;
             if (Mathf.Abs(p.Left.x) > 0.15f) f.Steer.x = p.Left.x;
-            // forward / back on the left stick (in the air: frontflips and backflips)
-            if (Mathf.Abs(p.Left.y) > 0.5f && Mathf.Abs(f.Steer.y) < 0.01f) f.Steer.y = p.Left.y;
+            // forward / back on the left stick (in the air: frontflips and backflips; in a manual, leaning to balance it,
+            // so it's read from a small push)
+            if (Mathf.Abs(p.Left.y) > 0.15f && Mathf.Abs(f.Steer.y) < 0.01f) f.Steer.y = p.Left.y;
             if (p.Push) { f.PushHeld = true; f.Steer.y = 1f; }
             if (p.Brake || p.Left.y < -0.7f) f.Brake = true;
             if (!f.FlickActive && !f.FlickReleased)

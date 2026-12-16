@@ -502,6 +502,7 @@ board is narrow.
 | Left edge, round the tail, out past the nose's right corner | 360 flip (all the shove-it + flip moves work the same way as on the stick) |
 | Start on the **nose** instead | Nollie anything |
 | **Tap** the tail, **then hold** it (nose: nose manual) | Manual, or land with your thumb on the tail / nose; swipe from there for a trick out of it |
+| In a manual, left thumb **up / down** (or tilt the phone forward / back); on a rail, **steer** | Balance: keep the bubble in the middle of the level beside you (see below) |
 | **Tap** an edge, **then hold** it, on the ground | Primo: the board tips up onto that edge and slides |
 | Brake with your thumb on the tail, then swipe straight up | No comply (the front foot steps off onto the ground) |
 | In the air, **hold** part of the board | Grab: right edge indy, left edge melon, tail / nose grabs, the corners mute, method, crail, stalefish |
@@ -519,6 +520,7 @@ board is narrow.
 | **Right side of the screen** | Trick stick: put your thumb down, **pull back, then flick**. |
 | Drag down on the steering pad at speed | Powerslide |
 | Hold the stick halfway back / halfway up on the ground | Manual / nose manual (or land with it held back / up); flick from there for a trick |
+| In a manual, steering pad **up / down**; on a rail, **steer** | Balance: keep the bubble in the middle of the level beside you (see below) |
 | Hold the stick halfway left / right on the ground | Primo: the board tips up onto that edge and slides (let go to drop back down) |
 | Brake while you hold the stick back, then flick up | No comply (the front foot steps off onto the ground) |
 | Push the stick in the air at a rail, ledge or curb | Grind or slide (see below) |
@@ -544,6 +546,7 @@ board is narrow.
 | `G` `V` `B` `Y` `P` | Hardflip, inward heelflip, impossible, double kickflip, 360 shove-it |
 | hold `Ctrl` + trick key | Nollie version |
 | `Z` / `X` | Manual / nose manual |
+| `W` / `S` in a manual, `A` / `D` on a rail | Balance (keep the bubble in the middle) |
 | `,` / `.` | Primo onto the left / right edge |
 | `Alt` | Switch stance |
 | `E` `Q` `Shift` `F` | Indy, melon, tail grab, nose grab |
@@ -645,6 +648,15 @@ with the board upside down, lands you in a darkslide instead of bailing.
 **Primo**: on the ground, hold the stick halfway left or right (about a third
 of a second). The board tips up onto that edge and you slide on it, slowing
 down; let go, or slow right down, and it drops back onto its wheels.
+
+**Balance**: manuals and grinds wobble. A small level by the rider shows it,
+upright beside you in a manual, across above your head on a rail: keep its
+bubble in the middle. On a rail lean the way you steer; in a manual lean with
+the left thumb up / down (tilting the phone forward / back works too, and on a
+PC it's `W` / `S`). A second or two holds by itself, longer takes leaning, and
+harder grinds (one truck, bluntslides, the darkslide) wobble more. Off the side
+of a rail, or a manual over the back (a nose manual over the front), and you
+slam; a manual tipped the other way just puts its wheels down.
 
 Without a push you don't grind: you land on a ledge, and on a rail you hang up
 and fall. Pop off a grind and leave the stick, and you come down beside it.

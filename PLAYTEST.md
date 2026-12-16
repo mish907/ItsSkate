@@ -8,11 +8,11 @@ Phone: ______________________  Android version: ______  Date: __________
 
 ## Before you start
 
-- Install the newest APK, `Builds/Skate v0.35.apk` (85.4 MB, built 2026-12-16; also on GitHub as release v0.35).
+- Install the newest APK, `Builds/Skate v0.37.apk` (85.4 MB, built 2026-12-16; also on GitHub as release v0.37).
   Copy it to the phone and open it, or plug in with USB debugging on:
 
   ```powershell
-  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.35.apk"
+  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.37.apk"
   ```
 
 - Turn on Android's screen recorder (in quick settings) when something looks wrong. A 10-second clip shows more than
@@ -387,6 +387,24 @@ Menu → Learn to skate. Not in 0.18.
       just an outline
 - [ ] The Trick list (Menu → Trick list) shows No Comply under the flip tricks, and Darkslide and Primo under slides
       and manuals; the help screen mentions all three, in English, Hebrew and Russian
+
+## 26. The balance meter (0.37)
+
+- [ ] Start a manual: a small upright level appears to the right of the rider, a white bubble in it drifting up and
+      down. Its bottom end is red (a nose manual: its top end)
+- [ ] Push the left thumb up and down (or tilt the phone forward and back, with tilt steering): the bubble follows,
+      and you can keep it in the middle for a long manual. The bubble turns gold, then red, as it nears an end
+- [ ] Let it drift down to the red end: you slam ("Went over the back"). Let it drift up to the other end: the front
+      wheels just come down and you roll on, and holding your thumb on the tail doesn't start the manual again until
+      you lift it and hold again
+- [ ] On a rail, a level lies across above the rider's head. Steer left and right (tilt the phone, or the left thumb)
+      to keep the bubble in the middle; at either end you fall off that side ("Lost your balance on the rail")
+- [ ] A short grind or manual (a second or two) holds with no help; a 50-50 lasts about 3 seconds on its own, a
+      bluntslide or darkslide less
+- [ ] In a manual, pulling the left thumb down leans back and doesn't brake
+- [ ] Is it fun, too easy or too hard? Say which, for manuals and for grinds
+- [ ] The rival in S.K.A.T.E. and the coach in Learn to skate never wobble off; a friend playing on your phone does
+      have to balance
 
 ## Already known (no need to report)
 

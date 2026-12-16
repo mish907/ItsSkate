@@ -185,6 +185,7 @@ namespace FlickCity.EditorTools
 
         static void SetUp(Skater s, Run r)
         {
+            s.balanceOn = false;   // nobody's leaning: the airs test the physics, not the balance
             if (root != null) UnityEngine.Object.Destroy(root);
             root = new GameObject("Quarter test");
             root.transform.position = new Vector3(0f, FloorY, 0f);

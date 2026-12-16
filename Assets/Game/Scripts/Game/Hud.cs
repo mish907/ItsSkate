@@ -233,6 +233,7 @@ namespace FlickCity
                 DrawTrickLine(safe, u);
                 if (Map != null) Map.Draw(miniMapRect);
                 DrawPopCharge(safe, u);
+                BalanceMeter.Draw(skater, safe, u);
             }
 
             // big messages (bails, slams, settings)
@@ -478,6 +479,13 @@ namespace FlickCity
 
         static float Cross(Vector2 p, Vector2 a, Vector2 b) => (p.x - b.x) * (a.y - b.y) - (a.x - b.x) * (p.y - b.y);
 
+        // the balance meter (BalanceMeter), for both phone layouts
+        const string BalanceHelp =
+            "<b>Balance</b>: in a manual or on a rail, keep the bubble in the middle of the level beside you. On a rail " +
+            "lean the way you steer; in a manual push your left thumb up / down (or tilt the phone forward / back). Tip a " +
+            "manual over the back (a nose manual over the front) or a grind off the side and you slam; tip a manual the " +
+            "other way and the wheels just come down.";
+
         void DrawHelp(Rect safe, float u)
         {
             Ui.Fill(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.02f, 0.03f, 0.05f, 0.85f));
@@ -510,6 +518,7 @@ namespace FlickCity
                 "<b>Faster</b>: keep holding push: after a second the pushes get stronger, up to about 32 km/h.",
                 "Hold it halfway back / up on the ground = manual / nose manual (or land with it held). Flick from " +
                 "there for a trick out of it.",
+                BalanceHelp,
                 "Hold it halfway left / right on the ground = <b>Primo</b>: the board tips up onto that edge and slides.",
                 "<b>SWITCH</b> (right, above the stick): turn round and ride with the other foot forward. Rolling " +
                 "fakie, it turns you to face the way you're going.",
@@ -521,6 +530,7 @@ namespace FlickCity
                 "G hardflip · V inward heel · B impossible · Y double kickflip · P 360 shove-it",
                 "Ctrl + key = nollie · Z/X manuals · E/Q/Shift/F grabs (+ arrows to tweak) · W/S in the air = flips",
                 "S + Space = no comply · , / . = primo",
+                "W/S balance a manual · A/D balance a grind",
                 "1 drop a marker · 2 back to it · R reset · T spot · C camera · F2 graphics · Tab skater · H help · Esc menu",
                 "",
                 Head("MENU") + " " + Loc.T("(top right): maps, spots, your skater (a real person or your own), stance, board and settings"));
@@ -653,6 +663,7 @@ namespace FlickCity
                 "<b>Higher</b>: rest your thumb on the tail a moment before you swipe (the POP meter fills): up to about twice as high, and spins go round faster: fully charged, steer the whole way for a 360.",
                 "<b>Manual</b>: tap the tail, then hold it. <b>Nose manual</b>: tap the nose, then hold it. Or land " +
                 "with your thumb on the tail / nose. Swipe from there for a trick out of it.",
+                BalanceHelp,
                 "<b>Primo</b>: tap an edge, then hold it: the board tips up onto that edge and slides.",
                 "<b>SWITCH</b> (beside the board's nose): ride with the other foot forward.",
                 "Menu → Settings → Controls: tilt or thumb steering, or the trick stick instead of the board.");

@@ -181,6 +181,7 @@ namespace FlickCity
             c.External = true;
             c.Current = SkateControls.Idle;
             second.Npc = true;
+            second.balanceOn = !computer;   // the computer keeps its balance; a friend on the phone has to hold it like you
             second.Init(game, c, secondScore, l);
             second.SoundIn3D();
             Physics.IgnoreCollision(second.GetComponent<CapsuleCollider>(), mainSkater.GetComponent<CapsuleCollider>());

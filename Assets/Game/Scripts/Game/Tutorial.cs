@@ -314,6 +314,7 @@ namespace FlickCity
             coachControls.External = true;
             coachControls.Current = SkateControls.Idle;
             coach.Npc = true;
+            coach.balanceOn = false;   // the coach shows the move, it doesn't wobble
             coach.Init(game, coachControls, coachScore, l);
             coach.SoundIn3D();
             Physics.IgnoreCollision(coach.GetComponent<CapsuleCollider>(), player.GetComponent<CapsuleCollider>());
