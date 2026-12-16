@@ -850,8 +850,8 @@ namespace FlickCity
             "in Movies / Flick City", "בתיקייה Movies / Flick City",
             "Not recording", "ללא הקלטה",
             "Too short to save", "קצר מדי לשמירה",
-            "<b>Higher</b>: hold the pull-back a moment before you flick (the POP meter fills): up to about twice as high.", "<b>גבוה יותר</b>: להחזיק את המשיכה לאחור רגע לפני ההצלפה (מד הקפיצה מתמלא): עד בערך פי שניים גובה.",
-            "<b>Higher</b>: rest your thumb on the tail a moment before you swipe (the POP meter fills): up to about twice as high.", "<b>גבוה יותר</b>: להשאיר את האגודל על הזנב רגע לפני ההחלקה (מד הקפיצה מתמלא): עד בערך פי שניים גובה.",
+            "<b>Higher</b>: hold the pull-back a moment before you flick (the POP meter fills): up to about twice as high, and spins go round faster: fully charged, steer the whole way for a 360.", "<b>גבוה יותר</b>: להחזיק את המשיכה לאחור רגע לפני ההצלפה (מד הקפיצה מתמלא): עד בערך פי שניים גובה, והסיבובים מהירים יותר: במד מלא, היגוי כל הדרך נותן 360.",
+            "<b>Higher</b>: rest your thumb on the tail a moment before you swipe (the POP meter fills): up to about twice as high, and spins go round faster: fully charged, steer the whole way for a 360.", "<b>גבוה יותר</b>: להשאיר את האגודל על הזנב רגע לפני ההחלקה (מד הקפיצה מתמלא): עד בערך פי שניים גובה, והסיבובים מהירים יותר: במד מלא, היגוי כל הדרך נותן 360.",
             "<b>Faster</b>: keep holding push: after a second the pushes get stronger, up to about 32 km/h.", "<b>מהר יותר</b>: להמשיך להחזיק דחיפה: אחרי שנייה הדחיפות מתחזקות, עד בערך 32 קמ\"ש.",
             "<b>REC</b> (top right): record a video with sound to the phone's gallery (Movies / Flick City). Press it again to stop. The round map under it shows where you are (Settings → Mini map).", "<b>הקלטה</b> (למעלה מימין): הקלטת סרטון עם קול לגלריה של הטלפון (Movies / Flick City). ללחוץ שוב כדי לעצור. המפה העגולה מתחתיו מראה איפה נמצאים (הגדרות ← מפה קטנה).",
             // music and sound (MusicPlayer, Volumes) and the map page
@@ -904,6 +904,7 @@ namespace FlickCity
             "DRAG THE BAR TO MOVE THROUGH IT · TAP THE PICTURE TO HIDE THE CONTROLS", "לגרור את הפס כדי לנוע בזמן · לגעת בתמונה כדי להסתיר את הכפתורים",
             "SPACE PLAY · ← → A FRAME · ↑ ↓ SPEED · I / O START / END · C CAMERA · H HIDE · ESC BACK", "רווח ניגון · ← → פריים · ↑ ↓ מהירות · I / O התחלה / סוף · C מצלמה · H הסתרה · ESC חזרה",
             "<b>REPLAY</b>: watch the last 30 seconds again from any camera, slow it down, and save a clip as a video.", "<b>שידור חוזר</b>: לצפות שוב ב־30 השניות האחרונות מכל מצלמה, להאט אותן ולשמור קליפ כסרטון.",
+            "In the menu: build your own spot anywhere on the map from ramps, rails, ledges and stairs, then tap SKATE to ride it. Each map keeps its own park.", "בתפריט: לבנות ספוט משלך בכל מקום במפה מרמפות, ריילים, לדג'ים ומדרגות, ואז להקיש על לגלוש ולגלוש בו. לכל מפה יש פארק משלה.",
         };
     }
 }

@@ -1,6 +1,6 @@
 # Flick City handoff
 
-Written 2026-10-29, updated 2026-12-15. Everything was done on the branch
+Written 2026-10-29, updated 2026-12-16. Everything was done on the branch
 `realism-update` (made from `main` at `c28dff5`) and was **merged into `main` on 2026-12-06** (a
 fast-forward, no merge commit), so `main` now has all of it and is the branch to work on. On GitHub as
 `mish907/ItsSkate` (remote `origin`, https://github.com/mish907/ItsSkate), **public since 2026-12-08**. Before it went
@@ -41,7 +41,9 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.33 is built**: `Builds/Skate v0.33.apk` (85.4 MB, built 2026-12-15 in 5.0 minutes; motion
+- **The APK of version 0.34 is built**: `Builds/Skate v0.34.apk` (85.4 MB, built 2026-12-16 in 4.5 minutes; the
+  park editor in the help, the challenge clock on real time, Shanghai's tower only in Shanghai, 360s off flat ground
+  with a charged pop; not tagged or released yet). `Builds/Skate v0.33.apk` (85.4 MB, built 2026-12-15 in 5.0 minutes; motion
   capture for grinds and manuals, upright jumps, the feet in ollies and pushing; tag `v0.33`, and on the GitHub
   release v0.33). `Builds/Skate v0.32.apk` (85.3 MB, built 2026-12-15 in 6.8 minutes; trick motion
   capture tracked from a slow-motion video; tag `v0.32`, and on the GitHub release v0.32).
@@ -115,6 +117,69 @@ after 0.8, at the user's request.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
+
+## Version 0.34: help, challenge clock, Shanghai's tower, 360s (2026-12-16)
+
+Version raised to 0.34 (`ProjectSetup.cs`, version code 34). The four items under "Already known" at the end of
+`PLAYTEST.md` are fixed. The temporary harness that checked them in a Windows build (`Scripts/FixHarness.cs`,
+`Editor/FixBuild.cs`) was deleted before the commit.
+
+- **Help** (`Hud.cs`, both `Lang` tables): a PARK EDITOR entry at the bottom of the third column, in the trick-stick
+  and trick-board layouts. Its translations are at the end of `LangHebrew` and `LangRussian`. The two "Higher" lines
+  also say how to do a 360 (below), so those keys changed in both tables.
+- **The challenge clock** (`Challenges.Update`): the clock, and the Ready and Result countdowns, run on the real clock
+  (`Time.unscaledDeltaTime`, capped at `Time.maximumDeltaTime`) while the game runs. They stop while the time scale is
+  0 (the menu, the help and the replay pause the game that way).
+- **Shanghai's tower** (`SeenFrom.cs`, `WorldSpots.FarBank`): the far bank (TV tower, towers and ground) shows only
+  while the camera is in Shanghai's corner (`ShanghaiCorner`: x ≥ 120, z ≥ 0, the east column north of Trocadéro).
+  So Rio, Paris, Tel Aviv and SF's waterfront don't see it. It switches only while it's out of the camera's view, or
+  on a camera jump of 15 m or more in one frame (a new spot, a reset, a replay cut), so it never pops in or out in
+  front of you. `FarBank` now flushes its own details under the far bank so they hide with it. **Trade-off**: riding
+  into Shanghai facing the river (east along the waterfront, or north up the x = 120 street), it stays hidden until
+  you look away. The far bank is 300 m wide, so it's in view most of the way. Choosing the Bund or Lujiazui from the
+  map shows it at once. Fading it in instead would need a dithered fade in `FlickWorld.shader`; that wasn't done.
+- **A 360 off flat ground** (`Skater.spinCharge`, `PopFromGround`, `AirStep`). Why it couldn't be done: at real-life
+  scale a snappy ollie is 0.62 s in the air, and a spin builds up to `spinSpeed` (330°/s) over its first 0.22 s. Held
+  the whole way that's about 165-195°, by design about a 180. Even a fully charged pop (0.87 s up) only got about
+  260-290°, short of the 300° that counts as a 360 (within 60° of it). Now a charged pop also spins faster: the
+  spin's top speed is `spinSpeed × (1 + spinCharge × charge)`, up to 429°/s at a full charge, the way a skater winds
+  up harder for a 360. A quick ollie's spin is exactly as before, so the 180 isn't twitchier. `RivalBrain.Run` holds
+  its tail down a second before a 360, so the computer can copy one in S.K.A.T.E.
+
+### Verification that was done (0.34)
+
+- Compiles in batch mode with no errors; `LocTests` passes (848 texts, every one in Russian and Hebrew).
+- A Windows build drove the game (1600×720):
+  - Help, trick-stick and trick-board layouts in all three languages: the PARK EDITOR entry is there and every
+    column fits (font 13-15 of 15; the floor is 11). Hebrew reads right to left.
+  - S.K.A.T.E. with Trick Mode on HIGH (time scale 0.45 for 4 real seconds): the clock went down 4.01 s, not 1.80.
+    With the menu open it didn't move; resumed, it went down 1.00 s a second.
+  - Spins on Main Street, rolling at 4.3-4.6 m/s:
+
+    | Pop | Steering | Spun | Came out as |
+    |---|---|---|---|
+    | quick | into the pop, held | 196° | FS 180 |
+    | quick | after take-off, held | 164° | FS 180 |
+    | full charge | none | 0° | Ollie |
+    | full charge | into the pop, held | 358° (−358° the other way) | Ollie + FS 360 (BS 360) |
+    | full charge | after take-off, held | 307° | Ollie + FS 360 (sketchy) |
+    | full charge, kickflip | into the pop, held | 372° | Kickflip + FS 360 |
+    | full charge | after take-off, let go at 0.35 s | 150° | FS 180 |
+
+    The rival copied an ollie BS 360 (−357°), a kickflip FS 360 (368°) and an ollie BS 180 (−187°), all landed. A frame
+    sequence of the charged 360 from the game camera: all the way round, landed rolling straight.
+  - World Spots, at each spot of Rio, Paris, Tel Aviv, SF's Pier 7 and Shanghai: the far bank is hidden everywhere
+    but the Bund and Lujiazui. Looking from Copacabana and Rabin Square toward it, the hazy tower that was on the
+    horizon before is gone; from the Bund it's there. Riding west out of Shanghai it hid as the camera crossed
+    x = 120, out of view. Riding in facing it, it stayed hidden, and it came on when the rider turned round.
+
+### Not verified yet (0.34)
+
+- On a phone: the help's size on a small screen, and how the charged 360 feels with the trick board and tilt (rest the
+  thumb on the tail until the POP meter is full, tilt and hold).
+- Whether the tower staying hidden while you ride into Shanghai facing it bothers anyone.
+- The rival copying a 360 inside a real S.K.A.T.E. game (it was run directly, not through `Challenges`), and a
+  fakie or nollie 360.
 
 ## Version 0.33: grind and manual motion capture, upright jumps, feet (2026-12-15)
 
@@ -1912,7 +1977,7 @@ customisable skater and make it more lifelike (not import a scanned model).
   - `maxCarveAccel`, `leanSpeed`;
   - powerslide speed and decel;
   - `airGravity`, `popSpeed`, `weakPop`;
-  - `spinSpeed`, `spinAccel`, `spinWindup`;
+  - `spinSpeed`, `spinAccel`, `spinWindup`, `spinCharge` (a charged pop's extra spin speed);
   - bail thresholds.
 - `FlickStick` fields: `outer`, `center`, `fullPull`, `gestureTimeout`,
   `upgradeWindow`, `lateFlickTime`, `straightness` (how far a flick may bow).

@@ -480,7 +480,10 @@ namespace FlickCity
                 mainControls.SkateLocked = false;
                 return;
             }
-            float dt = Time.deltaTime;
+            // The clock and the countdowns run on real time, so Trick Mode's slow motion doesn't give anyone longer, and
+            // stop while the game is paused (the menu, the help and the replay set the time scale to 0). Capped like
+            // Time.deltaTime, for the frame after the phone wakes the game up.
+            float dt = Time.timeScale > 0f ? Mathf.Min(Time.unscaledDeltaTime, Time.maximumDeltaTime) : 0f;
             Player p = players[turn];
             bool attempt = phase == Phase.Attempt;
 

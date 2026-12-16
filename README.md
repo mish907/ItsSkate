@@ -243,7 +243,10 @@ so rename it if you like (see `ProjectSetup.cs`).
   round the tail), or any full trick.
 - **Spins** (180, 360 ...), with proper names when combined with a flip
   (BS Flip, FS Heelflip, Bigspin, Bigspin Flip), and rolling fakie the
-  **Half-Cab**, **Cab** and **Half-Cab Flip**.
+  **Half-Cab**, **Cab** and **Half-Cab Flip**. Held through a quick ollie a
+  spin goes about 180°; charge the pop first (the POP meter) and it spins
+  faster too: fully charged, with the turn held the whole way, it's a 360 off
+  flat ground.
 - **Body flips**: with a big air (a ramp, a drop), push forward for a
   **frontflip** or pull back for a **backflip** (left thumb up / down, W / S,
   the left stick, or tipping the phone); keep holding for a double or triple.
@@ -285,8 +288,9 @@ so rename it if you like (see `ProjectSetup.cs`).
   second or so. Carving builds up: at full lean the trucks turn the board
   round a circle of about 2 m, wider the faster you go, as far as the wheels
   can grip; at walking pace the rider pivots it round instead. Pump a ramp's
-  curve for speed. Spins wind up; a gentle steer in the air doesn't spin you,
-  and when you're not spinning the rider lines the board up for the landing.
+  curve for speed. Spins wind up (a charged pop's up to 30% faster); a gentle
+  steer in the air doesn't spin you, and when you're not spinning the rider
+  lines the board up for the landing.
   A board a little off straightens as it lands, a bit more is sketchy (you
   wobble and lose speed), and only coming down well sideways is a slam. Grind
   friction depends on the grind and the surface (metal rails are fast).

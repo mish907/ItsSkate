@@ -853,7 +853,10 @@ namespace FlickCity
         }
 
         // Across the water from the Bund: the far bank, its TV tower (balls strung on a column between three legs)
-        // and glass towers.
+        // and glass towers. Shanghai's own: it's only seen from Shanghai's corner of the map (the east column north of
+        // Trocadéro), not from Rio, Paris or the rest across the water.
+        static readonly Rect ShanghaiCorner = new Rect(-120f + Pitch * East, -120f + Pitch * 2, 100f, 500f);
+
         static void FarBank(Transform root)
         {
             var t = new GameObject("Far bank").transform;
@@ -870,6 +873,8 @@ namespace FlickCity
             float[,] towers = { { 190f, 340f, 140f }, { 215f, 350f, 175f }, { 240f, 330f, 120f }, { 115f, 350f, 95f }, { 265f, 355f, 90f }, { 90f, 330f, 70f } };
             for (int i = 0; i < towers.GetLength(0); i++)
                 Building(t, towers[i, 0], towers[i, 1], 22f, 22f, 0.2f, towers[i, 2], Palette.Buildings[i % 2 == 0 ? 6 : 1]);
+            FlushDetail(t);   // the towers' windows and trim under t too, so they hide with it
+            SeenFrom.Add(t.gameObject, ShanghaiCorner);
         }
     }
 }

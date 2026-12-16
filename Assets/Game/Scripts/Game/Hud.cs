@@ -503,7 +503,7 @@ namespace FlickCity
                 "down to brake. Brake fast = <b>powerslide</b>. A quick tap also pushes. Hold push through a ramp's curve to " +
                 "<b>pump</b> it for speed.",
                 "<b>Right side</b>: trick stick. Thumb down, <b>pull back, then flick</b>. A snappy flick pops higher.",
-                "<b>Higher</b>: hold the pull-back a moment before you flick (the POP meter fills): up to about twice as high.",
+                "<b>Higher</b>: hold the pull-back a moment before you flick (the POP meter fills): up to about twice as high, and spins go round faster: fully charged, steer the whole way for a 360.",
                 "<b>Faster</b>: keep holding push: after a second the pushes get stronger, up to about 32 km/h.",
                 "Hold it halfway back / up on the ground = manual / nose manual (or land with it held). Flick from " +
                 "there for a trick out of it.",
@@ -547,7 +547,11 @@ namespace FlickCity
                 "",
                 Head("WALL RIDES"),
                 "Going along a wall, jump and push the stick toward it. Real gravity: you ride up it and back down. " +
-                "Flick to pop off it with a trick.");
+                "Flick to pop off it with a trick.",
+                "",
+                Head("PARK EDITOR"),
+                "In the menu: build your own spot anywhere on the map from ramps, rails, ledges and stairs, then tap SKATE " +
+                "to ride it. Each map keeps its own park.");
             cols[3] = Column(
                 Head("IN THE AIR"),
                 "<b>Grabs</b>: hold the stick. Right Indy · left Melon · down Tail · up Nose · up-right Mute · " +
@@ -638,7 +642,7 @@ namespace FlickCity
                 "<b>Faster</b>: keep holding push: after a second the pushes get stronger, up to about 32 km/h.",
                 "<b>The board</b> (bottom right, nose up): tricks are drawn on it from where your foot would go. " +
                 "Put your thumb on the <b>tail</b> and swipe: the bigger and snappier, the higher the pop.",
-                "<b>Higher</b>: rest your thumb on the tail a moment before you swipe (the POP meter fills): up to about twice as high.",
+                "<b>Higher</b>: rest your thumb on the tail a moment before you swipe (the POP meter fills): up to about twice as high, and spins go round faster: fully charged, steer the whole way for a 360.",
                 "<b>Manual</b>: tap the tail, then hold it. <b>Nose manual</b>: tap the nose, then hold it. Or land " +
                 "with your thumb on the tail / nose. Swipe from there for a trick out of it.",
                 "<b>SWITCH</b> (beside the board's nose): ride with the other foot forward.",
@@ -671,7 +675,11 @@ namespace FlickCity
                 "Press somewhere else to change it. Swipe to pop off with a trick.",
                 "",
                 Head("WALL RIDES"),
-                "Going along a wall, jump and press the board's edge on the wall's side.");
+                "Going along a wall, jump and press the board's edge on the wall's side.",
+                "",
+                Head("PARK EDITOR"),
+                "In the menu: build your own spot anywhere on the map from ramps, rails, ledges and stairs, then tap SKATE " +
+                "to ride it. Each map keeps its own park.");
             cols[3] = Column(
                 Head("IN THE AIR"),
                 "<b>Grabs</b>: hold part of the board. Right edge Indy · left edge Melon · tail Tail grab · nose Nose " +

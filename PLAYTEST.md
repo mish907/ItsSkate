@@ -351,12 +351,23 @@ Menu → Learn to skate. Not in 0.18.
 - [ ] The arms and head look as they did in 0.32
 - [ ] Goofy and switch, your own skater and every real person, in grinds, manuals and tricks; the replay
 
+## 24. Help, challenge clock, Shanghai's tower, 360s (0.34)
+
+- [ ] The help screen (Menu → How to play) has a PARK EDITOR entry, in English, Hebrew and Russian, and every column
+      still fits on the screen
+- [ ] In a challenge, with Trick Mode on, the clock counts down at its normal pace while time is slowed (20 seconds a
+      go in S.K.A.T.E. feels like 20 seconds), and it stops while the menu is open
+- [ ] World Spots: from the Rio spots (and Paris, Tel Aviv, SF's waterfront) Shanghai's TV tower isn't in the sky;
+      from the Bund and the Lujiazui ring it is
+- [ ] Riding between Shanghai and the next city along, the tower never appears or vanishes while you're looking at it
+- [ ] Rest your thumb on the tail until the POP meter is full, pop, and hold the turn the whole way: a 360 off flat
+      ground (BS and FS), landed clean or a little sketchy
+- [ ] A quick ollie with the turn held is still about a 180, as before, and spins don't feel twitchier
+- [ ] In S.K.A.T.E., set a 360: the computer can copy it (it charges its pop first)
+
 ## Already known (no need to report)
 
-- The help screen doesn't mention the park editor yet.
-- Trick mode's slow motion also slows a challenge's clock.
-- Shanghai's TV tower can be seen from the Rio spots (the map mixes cities).
-- A 360 spin can't be done in a flat ollie's air.
+- Nothing at the moment.
 
 ## Notes
 

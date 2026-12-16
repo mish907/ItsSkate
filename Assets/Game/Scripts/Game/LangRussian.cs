@@ -868,8 +868,8 @@ namespace FlickCity
             "in Movies / Flick City", "в Movies / Flick City",
             "Not recording", "Без записи",
             "Too short to save", "Слишком коротко, не сохранено",
-            "<b>Higher</b>: hold the pull-back a moment before you flick (the POP meter fills): up to about twice as high.", "<b>Выше</b>: подержи стик оттянутым перед взмахом (заполняется шкала ПРЫЖОК): примерно до двух раз выше.",
-            "<b>Higher</b>: rest your thumb on the tail a moment before you swipe (the POP meter fills): up to about twice as high.", "<b>Выше</b>: подержи палец на хвосте перед свайпом (заполняется шкала ПРЫЖОК): примерно до двух раз выше.",
+            "<b>Higher</b>: hold the pull-back a moment before you flick (the POP meter fills): up to about twice as high, and spins go round faster: fully charged, steer the whole way for a 360.", "<b>Выше</b>: подержи стик оттянутым перед взмахом (заполняется шкала ПРЫЖОК): примерно до двух раз выше, и вращение быстрее: с полной шкалой рули всё время — будет 360.",
+            "<b>Higher</b>: rest your thumb on the tail a moment before you swipe (the POP meter fills): up to about twice as high, and spins go round faster: fully charged, steer the whole way for a 360.", "<b>Выше</b>: подержи палец на хвосте перед свайпом (заполняется шкала ПРЫЖОК): примерно до двух раз выше, и вращение быстрее: с полной шкалой рули всё время — будет 360.",
             "<b>Faster</b>: keep holding push: after a second the pushes get stronger, up to about 32 km/h.", "<b>Быстрее</b>: продолжай держать толчок: через секунду толчки становятся сильнее, примерно до 32 км/ч.",
             "<b>REC</b> (top right): record a video with sound to the phone's gallery (Movies / Flick City). Press it again to stop. The round map under it shows where you are (Settings → Mini map).", "<b>ЗАПИСЬ</b> (вверху справа): видео со звуком в галерею телефона (Movies / Flick City). Нажми ещё раз, чтобы остановить. Круглая карта под ней показывает, где ты (Настройки → Миникарта).",
             // music and sound (MusicPlayer, Volumes) and the map page
@@ -923,6 +923,7 @@ namespace FlickCity
             "DRAG THE BAR TO MOVE THROUGH IT · TAP THE PICTURE TO HIDE THE CONTROLS", "ВЕДИ ПО ПОЛОСЕ, ЧТОБЫ ПЕРЕМОТАТЬ · КОСНИСЬ КАРТИНКИ, ЧТОБЫ СКРЫТЬ КНОПКИ",
             "SPACE PLAY · ← → A FRAME · ↑ ↓ SPEED · I / O START / END · C CAMERA · H HIDE · ESC BACK", "ПРОБЕЛ ИГРАТЬ · ← → КАДР · ↑ ↓ СКОРОСТЬ · I / O НАЧАЛО / КОНЕЦ · C КАМЕРА · H СКРЫТЬ · ESC НАЗАД",
             "<b>REPLAY</b>: watch the last 30 seconds again from any camera, slow it down, and save a clip as a video.", "<b>ПОВТОР</b>: посмотри последние 30 секунд ещё раз с любой камеры, замедли их и сохрани клип как видео.",
+            "In the menu: build your own spot anywhere on the map from ramps, rails, ledges and stairs, then tap SKATE to ride it. Each map keeps its own park.", "В меню: построй свой спот где угодно на карте из рамп, рейлов, леджей и лестниц, потом нажми КАТАТЬСЯ и катайся. У каждой карты свой парк.",
         };
     }
 }

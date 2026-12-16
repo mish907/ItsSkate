@@ -75,6 +75,9 @@ namespace FlickCity
         public float chargeStart = 0.15f;
         public float chargeTime = 0.85f;
         public float spinSpeed = 330f;       // held through a flat ollie's air that's about a 180; longer airs, more
+        // A charged pop throws a harder spin too, the way a skater winds up for a 360: at a full charge spins go this much
+        // faster, so the turn held through its longer air goes about all the way round (a quick ollie's is about a 180).
+        public float spinCharge = 0.3f;
         public float spinAccel = 1500f;      // spins wind up instead of starting at full speed
         public float spinWindup = 0.5f;      // share of a spin you take off with if already steering hard
         public float spinDeadzone = 0.55f;   // steering less than this in the air (or carving into a pop) doesn't spin you
@@ -201,7 +204,7 @@ namespace FlickCity
         Vector3 airUp = Vector3.up, airForward = Vector3.forward, takeoffNormal = Vector3.up;
         Vector3 vertAlong = Vector3.right;   // along the coping, in a vert air
         float vertCurve;                     // the coping's curve, deg per metre along it (0 straight)
-        float airTime, airSpin, spinVel, autoSpinLeft, autoSpinRate, autoSpinDir, landGrace;
+        float airTime, airSpin, spinVel, spinTop, autoSpinLeft, autoSpinRate, autoSpinDir, landGrace;
         float landIn = 9f;              // about how long until the wheels come down
         bool vertLaunch, takeoffFakie, poppedThisAir;
         int airTricks;                  // flip tricks done in this air
@@ -850,8 +853,10 @@ namespace FlickCity
             body.linearVelocity = forward * speed + groundNormal * (PopHeight(def, power) * (1f + chargeBoost * charge));
             EnterAir(true, true);
             Disarm();
-            // steering hard as you pop: you take off with some spin wound up (a gentle carve doesn't)
-            spinVel = SpinInput(controls.Current.Steer.x) * spinSpeed * spinWindup;
+            // a charged pop spins faster (about a 360 at a full charge with the turn held); steering hard as you pop,
+            // you take off with some of it wound up (a gentle carve doesn't)
+            spinTop = spinSpeed * (1f + spinCharge * charge);
+            spinVel = SpinInput(controls.Current.Steer.x) * spinTop * spinWindup;
             StartTrick(def, id, nollie, false);
             sfx.Pop();
         }
@@ -931,6 +936,7 @@ namespace FlickCity
             airTime = 0f;
             airSpin = 0f;
             spinVel = 0f;
+            spinTop = spinSpeed;
             autoSpinLeft = 0f;
             airTricks = 0;
             trickPart = firstTrickPart = -1;
@@ -1047,7 +1053,7 @@ namespace FlickCity
             // Spins: steering hard winds the body round; let go and it settles. The automatic
             // quarter-pipe 180 doesn't count as a spin.
             float spinIn = SpinInput(f.Steer.x);
-            spinVel = Mathf.MoveTowards(spinVel, spinIn * spinSpeed, spinAccel * dt);
+            spinVel = Mathf.MoveTowards(spinVel, spinIn * spinTop, spinAccel * dt);
             float yaw = spinVel * dt;
             airSpin += yaw;
             if (autoSpinLeft > 0f)
@@ -1105,7 +1111,7 @@ namespace FlickCity
             if (landGrace <= 0f) TryLand(v, dt);
         }
 
-        // Steering in the air (or into a pop) spins you only past spinDeadzone, and then at full spinSpeed: a skater
+        // Steering in the air (or into a pop) spins you only past spinDeadzone, and then at full speed: a skater
         // either throws a spin or doesn't, and half a spin would land sideways. How long you hold it is how far round
         // you go. A gentle carve doesn't spin you, and the rider lines the landing up instead.
         float SpinInput(float steer) => Mathf.Abs(steer) <= spinDeadzone ? 0f : Mathf.Sign(steer);

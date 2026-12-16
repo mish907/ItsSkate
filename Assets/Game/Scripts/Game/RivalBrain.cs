@@ -313,6 +313,17 @@ namespace FlickCity
                     continue;
                 }
 
+                // a 360 off flat ground takes a charged pop (Skater.spinCharge): first the tail (nose) held down a
+                // second, the way a player charges it
+                if (m.SpinDeg >= 360)
+                    for (float t = 0f; t < 1.05f && sk.State == SkaterState.Ground; t += Time.deltaTime)
+                    {
+                        var w = F();
+                        w.Flick = new Vector2(0f, m.Nollie ? 1f : -1f);
+                        w.FlickActive = true;
+                        yield return w;
+                    }
+
                 // the pop: the trick (or an ollie), steering into the spin from the start
                 float steer = 0f;
                 if (m.SpinDeg > 0)
