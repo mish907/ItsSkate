@@ -8,11 +8,11 @@ Phone: ______________________  Android version: ______  Date: __________
 
 ## Before you start
 
-- Install the newest APK, `Builds/Skate v0.24.apk` (61.0 MB, built 2026-12-09; also on GitHub as release v0.24).
+- Install the newest APK, `Builds/Skate v0.34.apk` (85.4 MB, built 2026-12-16; also on GitHub as release v0.34).
   Copy it to the phone and open it, or plug in with USB debugging on:
 
   ```powershell
-  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.24.apk"
+  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.34.apk"
   ```
 
 - Turn on Android's screen recorder (in quick settings) when something looks wrong. A 10-second clip shows more than

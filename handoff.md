@@ -43,7 +43,7 @@ after 0.8, at the user's request.
   controls.
 - **The APK of version 0.34 is built**: `Builds/Skate v0.34.apk` (85.4 MB, built 2026-12-16 in 4.5 minutes; the
   park editor in the help, the challenge clock on real time, Shanghai's tower only in Shanghai, 360s off flat ground
-  with a charged pop; not tagged or released yet). `Builds/Skate v0.33.apk` (85.4 MB, built 2026-12-15 in 5.0 minutes; motion
+  with a charged pop; tag `v0.34`, and on the GitHub release v0.34). `Builds/Skate v0.33.apk` (85.4 MB, built 2026-12-15 in 5.0 minutes; motion
   capture for grinds and manuals, upright jumps, the feet in ollies and pushing; tag `v0.33`, and on the GitHub
   release v0.33). `Builds/Skate v0.32.apk` (85.3 MB, built 2026-12-15 in 6.8 minutes; trick motion
   capture tracked from a slow-motion video; tag `v0.32`, and on the GitHub release v0.32).
