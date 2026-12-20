@@ -94,8 +94,8 @@ so rename it if you like (see `ProjectSetup.cs`).
   and bests; **Challenges**: the spot goals; **Games**; **How to**: Learn to skate, the trick list, How to play),
   **Free ride** (Skate, **Map**: a tab per map along the top, and every spot of the map below in cards grouped by
   city or park, tap one to start there; **Games**; **Park editor**), **Skater**, **Music**, **Settings** (graphics,
-  camera, **Sound**: a volume each for all sound, the skateboard, the city and the music, controls, **Balance**: off,
-  easy, normal or hard for manuals and grinds, **Show FPS**: a
+  camera, **Sound**: a volume each for all sound, the skateboard, the city and the music, controls, **Left-handed**: the tricks on
+  the left and steering on the right, **Balance**: off, easy, normal or hard for manuals and grinds, **Show FPS**: a
   frame-rate readout under the speed for testing, white / gold / red for smooth / dropping / slow, and
   **Language**), Quit. The camera circles the skater behind it. Every page but the main one has a gold **BACK**
   button at the bottom left, one level up.
@@ -480,6 +480,10 @@ From the command line:
 ```
 
 ## Controls
+
+Left-handed? **Settings → Left-handed** swaps the sides: the trick board (or
+stick) and the Switch button go on the left, and steering on the right. The
+moves are the same; read left side as right side in the tables below.
 
 ### Phone: tilt + trick board (the default)
 

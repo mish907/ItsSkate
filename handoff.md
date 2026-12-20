@@ -41,7 +41,10 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.38 is built**: `Builds/Skate v0.38.apk` (85.4 MB, built 2026-12-20 in 5.8 minutes with
+- **The APK of version 0.39 is built**: `Builds/Skate v0.39.apk` (85.4 MB, built 2026-12-20 in 3.3 minutes with
+  `-nographics`; Settings → Left-handed; same debug key; its IL2CPP metadata has LeftHanded and no test harness).
+  Tag `v0.39`, and on the GitHub release v0.39.
+  **The APK of version 0.38**: `Builds/Skate v0.38.apk` (85.4 MB, built 2026-12-20 in 5.8 minutes with
   `-nographics`; Settings → Balance; same debug key; its IL2CPP metadata has BalanceLevel and no test harness). Tag
   `v0.38`, and on the GitHub release v0.38.
   **The APK of version 0.37**: `Builds/Skate v0.37.apk` (85.4 MB, built 2026-12-16 in 5.1 minutes with
@@ -138,6 +141,42 @@ after 0.8, at the user's request.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
+
+## Version 0.39: Settings → Left-handed (2026-12-20)
+
+Version raised to 0.39 (`ProjectSetup.cs`, version code 39). Released before the user tried it on a phone ("release 0.39
+for now, I will check it later"). Asked for by the user ("Left-handed layout", from the ideas list).
+
+| What | Where | How |
+|---|---|---|
+| The setting | `SkateControls.LeftHanded` (static, PlayerPrefs `leftHanded`, default off, cached), Settings row **LEFT-HANDED ‹ ON / OFF ›** right after Controls | Swaps the sides for every scheme. The moves are the same (the board isn't mirrored: its right edge is still the kickflip side) |
+| The touch split | `SkateControls.ReadTouches` | Steering takes a touch starting in the left 42% of the screen; left-handed, the right 42% (the rest is the trick side). `leftId` / `rightId` keep their names: the steering thumb and the trick thumb |
+| The board | `SkateControls.LayoutBoard` | Bottom left, `safe.x + board.Width * 1.25` from the edge (mirroring bottom right); its "Tricks: swipe up from the tail" hint goes on its inner side |
+| The resting spots | `SkateControls.SteerSpot`, `StickSpot` (GUI space) | Where the steering and trick-stick hints are drawn; `Tutorial.LeftCenter` / `StickCenter` (the ghost thumb) use them too |
+| Switch | `Hud.Layout` | Board: beside the nose on the screen's middle side. Stick: on the trick side's edge, above the stick |
+| Words | `Hud.LeftyHelp` (top of the phone help when on), `Tutorial.Lesson.Lefty` / `LeftyTilt` (Push and 180 say "right thumb" / "right side"), 5 new texts in `LangHebrew` / `LangRussian` | The rest of the help still says left / right side as for right-handed players; the note says to read them the other way round |
+
+At a phone's size (the board 0.62 of the screen's height), its nose on the left stays under the two lesson buttons
+(which end at 0.28 of the height) and the score.
+
+### Verification that was done (0.39)
+
+- A Windows build (`-nographics`) with a temporary harness (deleted again) that added a virtual touchscreen
+  (`InputSystem.AddDevice<Touchscreen>`, touches queued as `TouchState` events), on Main Street's flat stretch, for
+  right- and left-handed with the trick board and with the stick:
+  - The steering thumb at its spot: dragged up it pushed (0 to about 4.2 m/s in 1.6 s), dragged right it steered
+    right (0.70, turned 43°); it never touched the trick side.
+  - A thumb held on the trick side: the board / stick, never steering or pushing.
+  - A swipe up the board from the tail, or pull back and flick on the stick: in the air at once.
+  - Tapping SWITCH switched stance (and back).
+  - Screenshots: everything mirrored (board, SWITCH, hints, the steering ring), the help's note, the Push lesson
+    saying "right thumb" with its ghost thumb bottom right, and Settings with tilt steering (13 rows) fitting above
+    BACK.
+- LocTests: all passed (892 texts). FlickStickTests: 123 pass, 0 fail.
+
+### Not verified yet (0.39)
+
+- On a phone (PLAYTEST section 27): comfort, real thumbs, and tilt steering's tap-to-push on the right.
 
 ## Version 0.38: Settings → Balance (2026-12-20)
 

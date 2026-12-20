@@ -57,6 +57,7 @@ namespace FlickCity
         public ReplayEditor replay;     // the same
         public bool TouchMode { get; private set; }
 
+        // "left" is the steering thumb and "right" the trick thumb (on the other sides when LeftHanded)
         int leftId = -1, rightId = -1;
         Vector2 leftOrigin, leftPos, rightOrigin, rightPos;
         float leftStart, rightStart;
@@ -142,6 +143,27 @@ namespace FlickCity
             }
         }
 
+        static int leftHanded = -1;   // (read from the settings the first time it's wanted)
+
+        /// <summary>
+        /// Settings → Left-handed: the trick board (or the trick stick) on the left of the screen and the steering on the
+        /// right. The moves themselves are the same: only where they're done swaps sides.
+        /// </summary>
+        public static bool LeftHanded
+        {
+            get
+            {
+                if (leftHanded < 0) leftHanded = PlayerPrefs.GetInt("leftHanded", 0) == 1 ? 1 : 0;
+                return leftHanded == 1;
+            }
+            set
+            {
+                leftHanded = value ? 1 : 0;
+                PlayerPrefs.SetInt("leftHanded", leftHanded);
+                PlayerPrefs.Save();
+            }
+        }
+
         /// <summary>Trick Mode: time slows while a finger is on the trick board. 0 off, 1 a little, 2 a lot.</summary>
         public static int TrickMode
         {
@@ -183,6 +205,28 @@ namespace FlickCity
                 if (!TouchMode) return Screen.height * 0.1f;
                 float dpi = Screen.dpi > 1f ? Screen.dpi : 160f;
                 return Mathf.Clamp(dpi * 0.42f, Screen.height * 0.09f, Screen.height * 0.2f);
+            }
+        }
+
+        /// <summary>Where the steering thumb rests (GUI space): its hint's middle, low on its side of the screen.</summary>
+        public Vector2 SteerSpot
+        {
+            get
+            {
+                Rect safe = Hud.SafeGuiRect();
+                float r = StickRadius;
+                return new Vector2(LeftHanded ? safe.xMax - r * 1.5f : safe.x + r * 1.5f, safe.yMax - r * 1.35f);
+            }
+        }
+
+        /// <summary>Where the trick stick's thumb rests (GUI space): its hint's middle, low on the other side.</summary>
+        public Vector2 StickSpot
+        {
+            get
+            {
+                Rect safe = Hud.SafeGuiRect();
+                float r = StickRadius;
+                return new Vector2(LeftHanded ? safe.x + r * 1.6f : safe.xMax - r * 1.6f, safe.yMax - r * 1.35f);
             }
         }
 
@@ -346,7 +390,8 @@ namespace FlickCity
                     Hud.Button b = hud != null ? hud.HitButton(gui) : Hud.Button.None;
                     if (b != Hud.Button.None) { Press(ref f, b); continue; }
                     if (hud != null && hud.HelpVisible) continue;
-                    if (t.Pos.x < Screen.width * 0.42f)
+                    // the steering side: the left 42% of the screen (left-handed, the right 42%); the rest is tricks
+                    if (LeftHanded ? t.Pos.x > Screen.width * 0.58f : t.Pos.x < Screen.width * 0.42f)
                     {
                         if (leftId < 0)
                         {
@@ -453,12 +498,13 @@ namespace FlickCity
             tapHold = false;
         }
 
-        // Bottom right, clear of the screen's edge so its right-hand edge and corners are easy to reach.
+        // Bottom right (left-handed, bottom left), clear of the screen's edge so its outer edge and corners are easy to
+        // reach.
         void LayoutBoard()
         {
             Rect safe = Hud.SafeGuiRect();
             board.Place(Vector2.zero, Screen.height, Screen.dpi);
-            float cx = safe.xMax - board.Width * 1.25f;
+            float cx = LeftHanded ? safe.x + board.Width * 1.25f : safe.xMax - board.Width * 1.25f;
             float bottom = safe.yMax - board.Length * 0.05f;   // GUI space
             board.Center = new Vector2(cx, Screen.height - (bottom - board.Length * 0.5f));
         }
@@ -603,12 +649,9 @@ namespace FlickCity
 
             if (TouchMode && hud != null && !help)
             {
-                Rect safe = Hud.SafeGuiRect();
-                float y = safe.yMax - r * 1.35f;
                 if (leftId < 0)
-                    DrawHint(new Vector2(safe.x + r * 1.5f, y), r,
-                        Loc.T(TiltSteering ? "Tilt to steer\ntap / up = push" : "Steer\nup = push"));
-                if (rightId < 0 && !BoardMode) DrawHint(new Vector2(safe.xMax - r * 1.6f, y), r, Loc.T("Trick stick\npull back, flick"));
+                    DrawHint(SteerSpot, r, Loc.T(TiltSteering ? "Tilt to steer\ntap / up = push" : "Steer\nup = push"));
+                if (rightId < 0 && !BoardMode) DrawHint(StickSpot, r, Loc.T("Trick stick\npull back, flick"));
             }
         }
 
@@ -633,7 +676,8 @@ namespace FlickCity
             {
                 GUI.color = new Color(1f, 1f, 1f, 0.55f);
                 float w = board.Width * 2.4f;
-                Ui.Label(new Rect(br.x - w - board.Width * 0.3f, br.center.y - board.Width * 0.5f, w, board.Width),
+                float lx = LeftHanded ? br.xMax + board.Width * 0.3f : br.x - w - board.Width * 0.3f;   // on the inner side
+                Ui.Label(new Rect(lx, br.center.y - board.Width * 0.5f, w, board.Width),
                     Loc.T("Tricks: swipe up\nfrom the tail"), hud.SmallCentered);
             }
             GUI.color = Color.white;

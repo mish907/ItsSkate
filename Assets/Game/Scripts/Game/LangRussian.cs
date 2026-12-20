@@ -949,6 +949,12 @@ namespace FlickCity
             "EASY", "ЛЕГКО",
             "NORMAL", "НОРМАЛЬНО",
             "HARD", "СЛОЖНО",
+            // Settings → Left-handed
+            "LEFT-HANDED", "ДЛЯ ЛЕВШЕЙ",
+            "<b>Left-handed</b> (Settings): the sides swap. Steering is on the right of the screen and the tricks on the left, so where this says left side, read right, and the other way round.", "<b>Для левшей</b> (настройки): стороны меняются местами. Руль справа на экране, трюки слева, так что где здесь написано «левая сторона», читай «правая», и наоборот.",
+            "Tap the right side of the screen to push, or hold it up to keep pushing. Tilt the phone like a steering wheel to turn.", "Коснись правой стороны экрана, чтобы оттолкнуться, или держи палец вверху, чтобы толкаться дальше. Наклоняй телефон, как руль, чтобы поворачивать.",
+            "Drag your right thumb up to push (a quick tap pushes too), and left or right to steer.", "Веди правый палец вверх, чтобы толкаться (быстрое касание тоже толкает), и влево-вправо, чтобы рулить.",
+            "Hold your right thumb hard to one side as you ollie, and keep holding until you're round.", "Держи правый палец до упора в сторону, когда делаешь Ollie, и не отпускай, пока не развернёшься.",
             // 0.36: the menu by categories, the career
             "CAREER", "КАРЬЕРА",
             "FREE RIDE", "СВОБОДНОЕ КАТАНИЕ",

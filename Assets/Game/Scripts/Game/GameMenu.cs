@@ -417,6 +417,12 @@ namespace FlickCity
                         TrickList.Rebuild();
                         Build();
                     });
+                    // the trick board (or stick) on the left and the steering on the right
+                    Add(Loc.T("LEFT-HANDED"), Loc.T(SkateControls.LeftHanded ? "ON" : "OFF"), d =>
+                    {
+                        SkateControls.LeftHanded = !SkateControls.LeftHanded;
+                        Build();
+                    });
                     if (SkateControls.Scheme == ControlScheme.TiltBoard)
                     {
                         Add(Loc.T("TILT STEERING"), SkateControls.TiltLevelName(SkateControls.TiltLevel), d =>

@@ -141,17 +141,25 @@ namespace FlickCity
             rects[(int)Button.LessonA] = Lessons && LessonButtons > 0 ? new Rect(lx, ly, lw, h) : Rect.zero;
             rects[(int)Button.LessonB] = Lessons && LessonButtons > 1 ? new Rect(lx, ly + h + gap, lw, h) : Rect.zero;
             // Switch sits by the trick stick, on the right edge just above where the thumb rests, so it's a short
-            // reach mid-line. (A flick passing over it doesn't press it: buttons only take a touch that starts on them.)
-            // It's round, with the turn-round icon in it (SwitchIcon) and SWITCH small underneath.
+            // reach mid-line (left-handed: the left edge). (A flick passing over it doesn't press it: buttons only take
+            // a touch that starts on them.) It's round, with the turn-round icon in it (SwitchIcon) and SWITCH small
+            // underneath.
             float r = controls != null ? controls.StickRadius : Screen.height * 0.1f;
             float d = u * 2.2f;
+            bool lefty = SkateControls.LeftHanded;
             if (controls != null && controls.BoardMode)
             {
-                // with the trick board, beside its nose, out of the way of moves that start on its left edge
+                // with the trick board, beside its nose on the screen's middle side, out of the way of moves that
+                // start on its edge
                 Rect b = controls.BoardGuiRect;
-                rects[(int)Button.Switch] = new Rect(b.x - b.width * 0.55f - d, b.y, d, d);
+                float sx = lefty ? b.xMax + b.width * 0.55f : b.x - b.width * 0.55f - d;
+                rects[(int)Button.Switch] = new Rect(sx, b.y, d, d);
             }
-            else rects[(int)Button.Switch] = new Rect(safe.xMax - gap * 1.6f - d - u * 0.4f, safe.yMax - r * 2.45f - gap - d - u * 0.45f, d, d);
+            else
+            {
+                float sx = lefty ? safe.x + gap * 1.6f + u * 0.4f : safe.xMax - gap * 1.6f - d - u * 0.4f;
+                rects[(int)Button.Switch] = new Rect(sx, safe.yMax - r * 2.45f - gap - d - u * 0.45f, d, d);
+            }
         }
 
         void Place(Button b, ref float right, float y, float w, float h, float gap)
@@ -486,6 +494,12 @@ namespace FlickCity
             "manual over the back (a nose manual over the front) or a grind off the side and you slam; tip a manual the " +
             "other way and the wheels just come down. Settings → Balance makes it easier, harder or turns it off.";
 
+        // Shown at the top of the phone's help when Settings → Left-handed is on (the rest says left and right as for
+        // right-handed players).
+        const string LeftyHelp =
+            "<b>Left-handed</b> (Settings): the sides swap. Steering is on the right of the screen and the tricks on the " +
+            "left, so where this says left side, read right, and the other way round.";
+
         void DrawHelp(Rect safe, float u)
         {
             Ui.Fill(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.02f, 0.03f, 0.05f, 0.85f));
@@ -510,6 +524,7 @@ namespace FlickCity
             var cols = new string[4];
             cols[0] = Column(
                 Head("PHONE"),
+                SkateControls.LeftHanded ? LeftyHelp : null,
                 "<b>Left side</b>: steering pad. Drag left/right to steer (hard left/right spins you in the air), up to push, " +
                 "down to brake. Brake fast = <b>powerslide</b>. A quick tap also pushes. Hold push through a ramp's curve to " +
                 "<b>pump</b> it for speed.",
@@ -648,6 +663,7 @@ namespace FlickCity
             var cols = new string[4];
             cols[0] = Column(
                 Head("PHONE"),
+                SkateControls.LeftHanded ? LeftyHelp : null,
                 tilt
                     ? "<b>Tilt the phone</b> like a steering wheel to turn (and to spin in the air). Tip it forward to " +
                       "crouch (pumps ramps), back to brake. Menu → Settings → Center tilt if straight feels off."

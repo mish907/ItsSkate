@@ -33,6 +33,8 @@ namespace FlickCity
             // How to do it: on the trick board (Tilt instead with tilt steering, if it says something else), on the
             // stick, and on a PC.
             public string Board, Tilt, Stick, Pc;
+            // left-handed (the steering thumb on the right), where Board / Stick (Tilt) name the left thumb or side
+            public string Lefty, LeftyTilt;
             public Check Check;
             public TrickId Trick;
             public Prop Prop;
@@ -72,6 +74,8 @@ namespace FlickCity
                 Tilt = "Tap the left side of the screen to push, or hold it up to keep pushing. Tilt the phone like a steering wheel to turn.",
                 Board = "Drag your left thumb up to push (a quick tap pushes too), and left or right to steer.",
                 Stick = "Drag your left thumb up to push (a quick tap pushes too), and left or right to steer.",
+                LeftyTilt = "Tap the right side of the screen to push, or hold it up to keep pushing. Tilt the phone like a steering wheel to turn.",
+                Lefty = "Drag your right thumb up to push (a quick tap pushes too), and left or right to steer.",
                 Pc = "W pushes (hold it to keep pushing). A and D steer, S brakes.",
                 OnBoard = new TrickList.Gesture[0], OnStick = new TrickList.Gesture[0],
             },
@@ -129,6 +133,7 @@ namespace FlickCity
                 Tilt = "Tilt the phone hard to one side as you ollie, and keep it tilted until you're round.",
                 Board = "Hold your left thumb hard to one side as you ollie, and keep holding until you're round.",
                 Stick = "Hold your left thumb hard to one side as you ollie, and keep holding until you're round.",
+                Lefty = "Hold your right thumb hard to one side as you ollie, and keep holding until you're round.",
                 Pc = "Hold A (or D) and press Space. Keep holding until you're round.",
                 OnBoard = new[] { BoardSwipe(Up) }, OnStick = new[] { StickFlick(Up) },
             },
@@ -153,7 +158,7 @@ namespace FlickCity
             foreach (Lesson l in Lessons)
             {
                 if (l.Translate) yield return l.Title;
-                foreach (string s in new[] { l.Goal, l.Board, l.Tilt, l.Stick, l.Pc })
+                foreach (string s in new[] { l.Goal, l.Board, l.Tilt, l.Stick, l.Lefty, l.LeftyTilt, l.Pc })
                     if (s != null) yield return s;
             }
         }
@@ -919,9 +924,7 @@ namespace FlickCity
         {
             get
             {
-                Rect safe = Ui.SafeRect();
-                float r = playerControls.StickRadius;
-                return new Vector2(safe.xMax - r * 1.6f, safe.yMax - r * 1.35f);
+                return playerControls.StickSpot;
             }
         }
 
@@ -929,9 +932,7 @@ namespace FlickCity
         {
             get
             {
-                Rect safe = Ui.SafeRect();
-                float r = playerControls.StickRadius;
-                return new Vector2(safe.x + r * 1.5f, safe.yMax - r * 1.35f);
+                return playerControls.SteerSpot;
             }
         }
 
@@ -1107,8 +1108,12 @@ namespace FlickCity
         {
             Lesson l = L;
             if (!playerControls.TouchMode) return Loc.T(l.Pc);
+            // left-handed, the steering thumb is the right one (Lefty, LeftyTilt: the lessons that say which)
+            bool lefty = SkateControls.LeftHanded;
+            if (playerControls.TiltSteering && l.Tilt != null) return Loc.T(lefty && l.LeftyTilt != null ? l.LeftyTilt : l.Tilt);
+            if (lefty && l.Lefty != null) return Loc.T(l.Lefty);
             if (!playerControls.BoardMode) return Loc.T(l.Stick);
-            return Loc.T(playerControls.TiltSteering && l.Tilt != null ? l.Tilt : l.Board);
+            return Loc.T(l.Board);
         }
 
         string LessonLine => Loc.F("LESSON {0} OF {1}", index + 1, Count);

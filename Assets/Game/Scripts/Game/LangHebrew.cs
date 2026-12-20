@@ -930,6 +930,12 @@ namespace FlickCity
             "EASY", "קל",
             "NORMAL", "רגיל",
             "HARD", "קשה",
+            // Settings → Left-handed
+            "LEFT-HANDED", "שמאלי",
+            "<b>Left-handed</b> (Settings): the sides swap. Steering is on the right of the screen and the tricks on the left, so where this says left side, read right, and the other way round.", "<b>שמאלי</b> (הגדרות): הצדדים מתחלפים. ההיגוי בצד הימני של המסך והטריקים בצד השמאלי, כך שאיפה שכתוב כאן צד שמאל, הכוונה לימין, וההפך.",
+            "Tap the right side of the screen to push, or hold it up to keep pushing. Tilt the phone like a steering wheel to turn.", "הקשה על הצד הימני של המסך דוחפת, או להחזיק אותו למעלה כדי להמשיך לדחוף. להטות את הטלפון כמו הגה כדי לפנות.",
+            "Drag your right thumb up to push (a quick tap pushes too), and left or right to steer.", "לגרור את האגודל הימני למעלה כדי לדחוף (גם הקשה מהירה דוחפת), ושמאלה או ימינה כדי לנווט.",
+            "Hold your right thumb hard to one side as you ollie, and keep holding until you're round.", "להחזיק את האגודל הימני חזק לצד אחד תוך כדי Ollie, ולהמשיך להחזיק עד שהסיבוב נגמר.",
             // 0.36: the menu by categories, the career
             "CAREER", "קריירה",
             "FREE RIDE", "גלישה חופשית",

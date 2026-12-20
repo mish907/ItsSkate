@@ -8,11 +8,11 @@ Phone: ______________________  Android version: ______  Date: __________
 
 ## Before you start
 
-- Install the newest APK, `Builds/Skate v0.38.apk` (85.4 MB, built 2026-12-20; also on GitHub as release v0.38).
+- Install the newest APK, `Builds/Skate v0.39.apk` (85.4 MB, built 2026-12-20; also on GitHub as release v0.39).
   Copy it to the phone and open it, or plug in with USB debugging on:
 
   ```powershell
-  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.38.apk"
+  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.39.apk"
   ```
 
 - Turn on Android's screen recorder (in quick settings) when something looks wrong. A 10-second clip shows more than
@@ -408,6 +408,22 @@ Menu → Learn to skate. Not in 0.18.
 - [ ] Settings → Balance (0.38): Easy, Normal and Hard feel different, and the one you'd keep is ______.
       Off: no level, and manuals and grinds last as long as you hold them. The setting is still there after
       closing and reopening the game
+
+## 27. Left-handed (0.39)
+
+- [ ] Settings → Left-handed → ON. With the trick board: the board is bottom left, nose up, with SWITCH beside its
+      nose on the right; the steering hint is bottom right
+- [ ] Steer, push and brake with your right thumb; ollie, flip, manual, primo and grind with your left on the board.
+      Nothing on the right side does a trick, nothing on the left side steers
+- [ ] With tilt steering: tapping the right side pushes
+- [ ] Controls → trick stick: the stick is bottom left with SWITCH just above it, the steering pad bottom right
+- [ ] The board on the left doesn't cover the score, the speed or the lesson buttons (Learn to skate), and SWITCH
+      doesn't get pressed by accident
+- [ ] Learn to skate, Push and 180: the words say your right thumb and the ghost thumb shows on the right
+- [ ] Help: a note at the top says the sides are swapped
+- [ ] Settings still fits on the screen with tilt steering (13 rows now)
+- [ ] Turn it OFF again: everything is back where it was
+- [ ] Is it comfortable? Anything you'd still want moved? ______
 
 ## Already known (no need to report)
 
