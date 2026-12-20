@@ -8,11 +8,11 @@ Phone: ______________________  Android version: ______  Date: __________
 
 ## Before you start
 
-- Install the newest APK, `Builds/Skate v0.37.apk` (85.4 MB, built 2026-12-16; also on GitHub as release v0.37).
+- Install the newest APK, `Builds/Skate v0.38.apk` (85.4 MB, built 2026-12-20; also on GitHub as release v0.38).
   Copy it to the phone and open it, or plug in with USB debugging on:
 
   ```powershell
-  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.37.apk"
+  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.38.apk"
   ```
 
 - Turn on Android's screen recorder (in quick settings) when something looks wrong. A 10-second clip shows more than
@@ -388,7 +388,7 @@ Menu → Learn to skate. Not in 0.18.
 - [ ] The Trick list (Menu → Trick list) shows No Comply under the flip tricks, and Darkslide and Primo under slides
       and manuals; the help screen mentions all three, in English, Hebrew and Russian
 
-## 26. The balance meter (0.37)
+## 26. The balance meter (0.37) and its setting (0.38)
 
 - [ ] Start a manual: a small upright level appears to the right of the rider, a white bubble in it drifting up and
       down. Its bottom end is red (a nose manual: its top end)
@@ -405,6 +405,9 @@ Menu → Learn to skate. Not in 0.18.
 - [ ] Is it fun, too easy or too hard? Say which, for manuals and for grinds
 - [ ] The rival in S.K.A.T.E. and the coach in Learn to skate never wobble off; a friend playing on your phone does
       have to balance
+- [ ] Settings → Balance (0.38): Easy, Normal and Hard feel different, and the one you'd keep is ______.
+      Off: no level, and manuals and grinds last as long as you hold them. The setting is still there after
+      closing and reopening the game
 
 ## Already known (no need to report)
 

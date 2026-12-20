@@ -920,11 +920,16 @@ namespace FlickCity
             "On the ground, hold halfway left or right", "על הקרקע, להחזיק חצי שמאלה או ימינה",
             "Tap an edge, then hold it", "הקשה על קצה, ואז להחזיק",
             // the balance meter (manuals and grinds)
-            "<b>Balance</b>: in a manual or on a rail, keep the bubble in the middle of the level beside you. On a rail lean the way you steer; in a manual push your left thumb up / down (or tilt the phone forward / back). Tip a manual over the back (a nose manual over the front) or a grind off the side and you slam; tip a manual the other way and the wheels just come down.", "<b>שיווי משקל</b>: במניואל או על ריל, לשמור את הבועה באמצע הפלס שלידך. על ריל להישען לכיוון ההיגוי; במניואל להזיז את האגודל השמאלי למעלה / למטה (או להטות את הטלפון קדימה / אחורה). מניואל שנוטה מעבר לזנב (נוז מניואל: מעבר לאף) או גריינד שנופל הצידה = נפילה; מניואל שנוטה לצד השני רק מוריד את הגלגלים לקרקע.",
+            "<b>Balance</b>: in a manual or on a rail, keep the bubble in the middle of the level beside you. On a rail lean the way you steer; in a manual push your left thumb up / down (or tilt the phone forward / back). Tip a manual over the back (a nose manual over the front) or a grind off the side and you slam; tip a manual the other way and the wheels just come down. Settings → Balance makes it easier, harder or turns it off.", "<b>שיווי משקל</b>: במניואל או על ריל, לשמור את הבועה באמצע הפלס שלידך. על ריל להישען לכיוון ההיגוי; במניואל להזיז את האגודל השמאלי למעלה / למטה (או להטות את הטלפון קדימה / אחורה). מניואל שנוטה מעבר לזנב (נוז מניואל: מעבר לאף) או גריינד שנופל הצידה = נפילה; מניואל שנוטה לצד השני רק מוריד את הגלגלים לקרקע. בהגדרות → שיווי משקל אפשר להקל, להקשות או לכבות.",
             "W/S balance a manual · A/D balance a grind", "W/S שיווי משקל במניואל · A/D שיווי משקל בגריינד",
             "Lost your balance on the rail", "איבוד שיווי משקל על הריל",
             "Went over the back", "נפילה אחורה מהמניואל",
             "Went over the nose", "נפילה קדימה מעל האף",
+            // Settings → Balance
+            "BALANCE", "שיווי משקל",
+            "EASY", "קל",
+            "NORMAL", "רגיל",
+            "HARD", "קשה",
             // 0.36: the menu by categories, the career
             "CAREER", "קריירה",
             "FREE RIDE", "גלישה חופשית",

@@ -94,7 +94,8 @@ so rename it if you like (see `ProjectSetup.cs`).
   and bests; **Challenges**: the spot goals; **Games**; **How to**: Learn to skate, the trick list, How to play),
   **Free ride** (Skate, **Map**: a tab per map along the top, and every spot of the map below in cards grouped by
   city or park, tap one to start there; **Games**; **Park editor**), **Skater**, **Music**, **Settings** (graphics,
-  camera, **Sound**: a volume each for all sound, the skateboard, the city and the music, controls, **Show FPS**: a
+  camera, **Sound**: a volume each for all sound, the skateboard, the city and the music, controls, **Balance**: off,
+  easy, normal or hard for manuals and grinds, **Show FPS**: a
   frame-rate readout under the speed for testing, white / gold / red for smooth / dropping / slow, and
   **Language**), Quit. The camera circles the skater behind it. Every page but the main one has a gold **BACK**
   button at the bottom left, one level up.
@@ -657,6 +658,10 @@ PC it's `W` / `S`). A second or two holds by itself, longer takes leaning, and
 harder grinds (one truck, bluntslides, the darkslide) wobble more. Off the side
 of a rail, or a manual over the back (a nose manual over the front), and you
 slam; a manual tipped the other way just puts its wheels down.
+**Settings → Balance**: Easy wobbles about half as much (a hands-off 50-50
+lasts about 5 s, and any leaning keeps it going), Hard about half as much again
+as Normal, and Off takes the level away: manuals and grinds hold as long as you
+hold them.
 
 Without a push you don't grind: you land on a ledge, and on a rail you hang up
 and fall. Pop off a grind and leave the stick, and you come down beside it.

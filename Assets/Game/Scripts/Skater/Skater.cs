@@ -118,6 +118,34 @@ namespace FlickCity
         public float balanceLean = 3.2f;       // the rider leaning against it, at full (1/s²)
         public float balanceDamp = 1.6f;
 
+        static int balanceLevel = -1;   // (read from the settings the first time it's wanted)
+
+        /// <summary>
+        /// Settings → Balance: 0 off (manuals and grinds hold as long as they're held, no meter), 1 easy, 2 normal,
+        /// 3 hard. For everyone who balances (see balanceOn), player 2 too.
+        /// </summary>
+        public static int BalanceLevel
+        {
+            get
+            {
+                if (balanceLevel < 0) balanceLevel = Mathf.Clamp(PlayerPrefs.GetInt("balance", 2), 0, 3);
+                return balanceLevel;
+            }
+            set
+            {
+                balanceLevel = Mathf.Clamp(value, 0, 3);
+                PlayerPrefs.SetInt("balance", balanceLevel);
+                PlayerPrefs.Save();
+            }
+        }
+
+        public static string BalanceLevelName(int level) =>
+            Loc.T(level <= 0 ? "OFF" : level == 1 ? "EASY" : level == 2 ? "NORMAL" : "HARD");
+
+        // How much the tip and the wobble are scaled at each level. Easy: a hands-off 50-50 lasts about 5 s and any
+        // leaning keeps anything going; hard: leaning well, a 50-50 lasts about 10 s, a bluntslide about 6.
+        static float BalanceScale(int level) => level <= 1 ? 0.55f : level == 2 ? 1f : 1.45f;
+
         const int SkaterLayer = 2;   // "Ignore Raycast"
 
         /// <summary>A second skater (the rival or player 2): its bails and falls are its own, not the game's.</summary>
@@ -1986,7 +2014,7 @@ namespace FlickCity
         // A manual or a grind starts balanced, near enough: a little off, a little on its way.
         void BeginBalance(float hard)
         {
-            balancing = balanceOn;   // (off for the rival and the coach)
+            balancing = balanceOn && BalanceLevel > 0;   // (off for the rival and the coach, and in the settings)
             balanceHard = hard;
             balanceTime = 0f;
             wobbleFrom = UnityEngine.Random.Range(-1f, 1f);
@@ -2010,6 +2038,12 @@ namespace FlickCity
                 balancing = false;
                 return;
             }
+            int level = BalanceLevel;
+            if (level <= 0)
+            {
+                balancing = false;   // turned off in the menu half way through
+                return;
+            }
             balanceTime += dt;
             float lean = grind ? f.Steer.x : Mathf.Clamp(f.Steer.y + f.Pitch, -1f, 1f);
             float held = Mathf.Min(balanceTime, 8f);
@@ -2022,7 +2056,7 @@ namespace FlickCity
                 wobbleTo = UnityEngine.Random.Range(-1f, 1f);
             }
             float wobble = Mathf.Lerp(wobbleFrom, wobbleTo, Mathf.SmoothStep(0f, 1f, wobblePhase));
-            balanceVel += (balanceHard * ((balanceTip + balanceTipGrow * held) * balance + (balanceWobble + balanceWobbleGrow * held) * wobble)
+            balanceVel += (balanceHard * BalanceScale(level) * ((balanceTip + balanceTipGrow * held) * balance + (balanceWobble + balanceWobbleGrow * held) * wobble)
                            + balanceLean * Mathf.Clamp(lean, -1f, 1f) - balanceDamp * balanceVel) * dt;
             balance += balanceVel * dt;
             if (Mathf.Abs(balance) < 1f) return;

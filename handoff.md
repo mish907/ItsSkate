@@ -41,7 +41,10 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.37 is built**: `Builds/Skate v0.37.apk` (85.4 MB, built 2026-12-16 in 5.1 minutes with
+- **The APK of version 0.38 is built**: `Builds/Skate v0.38.apk` (85.4 MB, built 2026-12-20 in 5.8 minutes with
+  `-nographics`; Settings → Balance; same debug key; its IL2CPP metadata has BalanceLevel and no test harness). Tag
+  `v0.38`, and on the GitHub release v0.38.
+  **The APK of version 0.37**: `Builds/Skate v0.37.apk` (85.4 MB, built 2026-12-16 in 5.1 minutes with
   `-nographics`, no GPU crash; the balance meter; same debug key; its IL2CPP metadata has BalanceMeter and no test
   harness). Tag `v0.37`, and on the GitHub release v0.37.
   **The APK of version 0.36**: `Builds/Skate v0.36.apk` (85.4 MB, built 2026-12-16 in 17.4 minutes, longer
@@ -135,6 +138,36 @@ after 0.8, at the user's request.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
+
+## Version 0.38: Settings → Balance (2026-12-20)
+
+Version raised to 0.38 (`ProjectSetup.cs`, version code 38). Asked for by the user ("Balance setting"), so the balance meter's difficulty can be chosen.
+
+| What | Where | How |
+|---|---|---|
+| The setting | `Skater.BalanceLevel` (static, PlayerPrefs `balance`, default 2), `BalanceLevelName` | 0 off, 1 easy, 2 normal, 3 hard. Cached after the first read |
+| Its effect | `Skater.BalanceScale`, `BeginBalance`, `UpdateBalance` | The tip and the wobble (`balanceHard`) are scaled by 0.55 easy, 1 normal, 1.45 hard; the lean isn't. Off: `balancing` never starts (no meter, a manual or grind holds as long as it's held), and turning it off mid-grind stops it at once |
+| The menu | `GameMenu`, Settings, after Trick mode | **BALANCE ‹ OFF / EASY / NORMAL / HARD ›** (‹ › cycle both ways) |
+| Texts | `Hud.BalanceHelp` gained "Settings → Balance makes it easier, harder or turns it off."; `LangHebrew` / `LangRussian` have the new help and BALANCE, EASY, NORMAL, HARD | |
+
+Picked with the simulation (`balance*` numbers unchanged): easy, a hands-off 50-50 about 5 s and any leaning keeps
+anything going; hard, a player leaning 0.2 s late keeps a 50-50 about 10 s and a bluntslide about 6.
+
+### Verification that was done (0.38)
+
+- A Windows build (`-nographics`) and the temporary balance harness (deleted again), Main Street's flat stretch and a
+  40 m test rail, the harness restoring the PC's settings after:
+  - Off: no meter; manuals held the whole 12 s, grinds ran to the end of the rail.
+  - Hands off, 6 each: easy manuals 4.5-6.4 s, grinds 3.6-8.1 s; normal 2.8-5.9 / 2.6-5.0 s; hard 2.0-5.1 /
+    2.3-4.7 s. Hard, leaning 0.2 s late: manuals 12 s, 12 s and 8.0 s; grinds 7.6-9.2 s.
+  - Normal, turned off 0.6 s into a grind: the meter went at once and the grind ran to the end.
+  - A screenshot of Settings: the BALANCE row reads NORMAL between Trick mode and Mini map.
+- LocTests: all passed (888 texts).
+
+### Not verified yet (0.38)
+
+- On a phone, which level feels right (PLAYTEST section 26), and Settings with the tilt rows (12 rows; long lists
+  squeeze their rows to fit above BACK).
 
 ## Version 0.37: the balance meter (2026-12-16)
 

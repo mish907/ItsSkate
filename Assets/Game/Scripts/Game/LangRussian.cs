@@ -939,11 +939,16 @@ namespace FlickCity
             "On the ground, hold halfway left or right", "На земле держи наполовину влево или вправо",
             "Tap an edge, then hold it", "Коснись края, потом держи",
             // the balance meter (manuals and grinds)
-            "<b>Balance</b>: in a manual or on a rail, keep the bubble in the middle of the level beside you. On a rail lean the way you steer; in a manual push your left thumb up / down (or tilt the phone forward / back). Tip a manual over the back (a nose manual over the front) or a grind off the side and you slam; tip a manual the other way and the wheels just come down.", "<b>Равновесие</b>: в мэньюале или на рейле держи пузырёк посередине уровня рядом с тобой. На рейле наклоняйся туда, куда рулишь; в мэньюале веди левым пальцем вверх / вниз (или наклоняй телефон вперёд / назад). Перевалишь мэньюал через хвост (ноуз-мэньюал — через нос) или сорвёшься с рейла вбок — падение; перевалишь мэньюал в другую сторону — колёса просто встанут на землю.",
+            "<b>Balance</b>: in a manual or on a rail, keep the bubble in the middle of the level beside you. On a rail lean the way you steer; in a manual push your left thumb up / down (or tilt the phone forward / back). Tip a manual over the back (a nose manual over the front) or a grind off the side and you slam; tip a manual the other way and the wheels just come down. Settings → Balance makes it easier, harder or turns it off.", "<b>Равновесие</b>: в мэньюале или на рейле держи пузырёк посередине уровня рядом с тобой. На рейле наклоняйся туда, куда рулишь; в мэньюале веди левым пальцем вверх / вниз (или наклоняй телефон вперёд / назад). Перевалишь мэньюал через хвост (ноуз-мэньюал — через нос) или сорвёшься с рейла вбок — падение; перевалишь мэньюал в другую сторону — колёса просто встанут на землю. В настройках → «Равновесие» можно сделать легче, сложнее или выключить.",
             "W/S balance a manual · A/D balance a grind", "W/S — равновесие в мэньюале · A/D — равновесие в грайнде",
             "Lost your balance on the rail", "Потеря равновесия на рейле",
             "Went over the back", "Падение назад с мэньюала",
             "Went over the nose", "Падение вперёд через нос",
+            // Settings → Balance
+            "BALANCE", "РАВНОВЕСИЕ",
+            "EASY", "ЛЕГКО",
+            "NORMAL", "НОРМАЛЬНО",
+            "HARD", "СЛОЖНО",
             // 0.36: the menu by categories, the career
             "CAREER", "КАРЬЕРА",
             "FREE RIDE", "СВОБОДНОЕ КАТАНИЕ",

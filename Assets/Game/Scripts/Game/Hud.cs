@@ -484,7 +484,7 @@ namespace FlickCity
             "<b>Balance</b>: in a manual or on a rail, keep the bubble in the middle of the level beside you. On a rail " +
             "lean the way you steer; in a manual push your left thumb up / down (or tilt the phone forward / back). Tip a " +
             "manual over the back (a nose manual over the front) or a grind off the side and you slam; tip a manual the " +
-            "other way and the wheels just come down.";
+            "other way and the wheels just come down. Settings → Balance makes it easier, harder or turns it off.";
 
         void DrawHelp(Rect safe, float u)
         {

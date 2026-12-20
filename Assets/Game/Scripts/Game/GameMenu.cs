@@ -446,6 +446,12 @@ namespace FlickCity
                             Build();
                         });
                     }
+                    // how hard manuals and grinds are to balance (Skater.BalanceLevel); off, they just hold
+                    Add(Loc.T("BALANCE"), Skater.BalanceLevelName(Skater.BalanceLevel), d =>
+                    {
+                        Skater.BalanceLevel = (Skater.BalanceLevel + (d < 0 ? 3 : 1)) % 4;
+                        Build();
+                    });
                     // where you are: a round map under the top right buttons (MiniMap)
                     Add(Loc.T("MINI MAP"), Loc.T(MiniMap.Shown ? "ON" : "OFF"), d => { MiniMap.Shown = !MiniMap.Shown; Build(); });
                     // a frame-rate readout under the speed, for playtesting (FrameRate)
