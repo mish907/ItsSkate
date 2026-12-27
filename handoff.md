@@ -41,7 +41,10 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.40 is built**: `Builds/Skate v0.40.apk` (85.4 MB, built 2026-12-27 in 5.9 minutes with
+- **The APK of version 0.41 is built**: `Builds/Skate v0.41.apk` (85.4 MB, built 2026-12-27 in 4.8 minutes with
+  `-nographics`; the big quarter bail fixed; same debug key; its IL2CPP metadata has DeckBehindLip and SlipOffDeck and
+  no test harness). Tag `v0.41`, and on the GitHub release v0.41.
+  **The APK of version 0.40**: `Builds/Skate v0.40.apk` (85.4 MB, built 2026-12-27 in 5.9 minutes with
   `-nographics`; DROP, the balance lesson, kickers launching; same debug key; its IL2CPP metadata has DropPieces,
   RampLip and PopOffLip and no test harness). Tag `v0.40`, and on the GitHub release v0.40.
   **The APK of version 0.39**: `Builds/Skate v0.39.apk` (85.4 MB, built 2026-12-20 in 3.3 minutes with
@@ -145,6 +148,25 @@ after 0.8, at the user's request.
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
 
+## Version 0.41: the big quarter bail fixed (2026-12-27)
+
+Asked for by the user ("can you show me what is the problem with the quarter bail?", then "Yes, fix it"). Version
+raised to 0.41 (`ProjectSetup.cs`, version code 41) and released ("Release 0.41") before the user tried it on a phone.
+
+| What | Where | How |
+|---|---|---|
+| The bug | `AirStep` / `TryLand`, `HandleContact` | Up the big quarter at 7 to 7.75 m/s, the vert air only just cleared the coping (6 cm). Coming back down beside it, the landing found the **deck** behind the coping with the board still tilted 54° (under the 55° limit), so it "landed" there: lifted onto the deck over the edge, upright and almost still (the wall took the speed), then crept back off and fell upright onto the 85° face: "Landed crooked". Slower, you don't reach the coping; faster, you come down lower on the face |
+| The fix | `Skater.DeckBehindLip`, `SlipOffDeck` | During a vert air, ground facing 45° or more away from the take-off face, no lower than 0.5 m under the take-off, isn't landed on while the board is still in front of the coping (less than 0.15 m past the take-off point, away from the ramp). Touching it by the body (a contact), the board gets nudged 0.8 m/s back out over the ramp and comes down the face. A board that drifted on over the deck still lands on it |
+
+### Verification that was done
+
+- A Windows build (`-nographics`) with a temporary harness (deleted again), the big quarter built on Main Street,
+  ridden straight up: before, 7, 7.5 bailed every time; now 6 to 10 m/s all ride back out (6 to 6.75 never reach
+  the coping). The quarter pipe at 5 to 6.5 m/s the same as before. From the side and from the player camera: the
+  air turns round at the coping ("AIR 152") and rides back down the face.
+- QuarterAirTests: 60 ok (spine transfer, the round and corner quarters, coping grinds), BowlRideTests: 40 ok. Both
+  still end "FAIL 64 errors logged while playing", the minimap's render texture with `-nographics`, as before.
+
 ## Version 0.40: DROP, the balance lesson, kickers launching (2026-12-27)
 
 Asked for by the user together ("both?", after the ideas list offered a drop-a-kicker button and a balance lesson),
@@ -185,7 +207,7 @@ crest a kicker, a rider can still stop balanced on its lip (as before).
   - The bank at 7 m/s and the funbox at 7 and 8 m/s: a hop off the top edge at its angle. At 5 m/s, no hop.
   - Quarter pipe, big quarter, the corner and round ones, spine: the take-off check engaged on 0 frames (counted).
     The bounce landing back into a quarter varies from run to run, the take-off off too. The big quarter at 7 m/s
-    bails "Landed crooked" off as well as on.
+    bails "Landed crooked" off as well as on (fixed in 0.41, see above).
   - The grab lesson's coach rolls off the big kicker, grabs and lands (0.8 s in the air, off and on).
   - From the player camera: up the kicker, off the lip, the shadow on the street below.
 

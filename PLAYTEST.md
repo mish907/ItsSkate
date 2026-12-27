@@ -8,11 +8,11 @@ Phone: ______________________  Android version: ______  Date: __________
 
 ## Before you start
 
-- Install the newest APK, `Builds/Skate v0.40.apk` (85.4 MB, built 2026-12-27; also on GitHub as release v0.40).
+- Install the newest APK, `Builds/Skate v0.41.apk` (85.4 MB, built 2026-12-27; also on GitHub as release v0.41).
   Copy it to the phone and open it, or plug in with USB debugging on:
 
   ```powershell
-  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.40.apk"
+  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.41.apk"
   ```
 
 - Turn on Android's screen recorder (in quick settings) when something looks wrong. A 10-second clip shows more than
@@ -441,6 +441,11 @@ Menu → Learn to skate. Not in 0.18.
 - [ ] Ollie or kickflip as you reach the lip, and a moment late: it still pops, high
 - [ ] Fast up a bank or a funbox: a small hop off the top edge. Quarter pipes and spines the same as before
 - [ ] Is DROP useful? Other pieces you'd want in it? ______
+
+## 29. The big quarter bail fixed (0.41)
+
+- [ ] The big quarter pipe, up it at medium speed so you only just get air over the coping: you turn round and ride
+      back down (before: you stood up on the deck's edge, then fell back in, "Landed crooked")
 
 ## Already known (no need to report)
 

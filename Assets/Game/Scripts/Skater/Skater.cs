@@ -959,7 +959,11 @@ namespace FlickCity
                 {
                     // coming down onto a rail (not grinding it) you hang up on it; anything else you land on
                     if (IsBar(c.collider)) { if (Vector3.Dot(body.linearVelocity, n) < 0f) Bail(Loc.T("Hung up on the rail")); }
-                    else if (landGrace <= 0f && Vector3.Dot(body.linearVelocity, n) < 0.5f) Land(cp.point, n);
+                    else if (landGrace <= 0f && Vector3.Dot(body.linearVelocity, n) < 0.5f)
+                    {
+                        if (DeckBehindLip(cp.point, n)) SlipOffDeck();
+                        else Land(cp.point, n);
+                    }
                     return;
                 }
                 if (first && Mathf.Abs(Vector3.Dot(c.relativeVelocity, n)) > wallBailSpeed) Bail(Loc.T("Slammed into a wall"));
@@ -1388,14 +1392,36 @@ namespace FlickCity
         {
             if (vertLaunch && v.y > 0f) return;   // still going up the wall
             float reach = Mathf.Max(0.15f, -Vector3.Dot(v, airUp) * dt * 1.5f);
-            if (SampleGround(airUp, airForward, reach, out Vector3 gp, out Vector3 n) && Vector3.Dot(v, n) < 0.5f)
+            if (SampleGround(airUp, airForward, reach, out Vector3 gp, out Vector3 n) && Vector3.Dot(v, n) < 0.5f && !DeckBehindLip(gp, n))
             {
                 Land(gp, n);
                 return;
             }
             if (v.y < 0f && GroundRay(body.position + Vector3.up * 0.5f, Vector3.down, 0.5f + Mathf.Max(0.15f, -v.y * dt * 1.5f),
-                    out RaycastHit h) && h.normal.y > 0.3f)
+                    out RaycastHit h) && h.normal.y > 0.3f && !DeckBehindLip(h.point, h.normal))
                 Land(h.point, h.normal);
+        }
+
+        // Coming down from a vert air with the board still in front of the coping: the deck behind it (up at the
+        // coping, facing another way from the ramp) isn't where you land. A small air that only just cleared the
+        // coping used to catch the deck's edge there, count as standing on it, get lifted up onto it over the edge,
+        // then tip back in upright and bail ("Landed crooked"); now it comes down the ramp's face. A board that
+        // drifted on over the deck still lands on it.
+        bool DeckBehindLip(Vector3 point, Vector3 n)
+        {
+            if (!vertLaunch || point.y < rec.Takeoff.y - 0.5f || Vector3.Angle(n, takeoffNormal) < 45f) return false;
+            Vector3 nh = new Vector3(takeoffNormal.x, 0f, takeoffNormal.z);
+            if (nh.sqrMagnitude < 0.04f) return false;
+            return Vector3.Dot(body.position - rec.Takeoff, nh.normalized) > -0.15f;   // the board still in front of the coping
+        }
+
+        // Touching the deck's edge like that, the board doesn't rest there on its tail: it slips off it, back over the
+        // ramp, and comes down the face.
+        void SlipOffDeck()
+        {
+            Vector3 nh = new Vector3(takeoffNormal.x, 0f, takeoffNormal.z).normalized;
+            float away = Vector3.Dot(body.linearVelocity, nh);
+            if (away < 0.8f) body.linearVelocity += nh * (0.8f - away);
         }
 
         void Land(Vector3 gp, Vector3 n)
