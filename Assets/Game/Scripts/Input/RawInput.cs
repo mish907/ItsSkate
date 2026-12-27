@@ -20,7 +20,7 @@ namespace FlickCity
         W, A, S, D, Up, Down, Left, Right, Space, LeftShift, LeftCtrl,
         Q, E, F, Z, X, R, C, T, H, F1, Escape, J, L, K, I, U, O, N, M,
         B, G, P, V, Y, F2, Tab, Enter, LeftAlt,
-        Digit1, Digit2, Delete, Backspace, Digit3,
+        Digit1, Digit2, Delete, Backspace, Digit3, Digit4,
         Comma, Period,
     }
 
@@ -184,6 +184,7 @@ namespace FlickCity
                 case Key2.Delete: return Key.Delete;
                 case Key2.Backspace: return Key.Backspace;
                 case Key2.Digit3: return Key.Digit3;
+                case Key2.Digit4: return Key.Digit4;
                 case Key2.Comma: return Key.Comma;
                 case Key2.Period: return Key.Period;
                 default: return Key.M;
@@ -289,6 +290,7 @@ namespace FlickCity
                 case Key2.Delete: return KeyCode.Delete;
                 case Key2.Backspace: return KeyCode.Backspace;
                 case Key2.Digit3: return KeyCode.Alpha3;
+                case Key2.Digit4: return KeyCode.Alpha4;
                 case Key2.Comma: return KeyCode.Comma;
                 case Key2.Period: return KeyCode.Period;
                 default: return KeyCode.M;

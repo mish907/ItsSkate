@@ -19,11 +19,11 @@ namespace FlickCity
     [DefaultExecutionOrder(-44)]
     public class Tutorial : MonoBehaviour
     {
-        enum Check { Speed, Trick, Shove, Manual, Grab, Spin, Grind }
+        enum Check { Speed, Trick, Shove, Manual, Grab, Spin, Grind, Balance }
         enum Prop { None, Kicker, Rail }
         enum Phase { Intro, Show, Try, Passed, Done }
         // what the ghost does on the left side of the screen: pushes, or holds a steer through a spin
-        enum Left { None, Push, Steer }
+        enum Left { None, Push, Steer, Lean }   // Lean: the thumb up / down, balancing a manual
 
         class Lesson
         {
@@ -146,6 +146,15 @@ namespace FlickCity
                 OnBoard = new[] { BoardSwipe(Up), TrickList.Gesture.HoldAt(0f, 0f) },
                 OnStick = new[] { StickFlick(Up), StickHold(Right) },
             },
+            new Lesson
+            {
+                Title = "BALANCE", Translate = true, Goal = "Manual for 5 seconds", Check = Check.Balance, Left = Left.Lean,
+                Board = "Hold a manual and keep the bubble in the middle of the level beside you: push your left thumb up when it sinks, down when it rises.",
+                Stick = "Hold the stick halfway back for a manual, and keep the bubble in the middle of the level beside you: push your left thumb up when it sinks, down when it rises.",
+                Lefty = "Hold a manual and keep the bubble in the middle of the level beside you: push your right thumb up when it sinks, down when it rises.",
+                Pc = "Hold Z for a manual, and keep the bubble in the middle of the level beside you: W when it sinks, S when it rises.",
+                OnBoard = new[] { TrickList.Gesture.TapThenHold(Down) }, OnStick = new[] { StickHold(Down, 0.42f) },
+            },
         };
 
         public static int Count => Lessons.Length;
@@ -235,6 +244,7 @@ namespace FlickCity
         // goes round and round on its own clock
         int ghostStep;
         float ghostT, ghostHold, ghostLoop, leftT, ghostSteer, shownSteer;
+        float shownLean;   // the balance lesson: how far the ghost thumb leans (up +), the coach's or the one you need
         bool ghostOn, leftOn;
         const float ShowSpeed = 3f, TrySpeed = 3.6f;   // stick units a second the thumb moves at
 
@@ -319,7 +329,7 @@ namespace FlickCity
             coachControls.External = true;
             coachControls.Current = SkateControls.Idle;
             coach.Npc = true;
-            coach.balanceOn = false;   // the coach shows the move, it doesn't wobble
+            coach.balanceOn = false;   // the coach shows the move, it doesn't wobble (but in the balance lesson's demo)
             coach.Init(game, coachControls, coachScore, l);
             coach.SoundIn3D();
             Physics.IgnoreCollision(coach.GetComponent<CapsuleCollider>(), player.GetComponent<CapsuleCollider>());
@@ -425,7 +435,8 @@ namespace FlickCity
             phase = Phase.Show;
             coachFell = false;
             ghostOn = leftOn = false;
-            ghostSteer = shownSteer = 0f;
+            ghostSteer = shownSteer = shownLean = 0f;
+            if (coach != null) coach.balanceOn = false;   // (the balance demo turns it on for its manual)
             demo = Demo().GetEnumerator();
             hud.LessonButtons = 1;
         }
@@ -437,6 +448,8 @@ namespace FlickCity
             TimeScale = 1f;
             ghostOn = leftOn = false;
             ghostLoop = 0f;
+            shownLean = 0f;
+            if (coach != null) coach.balanceOn = false;
             returnIn = 0f;
             PlaceForTry();
             ClearAttempt();
@@ -498,6 +511,10 @@ namespace FlickCity
                 case Check.Manual:
                     ok = manualBest >= 1.9f;
                     if (!ok) why = Loc.T("Hold it for 2 seconds");
+                    break;
+                case Check.Balance:
+                    ok = manualBest >= 4.9f;
+                    if (!ok) why = Loc.T("Hold it for 5 seconds");
                     break;
                 case Check.Grind:
                     ok = grindName != null;
@@ -688,6 +705,37 @@ namespace FlickCity
                         m.ManualKey = 1;
                         yield return m;
                     }
+                    ghostHold = Mathf.Max(0f, ghostT - down);   // the thumb lifts
+                    foreach (ControlFrame f in Wait(1.6f)) yield return f;
+                    break;
+                }
+
+                case Check.Balance:
+                {
+                    // a long manual, the coach balancing it for real (the level beside them) and the ghost thumb
+                    // showing the lean
+                    foreach (ControlFrame f in PushTo(4.8f, 99f)) yield return f;
+                    foreach (ControlFrame f in Wait(0.4f)) yield return f;
+                    coach.balanceOn = true;
+                    TimeScale = 0.4f;
+                    StartGhost(0, 99f);
+                    float down = MoveEnd(Moves[0], ShowSpeed);
+                    while (ghostT < down) yield return F();
+                    TimeScale = 1f;
+                    for (float t = 0f; t < 5.6f && coach.State == SkaterState.Ground; t += Time.deltaTime)
+                    {
+                        ControlFrame m = F();
+                        m.ManualKey = 1;
+                        if (coach.BalanceKind == 1)
+                        {
+                            float lean = Mathf.Clamp(-(1.6f * coach.Balance + 0.9f * coach.BalanceDrift), -1f, 1f);
+                            m.Steer.y = lean;
+                            shownLean = lean;
+                        }
+                        yield return m;
+                    }
+                    shownLean = 0f;
+                    coach.balanceOn = false;
                     ghostHold = Mathf.Max(0f, ghostT - down);   // the thumb lifts
                     foreach (ControlFrame f in Wait(1.6f)) yield return f;
                     break;
@@ -1008,6 +1056,12 @@ namespace FlickCity
                 at = c + new Vector2(0f, -0.75f * r * up);
                 a = alpha * Mathf.Clamp01(t / 0.08f) * Mathf.Clamp01((0.75f - t) / 0.1f);
             }
+            else if (kind == Left.Lean)
+            {
+                // up the pad (lean forward) or down it (lean back), as far as it's needed
+                at = c + new Vector2(0f, -0.75f * r * steer);
+                a = alpha * Mathf.Clamp01(0.35f + Mathf.Abs(steer) * 2f);
+            }
             else
             {
                 if (steer <= 0.01f) return;
@@ -1023,6 +1077,10 @@ namespace FlickCity
             GUI.DrawTexture(new Rect(at.x - rad, at.y - rad, rad * 2f, rad * 2f), ring);
             GUI.color = Color.white;
         }
+
+        // the lean the ghost thumb shows, made bigger: the small corrections that keep a manual balanced barely move
+        // a real thumb, but they should be easy to see
+        float LeanShown => Mathf.Clamp(shownLean * 2f, -1f, 1f);
 
         // a phone held sideways like a steering wheel, turned by `angle` degrees (negative: to the left)
         static void DrawPhone(Vector2 c, float r, float angle, float alpha)
@@ -1044,6 +1102,11 @@ namespace FlickCity
             if (ghostOn && ghostStep < moves.Length) DrawMove(moves[ghostStep], ghostT, ShowSpeed, ghostHold, 1f);
             if (L.Left == Left.Push && leftOn) DrawLeft(Left.Push, leftT, 0f, 1f);
             if (L.Left == Left.Steer) DrawLeft(Left.Steer, 0f, shownSteer, 1f);
+            if (L.Left == Left.Lean && coach != null && coach.BalanceKind != 0)
+            {
+                BalanceMeter.Draw(coach, Ui.SafeRect(), Ui.Unit);
+                DrawLeft(Left.Lean, 0f, LeanShown, 1f);
+            }
         }
 
         // Trying: the moves one after another, a rest, and round again, fainter; out of the way while your thumb is on
@@ -1053,6 +1116,14 @@ namespace FlickCity
             TrickList.Gesture[] moves = Moves;
             const float alpha = 0.7f;
             if (L.Left == Left.Push) DrawLeft(Left.Push, ghostLoop % 1.1f, 0f, alpha);
+            if (L.Left == Left.Lean && player.BalanceKind == 1)
+            {
+                // in your manual: which way to push your thumb right now, against where the bubble's heading
+                float want = Mathf.Clamp(-(1.6f * player.Balance + 0.9f * player.BalanceDrift), -1f, 1f);
+                shownLean = Mathf.MoveTowards(shownLean, want, Time.unscaledDeltaTime * 6f);
+                DrawLeft(Left.Lean, 0f, LeanShown, 1f);
+                return;
+            }
             if (moves.Length == 0) return;
             float total = GhostRest;
             foreach (TrickList.Gesture g in moves) total += GhostLength(g, TrySpeed, GhostHold);

@@ -24,6 +24,7 @@ namespace FlickCity
         public bool Record;            // REC: start or stop recording a video
         public bool Replay;            // REPLAY: watch the last half minute again
         public bool MarkSet, MarkGo;   // session marker: drop it here / go back to it
+        public bool Drop;              // DROP: a park piece ahead (DropPieces), or the next kind in its place
         public bool Reset, CameraToggle, NextSpot, Help, GraphicsToggle, Customize, Menu, AnyPress;
         public bool LessonA, LessonB;  // Learn to skate's buttons (TRY IT, or WATCH AGAIN; SKIP)
     }
@@ -363,6 +364,7 @@ namespace FlickCity
                 case Hud.Button.LessonB: f.LessonB = true; break;
                 case Hud.Button.Record: f.Record = true; break;
                 case Hud.Button.Replay: f.Replay = true; break;
+                case Hud.Button.Drop: f.Drop = true; break;
             }
         }
 
@@ -594,6 +596,7 @@ namespace FlickCity
             if (RawInput.Pressed(Key2.Digit1)) f.MarkSet = true;
             if (RawInput.Pressed(Key2.Digit2)) f.MarkGo = true;
             if (RawInput.Pressed(Key2.Digit3)) f.Replay = true;
+            if (RawInput.Pressed(Key2.Digit4)) f.Drop = true;
 
             if (RawInput.Pressed(Key2.R)) f.Reset = true;
             if (RawInput.Pressed(Key2.C)) f.CameraToggle = true;

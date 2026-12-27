@@ -32,9 +32,10 @@ so rename it if you like (see `ProjectSetup.cs`).
 
 ## What's in it
 
-- **Learn to skate** (Menu → Career → How to → Learn to skate): nine lessons, from pushing to a
-  50-50 grind: push, ollie, kickflip, heelflip, pop shove-it, manual, grab (off a
-  big kicker), 180, and 50-50 (on a long rail). In each one a coach (one of the
+- **Learn to skate** (Menu → Career → How to → Learn to skate): ten lessons, from pushing to a
+  50-50 grind and balancing: push, ollie, kickflip, heelflip, pop shove-it, manual, grab (off a
+  big kicker), 180, 50-50 (on a long rail), and balance (a 5 second manual, keeping
+  the level's bubble in the middle; the ghost thumb shows which way to lean). In each one a coach (one of the
   real people, riding your stance) first **shows** the move in slow motion while
   a ghost thumb draws it on **your own controls**: on the trick board where your
   thumb goes, on the trick stick, or on the left pad (a tilting phone for tilt
@@ -200,6 +201,12 @@ so rename it if you like (see `ProjectSetup.cs`).
   there's time to draw it.
 - **Session markers**: **MARK** drops a spot where you're rolling, **BACK**
   takes you straight back to it (keys 1 and 2).
+- **DROP** (top right, free ride; key 4): a kicker a few metres ahead of you,
+  along the way you're rolling. Tap it again within a few seconds and it
+  becomes a flat rail, a ledge, a manual pad, a big kicker, and then it's gone.
+  Up to four stay out (a fifth takes the oldest's place) until you change spot
+  or map, or start a lesson or challenge. It needs flat open ground: "No room
+  here" otherwise.
 - **Higher ollies**: hold the tail down a moment before you flick (a thumb
   resting on the board's tail, or the stick held pulled back; the nose for a
   nollie). A **POP** meter fills over the trick line; held about a second it's
@@ -370,6 +377,11 @@ so rename it if you like (see `ProjectSetup.cs`).
   at the same angle the other way, round a curved ramp following its coping.
   Too slow to clear the coping, you stall there and roll back in. Over a spine
   you carry on down the other side.
+- **Kickers, banks and funboxes**: roll up one fast enough and you fly off its
+  top edge at its angle, no ollie needed (the kicker from about 3.5 m/s: 0.5 m
+  up, 0.75 m at 7 m/s; the big kicker at 6 m/s: 1.3 m). Ollie or flip at the lip
+  for much more (about 1.5 m off the kicker at 5 m/s); pressed a moment after the
+  board has left the lip it still counts. Slower, you roll over the top.
 - **Ragdoll bails** with a slam score.
 - **Real people**: by default you skate as one of nine real people (photo
   textured skin, hair and clothes, normal-mapped, with sharper faces): a track
@@ -557,6 +569,7 @@ board is narrow.
 | `E` `Q` `Shift` `F` | Indy, melon, tail grab, nose grab |
 | `Esc` | Menu (in it: arrows choose, `Enter` selects, left/right change a setting, `Esc` back) |
 | `R` `T` `C` `F2` `H` | Reset, next spot, camera, graphics, help |
+| `4` | Drop a park piece ahead (again within a few seconds: the next kind) |
 | `1` / `2` / `3` | Mark a spot / back to it / replay (in it: `Space` play, `←` `→` a frame, `↑` `↓` speed, `I` / `O` start / end, `C` camera, `H` hide, `Esc` back) |
 | `Tab` | Skater screen (in it: arrows choose and change, `Q`/`E` tabs, `R` random, `A`/`D` turn, `Esc` done) |
 

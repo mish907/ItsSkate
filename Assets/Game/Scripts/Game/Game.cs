@@ -26,6 +26,7 @@ namespace FlickCity
         CustomizeMenu menu;
         GameMenu gameMenu;
         Challenges challenges;
+        readonly DropPieces drops = new DropPieces();   // the DROP button's park pieces
         Tutorial tutorial;
         GoalTracker goals;
         ParkEditor parkEditor;
@@ -181,6 +182,8 @@ namespace FlickCity
             Time.timeScale = Mathf.MoveTowards(Time.timeScale, pace, Time.unscaledDeltaTime * (pace < Time.timeScale ? 6f : 3f));
             if (f.MarkSet) SetMarker();
             if (f.MarkGo) GoToMarker();
+            hud.FreeRide = !challenges.Active && !tutorial.Active;
+            if (f.Drop && hud.FreeRide) drops.Drop(city.Root, skater, hud);
             if (f.Record) recorder.Toggle();
             if (f.Replay)
             {
@@ -257,6 +260,7 @@ namespace FlickCity
 
         void SetSpot(int s)
         {
+            drops.Clear();   // dropped pieces stay at the spot they were dropped at
             spot = Mathf.Clamp(s, 0, city.Spots.Count - 1);
             PlayerPrefs.SetInt("spot", spot);
             PlayerPrefs.Save();
@@ -317,6 +321,7 @@ namespace FlickCity
         public void StartChallenge(ChallengeMode m)
         {
             tutorial.Stop();
+            drops.Clear();
             challenges.Begin(m);
             Resume();
         }
@@ -324,6 +329,7 @@ namespace FlickCity
         /// <summary>Starts Learn to skate at this lesson (from the menu; Tutorial.cs).</summary>
         public void StartTutorial(int lesson)
         {
+            drops.Clear();
             challenges.Stop();
             tutorial.Begin(lesson);
             Started = true;   // straight into the lesson, not the help screen

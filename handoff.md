@@ -41,7 +41,10 @@ after 0.8, at the user's request.
 - Everything is built from code at runtime. `Game.cs` bootstraps itself, and
   the scene is empty. See `README.md` for the player-facing feature list and
   controls.
-- **The APK of version 0.39 is built**: `Builds/Skate v0.39.apk` (85.4 MB, built 2026-12-20 in 3.3 minutes with
+- **The APK of version 0.40 is built**: `Builds/Skate v0.40.apk` (85.4 MB, built 2026-12-27 in 5.9 minutes with
+  `-nographics`; DROP, the balance lesson, kickers launching; same debug key; its IL2CPP metadata has DropPieces,
+  RampLip and PopOffLip and no test harness). Tag `v0.40`, and on the GitHub release v0.40.
+  **The APK of version 0.39**: `Builds/Skate v0.39.apk` (85.4 MB, built 2026-12-20 in 3.3 minutes with
   `-nographics`; Settings → Left-handed; same debug key; its IL2CPP metadata has LeftHanded and no test harness).
   Tag `v0.39`, and on the GitHub release v0.39.
   **The APK of version 0.38**: `Builds/Skate v0.38.apk` (85.4 MB, built 2026-12-20 in 5.8 minutes with
@@ -141,6 +144,50 @@ after 0.8, at the user's request.
   ```bash
   "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.21.apk"
   ```
+
+## Version 0.40: DROP, the balance lesson, kickers launching (2026-12-27)
+
+Asked for by the user together ("both?", after the ideas list offered a drop-a-kicker button and a balance lesson),
+then "Yes, fix the launch" (rolling over a kicker gave no air). Version raised to 0.40 (`ProjectSetup.cs`, version code
+40) and released ("Release 0.40") before the user tried any of it on a phone.
+
+| What | Where | How |
+|---|---|---|
+| DROP | `DropPieces` (new), `Hud.Button.Drop` / `Hud.FreeRide`, `ControlFrame.Drop`, key `4` (`Key2.Digit4`) | Top right, only in free ride (no lesson or challenge). Puts a kicker ahead along `TravelDirection`: its near end `Clamp(4 + speed * 1.1, 4, 12)` m on, tried further (+2, +4, +6) or a bit nearer if it doesn't fit. A tap within 4 s turns the last piece into the next kind (kicker, flat rail, ledge, manual pad, big kicker), then removes it. Up to four: a fifth replaces the oldest. Cleared by `Game.SetSpot`, `StartTutorial`, `StartChallenge` |
+| Where it fits | `DropPieces.Ground` / `Blocked` | Five rays under the footprint: flat (normal y ≥ 0.97), level within 0.12 m, within 1 m of the rider's height. A box check from 0.12 m above the ground, and a ray for a roof. Otherwise "No room here"; in the air "Land first" |
+| The balance lesson | `Tutorial` lesson 10 **BALANCE** (on the end, so the saved bits don't move), `Check.Balance`, `Left.Lean` | Manual for 5 s (`manualBest ≥ 4.9`). The demo: the coach's manual with `balanceOn` turned on, leaning `-(1.6 * Balance + 0.9 * BalanceDrift)` (`Skater.BalanceDrift` is new), the level drawn beside them and the ghost thumb on the left pad showing the lean (doubled, so small corrections show). On your go, in a manual, the ghost shows the lean you need now |
+| Words | `Hud.DropHelp` (both phone helps), the PC help line for 4, 14 new texts in `LangHebrew` / `LangRussian` | |
+
+| The take-off | `Skater.RampLip` (in `GroundStep`, after `AtLip`), `FallsAway`, `RampFace`, `takeoffRise` 1.2, `takeoffSlack` 0.04 | Before, a 0.40 m kicker gave no air without an ollie: the ground probe reaches 0.45 m, so the board followed the edge down the back. Now, going up a ramp face (no steeper than `RampFaceY`, about 40°: kickers, banks, funboxes; quarter pipes stay `AtLip`'s) at 1.2 m/s upward or more, with the back wheels and halfway to the middle on the same face tilted at least 8° up (a bump that only tips the board doesn't count): probes down the face's normal, from the middle to a little past the front wheels, look for the ground falling below the board's flight (gravity, from here) by more than 4 cm. Found under the front half: the board rides the face on its back half (the front over the edge). At the middle: it takes off at the face's angle right at the edge (found by halving between probes; a curved ramp's last strip, 27.5° on the kicker), as fast as it was rolling. It can't land again for `0.5 / speed` s (its back half is still over the face) |
+| The late pop | `TryTrick` (Air), `PopOffLip`, `latePop` 0.15 s | A pop or flip within 0.15 s of flying off a lip that way (not popped yet) pops as from the ground, along the lip's normal |
+
+The kicker's rolled-over air is now what the speed and the lip's angle give. The big kicker's is a little lower than
+before (1.27 m at 6 m/s, was 1.5): the old way, the ground probe gave the board a kick up as it left. Too slow to
+crest a kicker, a rider can still stop balanced on its lip (as before).
+
+### Verification that was done
+
+- A Windows build (`-nographics`) with a temporary harness (deleted again), Main Street's flat stretch:
+  - Each kind dropped 5–8 m ahead in line at 4.6 m/s, flat on the ground. The rail grinds (BS 50-50).
+  - Ollie at the kicker's lip: 1.04–1.23 m up, 0.9 s in the air (a flat ollie: 0.53 m). The big kicker: 1.85 m.
+  - Six quick taps: removed. Five drops along the street: four left, the first gone. A big block ahead: "No room
+    here". In the air: "Land first". Another spot: cleared.
+  - The lesson: the coach's manual 5.6 s with the level showing; your go with a leaner held 6.5 s and passed. The
+    ghost thumb moves up and down with the lean.
+- LocTests passed (905 texts). FlickStickTests: 123 pass, 0 fail.
+- The take-off: a Windows build with a temporary harness (deleted again), each piece built in the rider's line on
+  Main Street, ridden straight, the take-off off (as 0.39) and on:
+  - The kicker rolled over: 3.5 m/s in, 0.51 m up; 6.8, 0.73 m; 9.5, 1.0 m (off: no air, or 0.3 m). One take-off
+    each, at the lip (1.34 to 1.44 m up its 1.5 m), no hops before it. At 2 to 3 m/s it doesn't crest, as before.
+  - The big kicker: 6 m/s 1.27 m, 8 m/s 1.73 m (off: 1.5, 2.06). Approached at 25° and 35°: it takes off.
+  - Ollie at the kicker's lip, 5 m/s: 1.43 to 1.64 m, a kickflip lands (off: 1.1 m). A press 0.05 s after the
+    take-off pops (the late pop).
+  - The bank at 7 m/s and the funbox at 7 and 8 m/s: a hop off the top edge at its angle. At 5 m/s, no hop.
+  - Quarter pipe, big quarter, the corner and round ones, spine: the take-off check engaged on 0 frames (counted).
+    The bounce landing back into a quarter varies from run to run, the take-off off too. The big quarter at 7 m/s
+    bails "Landed crooked" off as well as on.
+  - The grab lesson's coach rolls off the big kicker, grabs and lands (0.8 s in the air, off and on).
+  - From the player camera: up the kicker, off the lip, the shadow on the street below.
 
 ## Version 0.39: Settings → Left-handed (2026-12-20)
 

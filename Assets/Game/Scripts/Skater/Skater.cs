@@ -72,6 +72,11 @@ namespace FlickCity
         public float airGravity = 9.81f;
         public float vertGravity = 9.81f;
         public float popSpeed = 3.3f;        // a snappy ollie: the wheels go about 0.55 m up, 0.67 s in the air
+        // Rolling up a ramp at least this fast (m/s upward), a lip the wheels can't follow over throws the board off it
+        // (RampLip): a kicker launches you without an ollie. Slower, you roll over it.
+        public float takeoffRise = 1.2f;
+        public float takeoffSlack = 0.04f;   // m the ground ahead may fall below the board's flight before it counts
+        public float latePop = 0.15f;        // s after flying off a lip that a pop still counts, off the lip
         public float weakPop = 0.8f;         // a lazy flick pops this much of a snappy one
         // Charging the pop: holding the tail down (the stick pulled back, a thumb resting on the board's tail; up or the
         // nose for a nollie) before the flick. A quick ollie's own pull-back doesn't charge; held chargeTime longer
@@ -168,6 +173,8 @@ namespace FlickCity
         public int BalanceKind => !balancing ? 0 : State == SkaterState.Grind ? 2 : 1;
         /// <summary>-1 .. 1, 0 just right: in a manual + is the weight forward, on a rail + to the right of the way you're going.</summary>
         public float Balance => balance;
+        /// <summary>How fast the balance is moving (per second; the Learn-to-skate coach leans against it).</summary>
+        public float BalanceDrift => balanceVel;
         /// <summary>In a manual, the end that throws you if it tips that far (-1 back: a manual; +1 forward: a nose manual).
         /// Tipping the other way only puts the wheels down.</summary>
         public int BalanceFallSide => noseManual ? 1 : -1;
@@ -276,6 +283,7 @@ namespace FlickCity
         float airTime, airSpin, spinVel, spinTop, autoSpinLeft, autoSpinRate, autoSpinDir, landGrace;
         float landIn = 9f;              // about how long until the wheels come down
         bool vertLaunch, takeoffFakie, poppedThisAir;
+        bool rampLaunch;                // this air began by flying off a ramp's lip (RampLip), not popped
         int airTricks;                  // flip tricks done in this air
         TrickId firstTrick;
         int firstTrickPart = -1;
@@ -649,7 +657,26 @@ namespace FlickCity
                 }
                 speed = 0f;
             }
-            if (!SampleGround(groundNormal, forward, 0.45f, out Vector3 gp, out Vector3 n))
+            int lip = RampLip(dt, out Vector3 rampLip, out Vector3 faceAt, out Vector3 faceNormal);
+            if (lip == 2)
+            {
+                // off at the lip's angle, as fast as you were rolling. The back of the board is still over the face
+                // for a moment: it can't land back on it until it's past.
+                Vector3 travel = speed >= 0f ? forward : -forward;
+                groundNormal = rampLip;
+                body.linearVelocity = Vector3.ProjectOnPlane(travel, rampLip).normalized * Mathf.Abs(speed);
+                EnterAir(false, false);
+                rampLaunch = true;
+                landGrace = Mathf.Max(landGrace, 0.5f / Mathf.Max(Mathf.Abs(speed), 1f));
+                return;
+            }
+            Vector3 gp, n;
+            if (lip == 1)
+            {
+                gp = faceAt;   // the front of the board over the edge: on the back half's face
+                n = faceNormal;
+            }
+            else if (!SampleGround(groundNormal, forward, 0.45f, out gp, out n))
             {
                 EnterAir(false, true);   // rolled off an edge or a ramp's lip
                 return;
@@ -751,6 +778,81 @@ namespace FlickCity
                 }
             }
             else safeTimer = 0f;
+        }
+
+        // Rolling up a ramp too fast to follow its top over (a kicker's lip, the top edge of a bank or a funbox): past
+        // the edge the ground falls away below where the board would go if it flew on, so following it would take the
+        // wheels being pulled down harder than gravity can. A real board's front wheels go on over the edge in the air
+        // while the back wheels carry on up the face, and it leaves at the lip at the lip's angle; so here:
+        //   0: not that (too slow, not on a ramp, or steeper than a kicker: a quarter pipe's face, AtLip's): the
+        //      ground as usual;
+        //   1: the edge is under the front half of the board: ride the face on the back half (faceAt, faceNormal),
+        //      the front hanging over, not dragged down after the edge by the ground probe's front ray;
+        //   2: the middle of the board is at the edge: take off, at lipNormal's face.
+        // Only on a real ramp: the back wheels and halfway to the middle on the same face, tilted up the way you're
+        // going (a bevel or a bump that only tips the board doesn't count), and only going up it at a real speed, so a
+        // slow roll goes over as before and rolling level or downhill off a kerb or a drop never counts. The probes go
+        // down the face's normal from above it (as AtLip's do), so a ramp curving up ahead is met, not missed.
+        int RampLip(float dt, out Vector3 lipNormal, out Vector3 faceAt, out Vector3 faceNormal)
+        {
+            lipNormal = faceNormal = groundNormal;
+            faceAt = body.position;
+            Vector3 n = groundNormal;
+            if (n.y < RampFaceY) return 0;
+            Vector3 travel = speed >= 0f ? forward : -forward;
+            float sp = Mathf.Abs(speed);
+            if (travel.y * sp < takeoffRise) return 0;
+            Vector3 flat = new Vector3(travel.x, 0f, travel.z).normalized;
+            Vector3 p = body.position;
+            if (!RampFace(p, n, travel, flat, -0.28f, out RaycastHit back) || !RampFace(p, n, travel, flat, -0.14f, out RaycastHit mid)
+                || Vector3.Angle(back.normal, mid.normal) > 12f)
+                return 0;
+            faceNormal = (back.normal + mid.normal).normalized;
+            faceAt = mid.point + travel * 0.14f;
+            lipNormal = mid.normal;
+            float reach = 0.34f + sp * dt * 2f;   // a little past the front wheels, and the next frame or two of travel
+            float onFace = -0.14f;
+            for (float d = 0f; d <= reach; d += 0.06f)
+            {
+                if (FallsAway(p, n, travel, sp, d, out RaycastHit h))
+                {
+                    if (d > 0.06f + sp * dt) return 1;
+                    // taking off: the face's angle right at its edge (a curved ramp is built of flat strips, the
+                    // steepest the last), found between the last probe on it and the first past it
+                    float a = onFace, b = d;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float m = (a + b) * 0.5f;
+                        if (FallsAway(p, n, travel, sp, m, out RaycastHit hm)) b = m;
+                        else
+                        {
+                            a = m;
+                            if (Vector3.Angle(hm.normal, back.normal) < 15f) lipNormal = hm.normal;
+                        }
+                    }
+                    return 2;
+                }
+                onFace = d;
+                if (Vector3.Angle(h.normal, back.normal) < 15f) lipNormal = h.normal;   // the face up to the edge
+            }
+            return 0;
+        }
+
+        // Past a ramp's edge `d` metres along the board: no ground under the board's flight from here, or the ground
+        // further below it than takeoffSlack.
+        bool FallsAway(Vector3 p, Vector3 n, Vector3 travel, float sp, float d, out RaycastHit h)
+        {
+            float t = d / sp;
+            Vector3 fly = p + travel * d + Vector3.down * (0.5f * airGravity * t * t);
+            return !GroundRay(p + n * 0.5f + travel * d, -n, 1.1f, out h) || Vector3.Dot(h.point - fly, n) < -takeoffSlack;
+        }
+
+        // A ramp's face `d` metres along the board: under it, no steeper than a kicker, tilted at least 8° up the way
+        // you go.
+        const float RampFaceY = 0.77f;   // about 40°: the big kicker's lip is 38°, a quarter pipe goes on to vertical
+        static bool RampFace(Vector3 p, Vector3 n, Vector3 travel, Vector3 flat, float d, out RaycastHit h)
+        {
+            return GroundRay(p + n * 0.5f + travel * d, -n, 1.1f, out h) && h.normal.y >= RampFaceY && Vector3.Dot(h.normal, flat) < -0.14f;
         }
 
         // Riding up a ramp toward its lip: a little way ahead the surface turns sharply away (a deck, a spine's far side)
@@ -890,6 +992,12 @@ namespace FlickCity
                     PopFromWall(def, id, nollie, power);
                     break;
                 case SkaterState.Air:
+                    // A moment after flying off a ramp's lip (not popped yet): the pop still counts, off the lip
+                    if (rampLaunch && !poppedThisAir && airTricks == 0 && !trickActive && airTime < latePop)
+                    {
+                        PopOffLip(def, id, nollie, power);
+                        break;
+                    }
                     // Late flips: flick again once the board has been caught. Flipping straight
                     // after rolling off something without popping is just a flip off a drop.
                     if (id == TrickId.Ollie || id == TrickId.NoComply || trickActive) break;
@@ -948,6 +1056,24 @@ namespace FlickCity
             Disarm();
             // a charged pop spins faster (about a 360 at a full charge with the turn held); steering hard as you pop,
             // you take off with some of it wound up (a gentle carve doesn't)
+            spinTop = spinSpeed * (1f + spinCharge * charge);
+            spinVel = SpinInput(controls.Current.Steer.x) * spinTop * spinWindup;
+            StartTrick(def, id, nollie, false);
+            sfx.Pop();
+        }
+
+        // Popped just after the board flew off a ramp's lip by itself (latePop): the same pop as from the ground, off
+        // the lip's face, so pressing a moment late on a kicker doesn't lose it.
+        void PopOffLip(TrickDef def, TrickId id, bool nollie, float power)
+        {
+            float charge = Mathf.Clamp01((windupHeld - chargeStart) / chargeTime);
+            windupHeld = 0f;
+            body.linearVelocity += takeoffNormal * (PopHeight(def, power) * (1f + chargeBoost * charge));
+            rampLaunch = false;
+            poppedThisAir = true;
+            rec.Popped = true;
+            landGrace = Mathf.Max(landGrace, 0.08f);
+            Disarm();
             spinTop = spinSpeed * (1f + spinCharge * charge);
             spinVel = SpinInput(controls.Current.Steer.x) * spinTop * spinWindup;
             StartTrick(def, id, nollie, false);
@@ -1036,6 +1162,7 @@ namespace FlickCity
             airTricks = 0;
             trickPart = firstTrickPart = -1;
             poppedThisAir = popped;
+            rampLaunch = false;   // (RampLip's take-off sets it after)
             landGrace = popped ? 0.08f : 0.05f;
             bodyFlip = 0f;
             bodyFlipDir = bodyFlipTurns = 0;

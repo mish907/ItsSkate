@@ -8,11 +8,11 @@ Phone: ______________________  Android version: ______  Date: __________
 
 ## Before you start
 
-- Install the newest APK, `Builds/Skate v0.39.apk` (85.4 MB, built 2026-12-20; also on GitHub as release v0.39).
+- Install the newest APK, `Builds/Skate v0.40.apk` (85.4 MB, built 2026-12-27; also on GitHub as release v0.40).
   Copy it to the phone and open it, or plug in with USB debugging on:
 
   ```powershell
-  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.39.apk"
+  & "M:/Program Files/Unity/Editors/6000.3.27f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe" install -r "M:/Git/MyProjects/Skate3/Builds/Skate v0.40.apk"
   ```
 
 - Turn on Android's screen recorder (in quick settings) when something looks wrong. A 10-second clip shows more than
@@ -424,6 +424,23 @@ Menu → Learn to skate. Not in 0.18.
 - [ ] Settings still fits on the screen with tilt steering (13 rows now)
 - [ ] Turn it OFF again: everything is back where it was
 - [ ] Is it comfortable? Anything you'd still want moved? ______
+
+## 28. DROP, the balance lesson, kickers launching (0.40)
+
+- [ ] Free ride: a DROP button top right. Tap it while rolling: a kicker appears a few metres ahead, in line with
+      you, and "KICKER · DROP AGAIN TO CHANGE IT"
+- [ ] Tap again quickly: flat rail, ledge, manual pad, big kicker, then "Removed". Each one is skateable (kickers
+      launch you, the rail and ledge grind, the pad manuals)
+- [ ] Drop a few along the street: the fifth takes the first one's place. A new spot clears them
+- [ ] Near a wall, a car or on a slope: "No room here" (or it goes a little further on)
+- [ ] In a lesson or a challenge there's no DROP button
+- [ ] Learn to skate, lesson 10 Balance: the coach manuals with the level beside them and the ghost thumb leaning up
+      and down. On your go, in a manual, the ghost thumb shows which way to lean; hold 5 seconds and it's passed
+- [ ] Roll up a kicker fast without an ollie: you fly off the lip (before, you rolled down the back). Slowly, you
+      still roll over it
+- [ ] Ollie or kickflip as you reach the lip, and a moment late: it still pops, high
+- [ ] Fast up a bank or a funbox: a small hop off the top edge. Quarter pipes and spines the same as before
+- [ ] Is DROP useful? Other pieces you'd want in it? ______
 
 ## Already known (no need to report)
 

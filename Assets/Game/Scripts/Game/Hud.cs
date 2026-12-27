@@ -12,7 +12,7 @@ namespace FlickCity
     /// </summary>
     public class Hud : MonoBehaviour
     {
-        public enum Button { None, Reset, Camera, Spot, Help, Graphics, Customize, Menu, Switch, MarkSet, MarkGo, LessonA, LessonB, Record, Replay }
+        public enum Button { None, Reset, Camera, Spot, Help, Graphics, Customize, Menu, Switch, MarkSet, MarkGo, LessonA, LessonB, Record, Replay, Drop }
 
         public bool HelpVisible { get; set; }
         /// <summary>The customise screen is up: it draws itself and the HUD stays out of the way.</summary>
@@ -23,9 +23,11 @@ namespace FlickCity
         Skater skater;
         ScoreKeeper score;
         SkateControls controls;
-        readonly Rect[] rects = new Rect[15];
+        readonly Rect[] rects = new Rect[16];
         /// <summary>A session marker is down (Game): the BACK button shows.</summary>
         public bool HasMarker { get; set; }
+        /// <summary>Riding free (no lesson or challenge, from Game): the DROP button shows.</summary>
+        public bool FreeRide { get; set; }
         /// <summary>The video recorder (the REC button) and the mini map (under the buttons), from Game.</summary>
         public VideoRecorder Recorder { get; set; }
         public MiniMap Map { get; set; }
@@ -132,6 +134,9 @@ namespace FlickCity
                 if (HasMarker) Place(Button.MarkGo, ref x, y, u * 2.3f, h, gap);
                 else rects[(int)Button.MarkGo] = Rect.zero;
             }
+            // DROP: a park piece ahead (DropPieces), free ride only
+            if (FreeRide) Place(Button.Drop, ref x, y, u * 2.3f, h, gap);
+            else rects[(int)Button.Drop] = Rect.zero;
             topButtonsX = x + gap;
             // the mini map, right under the buttons (clear of the trick board's nose below it)
             float ms = u * 4.4f;
@@ -266,6 +271,7 @@ namespace FlickCity
             {
                 DrawButton(Button.MarkSet, Loc.T("MARK"));
                 if (HasMarker) DrawButton(Button.MarkGo, Loc.T("BACK", "marker"));
+                if (FreeRide) DrawButton(Button.Drop, Loc.T("DROP"));
             }
             else if (!HelpVisible)
             {
@@ -496,6 +502,11 @@ namespace FlickCity
 
         // Shown at the top of the phone's help when Settings → Left-handed is on (the rest says left and right as for
         // right-handed players).
+        // the DROP button (DropPieces), in both phone helps
+        const string DropHelp =
+            "<b>DROP</b> (top right, free ride): a kicker ahead of you. Tap it again within a few seconds for a flat rail, " +
+            "a ledge, a manual pad or a big kicker, and once more to take it away. Up to four stay out until you change spot.";
+
         const string LeftyHelp =
             "<b>Left-handed</b> (Settings): the sides swap. Steering is on the right of the screen and the tricks on the " +
             "left, so where this says left side, read right, and the other way round.";
@@ -546,6 +557,7 @@ namespace FlickCity
                 "Ctrl + key = nollie · Z/X manuals · E/Q/Shift/F grabs (+ arrows to tweak) · W/S in the air = flips",
                 "S + Space = no comply · , / . = primo",
                 "W/S balance a manual · A/D balance a grind",
+                "4 drops a park piece ahead (again: the next kind)",
                 "1 drop a marker · 2 back to it · R reset · T spot · C camera · F2 graphics · Tab skater · H help · Esc menu",
                 "",
                 Head("MENU") + " " + Loc.T("(top right): maps, spots, your skater (a real person or your own), stance, board and settings"));
@@ -599,7 +611,8 @@ namespace FlickCity
                 "Land tricks in a row for a combo. Roll away to bank it. Bail and it's gone. MARK drops a spot to come BACK to.",
                 "",
                 "<b>REC</b> (top right): record a video with sound to the phone's gallery (Movies / Flick City). Press it again to stop. The round map under it shows where you are (Settings → Mini map).",
-                "<b>REPLAY</b>: watch the last 30 seconds again from any camera, slow it down, and save a clip as a video.");
+                "<b>REPLAY</b>: watch the last 30 seconds again from any camera, slow it down, and save a clip as a video.",
+                DropHelp);
             DrawColumns(cols, x0, top, colW, gap, hgt);
 
             Ui.Text(new Rect(safe.x, safe.yMax - u * 1.1f, safe.width, u), Loc.T("TAP OR PRESS ANY KEY TO SKATE"), button, Color.white);
@@ -732,7 +745,8 @@ namespace FlickCity
                 "<b>Trick Mode</b>: time slows while your thumb is on the board (Settings).",
                 "Catch the board and land straight, or you bail. MARK drops a spot to come BACK to.",
                 "<b>REC</b> (top right): record a video with sound to the phone's gallery (Movies / Flick City). Press it again to stop. The round map under it shows where you are (Settings → Mini map).",
-                "<b>REPLAY</b>: watch the last 30 seconds again from any camera, slow it down, and save a clip as a video.");
+                "<b>REPLAY</b>: watch the last 30 seconds again from any camera, slow it down, and save a clip as a video.",
+                DropHelp);
             return cols;
         }
     }
